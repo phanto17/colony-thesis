@@ -26,7 +26,7 @@ Example: the pointer is 1 m east and 1 m north of the map centre. For a Silo (1 
 | Class | Job |
 | --- | --- |
 | `BuildGridSettings` (data) | Cell size, number of columns and rows, height of the build level. |
-| `BuildingDefinition` (data) | One building type: id, name, footprint in cells. |
+| `BuildingDefinition` (data) | One building type: id, name, footprint in cells, build cost (see 06). The list of buildings to choose from comes from the game database (`GameDatabase`). |
 | `GridCell` | Address of one cell: column and row. |
 | `GridArea` | A rectangle of cells: the footprint of a building at a given place. |
 | `GroundPoint` | A position on the build level in metres (X and Z only). |

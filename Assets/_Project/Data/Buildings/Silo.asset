@@ -16,3 +16,6 @@ MonoBehaviour:
   _displayName: Silo
   _footprintColumns: 1
   _footprintRows: 1
+  _buildCostArray:
+  - _resource: {fileID: 11400000, guid: 2fe9c5459b59cf047ac548400623ee4b, type: 2}
+    _amount: 10

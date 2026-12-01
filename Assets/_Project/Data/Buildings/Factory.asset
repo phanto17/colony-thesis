@@ -16,3 +16,8 @@ MonoBehaviour:
   _displayName: Factory
   _footprintColumns: 3
   _footprintRows: 2
+  _buildCostArray:
+  - _resource: {fileID: 11400000, guid: 2fe9c5459b59cf047ac548400623ee4b, type: 2}
+    _amount: 30
+  - _resource: {fileID: 11400000, guid: 1385e6d09af51e444911ae5c689f6a7d, type: 2}
+    _amount: 10

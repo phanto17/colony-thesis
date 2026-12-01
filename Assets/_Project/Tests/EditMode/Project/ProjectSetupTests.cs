@@ -13,6 +13,17 @@ namespace Colony.Tests.Project
     {
         private const string SIMULATION_SETTINGS_PATH = "Assets/_Project/Data/SimulationSettings.asset";
         private const string MAIN_SCENE_PATH = "Assets/_Project/Scenes/Main.unity";
+        private const string GAME_DATABASE_PATH = "Assets/_Project/Data/GameDatabase.asset";
+
+        [Test]
+        public void GameDatabaseAsset_ProjectData_IsValidAndHasBuildings()
+        {
+            GameDatabase database = AssetDatabase.LoadAssetAtPath<GameDatabase>(GAME_DATABASE_PATH);
+
+            Assert.That(database, Is.Not.Null, $"Missing asset: {GAME_DATABASE_PATH}");
+            Assert.That(database.Validate(), Is.Empty);
+            Assert.That(database.Buildings, Is.Not.Empty);
+        }
 
         [Test]
         public void SimulationSettingsAsset_ProjectData_CreatesSimulation()

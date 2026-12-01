@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Colony.Building;
 using Colony.Core;
 using Colony.Data;
@@ -14,8 +16,8 @@ namespace Colony.Game
         private const float HALF = 0.5f;
 
         [SerializeField] private SimulationSettings _simulationSettings;
+        [SerializeField] private GameDatabase _gameDatabase;
         [SerializeField] private BuildGridSettings _buildGridSettings;
-        [SerializeField] private BuildingDefinition[] _placeableBuildingArray;
         [SerializeField] private Camera _camera;
         [SerializeField] private IsometricCameraRig _cameraRig;
         [SerializeField] private BuildingPlacementController _placementController;
@@ -29,9 +31,16 @@ namespace Colony.Game
             if (!AreReferencesAssigned())
             {
                 Debug.LogError(
-                    $"{nameof(GameBootstrap)}: assign every field in the Inspector, including at " +
-                    "least one placeable building. The game was not started.",
+                    $"{nameof(GameBootstrap)}: assign every field in the Inspector, and a game database " +
+                    "with at least one building. The game was not started.",
                     this);
+                return;
+            }
+
+            IReadOnlyList<string> dataProblemList = _gameDatabase.Validate();
+            if (dataProblemList.Count > 0)
+            {
+                LogDataProblems(dataProblemList);
                 return;
             }
 
@@ -50,7 +59,7 @@ namespace Colony.Game
 
             _cameraRig.Initialize(_controls, _buildGridSettings.BuildLevelHeightMetres, GetPanLimitMetres());
             _placedBuildingsView.Initialize(registry, site);
-            _placementController.Initialize(_controls, site, registry, _placeableBuildingArray);
+            _placementController.Initialize(_controls, site, registry, _gameDatabase.Buildings);
         }
 
         private void Update()
@@ -68,13 +77,22 @@ namespace Colony.Game
         private bool AreReferencesAssigned()
         {
             return _simulationSettings != null
+                && _gameDatabase != null
+                && _gameDatabase.Buildings.Count > 0
                 && _buildGridSettings != null
-                && _placeableBuildingArray != null
-                && _placeableBuildingArray.Length > 0
                 && _camera != null
                 && _cameraRig != null
                 && _placementController != null
                 && _placedBuildingsView != null;
+        }
+
+        private void LogDataProblems(IReadOnlyList<string> dataProblemList)
+        {
+            string problemLines = string.Join(Environment.NewLine, dataProblemList);
+            Debug.LogError(
+                $"{nameof(GameBootstrap)}: the game data has {dataProblemList.Count} problem(s), so " +
+                $"the game was not started. Fix them in the assets:{Environment.NewLine}{problemLines}",
+                _gameDatabase);
         }
 
         private Vector2 GetPanLimitMetres()
