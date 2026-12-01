@@ -26,8 +26,9 @@ Nazwy klas, plików, folderów i pozycji menu Unity zostają po angielsku, bo ta
 | 04 | [Pakiety i scena główna](04-packages-and-main-scene.md) | Używane pakiety, ustawienie wejścia, scena główna, `GameBootstrap` jako jedyny punkt wejścia, długość dnia w danych |
 | 05 | [Siatka i stawianie budynków](05-grid-and-building-placement.md) | Ukryta siatka kwadratowa, obrysy budynków, przyciąganie do siatki, sprawdzanie nachodzenia, jeden poziom zabudowy dla wszystkich budynków |
 | 06 | [Dane gry: surowce, koszty budowy i baza danych gry](06-game-data.md) | Surowce i ich kategorie, koszty budowy, baza danych gry i sprawdzanie danych przed startem |
+| 07 | [Magazyn globalny](07-global-storage.md) | Jedna pula surowców, osobna pojemność każdego surowca, nadmiar, wydawanie „wszystko albo nic”, zapas startowy, stan do zapisu gry |
 
-Kolejne dokumenty powstają razem z kolejnymi systemami (magazyn, energia, produkcja, koloniści, zapis gry, pogoda, kopuła, trawa, najazdy, ekspedycje, samouczek).
+Kolejne dokumenty powstają razem z kolejnymi systemami (energia, produkcja, koloniści, zapis gry, pogoda, kopuła, trawa, najazdy, ekspedycje, samouczek).
 
 ## Słowniczek
 
@@ -39,14 +40,17 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (magazyn, energia, produ
 | Czas nieskalowany | Czas klatki, którego Unity nie mnoży przez własną prędkość czasu. Symulacja dostaje właśnie ten czas, bo ma własną pauzę i prędkość. W kodzie: `Time.unscaledDeltaTime`. |
 | Dzień w grze | Stała liczba ticków (28 800, czyli 48 minut gry przy normalnej prędkości; wartość do potwierdzenia). Reguły dzienne uruchamiają się, gdy zaczyna się nowy dzień. |
 | Identyfikator | Krótki, stały tekst nazywający surowiec albo budynek w danych i w zapisie gry, np. `iron`. Gracz go nie widzi. W kodzie: id. |
-| Kategoria surowca | Rodzaj surowca: przedmioty, żywność, woda albo energia. Decyduje, w której części magazynu leży surowiec. |
+| Kategoria surowca | Rodzaj surowca: przedmioty, żywność, woda albo energia. Służy regułom dla całego rodzaju, np. silos zwiększy pojemność każdego przedmiotu. |
 | Klatka | Jeden obraz narysowany na ekranie. Klatki trwają różnie długo, ticki zawsze tyle samo. |
 | Komórka siatki | Jeden kwadrat niewidocznej siatki budowania (10 m × 10 m). |
 | Koszt budowy | Lista surowców i ich ilości, które trzeba wydać, żeby postawić budynek, np. 20 żelaza i 5 stali. |
 | LFS | Git Large File Storage: przechowuje duże pliki binarne (modele, tekstury, dźwięk) poza zwykłą historią gita. |
+| Magazyn globalny | Jedna wspólna pula wszystkich surowców kolonii, bez transportu między budynkami. W kodzie: `GlobalStorage`. |
 | Model zastępczy | Prosta bryła (zwykłe pudełko) używana, dopóki nie ma właściwego modelu. W kodzie: placeholder. |
+| Nadmiar | Część dodawanej ilości, która nie zmieściła się w magazynie, bo surowiec osiągnął pojemność. Magazyn jej nie przyjmuje, tylko zwraca jej wielkość. W kodzie: overflow. |
 | Obrys budynku | Prostokąt komórek siatki, który zajmuje budynek, na przykład 2 × 2. W kodzie: footprint. |
 | Pakiet | Gotowa część Unity dołączona do projektu, na przykład Input System do obsługi klawiatury i myszy. Lista pakietów jest w `Packages/manifest.json`. |
+| Pojemność magazynu | Największa ilość jednego surowca, jaką może pomieścić magazyn, np. 500 żelaza. Każdy surowiec ma własną. W kodzie: capacity. |
 | Poziom zabudowy | Jedna wysokość, na której stoją wszystkie budynki, niezależnie od tego, jak wygląda teren pod nimi. W kodzie: build level. |
 | Prędkość gry | Ile razy szybciej niż normalnie działają reguły. Zmienia liczbę ticków na sekundę czasu rzeczywistego, a nie to, co dzieje się w jednym ticku. |
 | Promień | Wyobrażona linia prosta od kamery przez wskaźnik myszy. Pozwala ustalić, na co wskazuje gracz. |
@@ -58,4 +62,5 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (magazyn, energia, produ
 | Symulacja | Część kodu, która przechowuje reguły i stan gry, niezależnie od tego, co widać na ekranie. |
 | Test Edit Mode | Test automatyczny uruchamiany w edytorze Unity bez wciskania Play. |
 | Tick | Jeden stały krok symulacji (0,1 s czasu gry). |
+| Zapas startowy | Surowce, które magazyn dostaje na początku nowej gry, np. 100 żelaza. Przy wczytaniu zapisu nie są dodawane. W kodzie: starting stock. |
 | Zdarzenie | Komunikat wysyłany przez jedną część gry („aktywowano kopułę”), na który mogą zareagować inne części. |

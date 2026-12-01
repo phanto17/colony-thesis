@@ -2,7 +2,7 @@
 
 **W jednym zdaniu:** każdy surowiec i każdy budynek jest opisany w osobnym pliku danych, budynki mają listę kosztów budowy, a baza danych gry zbiera je wszystkie i przed startem gry sprawdza, czy dane są kompletne i spójne.
 
-**Stan:** dane istnieją i są sprawdzane przy każdym starcie gry. Koszty nie są jeszcze pobierane przy stawianiu budynku: zrobi to zadanie T04, gdy powstanie magazyn (T03).
+**Stan:** dane istnieją i są sprawdzane przy każdym starcie gry. Koszty nie są jeszcze pobierane przy stawianiu budynku: magazyn już istnieje (zob. 07), a płacenie z niego doda zadanie T04.
 
 ## Po co nam to
 
@@ -13,7 +13,7 @@ Gdy danych przybywa, łatwo o pomyłkę: dwa budynki z tym samym identyfikatorem
 ## Jak to działa
 
 1. **Surowiec.** Wszystko, co kolonia gromadzi w magazynie, to surowiec. Każdy ma swój plik danych (`ResourceDefinition`) z identyfikatorem, nazwą wyświetlaną, kategorią i ikoną (na razie pustą, bo nie ma jeszcze grafik).
-2. **Kategoria surowca.** Jest jedną z czterech: przedmioty (`Item`: materiały, części, narzędzia Tools), żywność (`Food`), woda (`Water`) i energia (`Energy`). Kategoria zdecyduje, w której części magazynu leży surowiec, bo każda część ma własną pojemność (GDD, rozdział 7).
+2. **Kategoria surowca.** Jest jedną z czterech: przedmioty (`Item`: materiały, części, narzędzia Tools), żywność (`Food`), woda (`Water`) i energia (`Energy`). Kategoria służy regułom, które dotyczą całego rodzaju surowców, np. silos zwiększy pojemność magazynu dla każdego przedmiotu (GDD, rozdział 7). Pojemność ma każdy surowiec osobno (zob. 07).
 3. **Surowce zastępcze.** Na potrzeby prototypu istnieje pięć: żelazo (Iron) i stal (Steel) jako przedmioty oraz żywność, woda i energia. Pozostałe materiały z GDD (węgiel, miedź, krzem, ropa, elektronika, plastik, Tools) dojdą razem z produkcją i złożami.
 4. **Koszt budowy.** Każdy typ budynku (`BuildingDefinition`) ma, oprócz identyfikatora, nazwy i obrysu (zob. 05), listę kosztów. Jedna pozycja (`ResourceAmount`) to surowiec i liczba całkowita, na przykład „20 żelaza”. Koszty zastępcze: silos 10 żelaza, budynek mieszkalny 20 żelaza i 5 stali, fabryka 30 żelaza i 10 stali.
 5. **Baza danych gry.** Jeden plik, `GameDatabase.asset`, zawiera listę wszystkich surowców i wszystkich budynków. Kolejność budynków na liście to kolejność klawiszy wyboru: 1 to silos, 2 budynek mieszkalny, 3 fabryka. Gdy dodajemy nowy budynek, wystarczy dopisać go do tej listy.
@@ -32,7 +32,7 @@ Gdy danych przybywa, łatwo o pomyłkę: dwa budynki z tym samym identyfikatorem
 | --- | --- |
 | `ResourceCategory` | Cztery kategorie surowców: `Item`, `Food`, `Water`, `Energy`. |
 | `ResourceDefinition` | Plik danych jednego surowca: identyfikator, nazwa, kategoria, ikona. **Create > Colony > Resource Definition**. |
-| `ResourceAmount` | Jedna pozycja kosztu: surowiec i liczba całkowita. |
+| `ResourceAmount` | Jedna pozycja listy: surowiec i liczba całkowita. Używana w kosztach budowy, a także w pojemnościach i zapasie startowym magazynu (zob. 07). |
 | `BuildingDefinition` | Plik danych jednego typu budynku; teraz także `BuildCost`, lista kosztów. |
 | `GameDatabase` | Listy wszystkich surowców i budynków oraz `Validate()`. **Create > Colony > Game Database**. |
 | `GameBootstrap` | Przy starcie wywołuje `Validate()` i przekazuje listę budynków do stawiania budynków. |
@@ -86,4 +86,4 @@ Sprawdzenie ręczne:
 
 **Dlaczego `ResourceAmount` jest strukturą, której pola nie są tylko do odczytu?** Unity zapisuje i wczytuje tylko pola, które wolno mu zmieniać. Pola są jednak prywatne, więc reszta kodu może je wyłącznie odczytać.
 
-**Kiedy koszt zostanie naprawdę pobrany?** Gdy powstanie magazyn (T03), a stawianie budynków nauczy się z niego korzystać (T04). Wtedy budynek stanie tylko wtedy, gdy w magazynie wystarczy surowców.
+**Kiedy koszt zostanie naprawdę pobrany?** Magazyn już istnieje (zob. 07); koszt zostanie pobrany, gdy stawianie budynków nauczy się z niego korzystać (T04). Wtedy budynek stanie tylko wtedy, gdy w magazynie wystarczy surowców.

@@ -79,39 +79,6 @@ namespace Colony.Data
             }
         }
 
-        private static void ValidateBuildCost(
-            BuildingDefinition building,
-            HashSet<ResourceDefinition> knownResourceSet,
-            List<string> problemList)
-        {
-            HashSet<ResourceDefinition> costResourceSet = new HashSet<ResourceDefinition>();
-            for (int i = 0; i < building.BuildCost.Count; i++)
-            {
-                ResourceAmount cost = building.BuildCost[i];
-                string entryLabel = $"{BUILDING_LABEL} '{building.name}': build cost entry {i + 1}";
-
-                if (cost.Resource == null)
-                {
-                    problemList.Add($"{entryLabel} has no resource.");
-                }
-                else if (!knownResourceSet.Contains(cost.Resource))
-                {
-                    problemList.Add($"{entryLabel} uses '{cost.Resource.name}', which is not in the game database.");
-                }
-                else if (!costResourceSet.Add(cost.Resource))
-                {
-                    problemList.Add($"{entryLabel} lists '{cost.Resource.name}' a second time.");
-                }
-
-                if (cost.Amount < ResourceAmount.MIN_AMOUNT)
-                {
-                    problemList.Add(
-                        $"{entryLabel} has the amount {cost.Amount}; it must be at least " +
-                        $"{ResourceAmount.MIN_AMOUNT}.");
-                }
-            }
-        }
-
         private static string DescribeEmptySlot(string label, int index)
         {
             return $"{label} list: entry {index + 1} is empty.";
@@ -150,7 +117,11 @@ namespace Colony.Data
                 ValidateIdentity(
                     BUILDING_LABEL, building.name, building.Id, building.DisplayName, seenIdSet, problemList);
                 ValidateFootprint(building, problemList);
-                ValidateBuildCost(building, knownResourceSet, problemList);
+                ResourceAmountListCheck.ReportProblems(
+                    $"{BUILDING_LABEL} '{building.name}': build cost",
+                    building.BuildCost,
+                    knownResourceSet,
+                    problemList);
             }
         }
     }

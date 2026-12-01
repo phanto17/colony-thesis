@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Colony.Building;
 using Colony.Core;
 using Colony.Data;
+using Colony.Economy;
 using UnityEngine;
 
 namespace Colony.Game
@@ -17,6 +18,7 @@ namespace Colony.Game
 
         [SerializeField] private SimulationSettings _simulationSettings;
         [SerializeField] private GameDatabase _gameDatabase;
+        [SerializeField] private StorageSettings _storageSettings;
         [SerializeField] private BuildGridSettings _buildGridSettings;
         [SerializeField] private Camera _camera;
         [SerializeField] private IsometricCameraRig _cameraRig;
@@ -37,7 +39,7 @@ namespace Colony.Game
                 return;
             }
 
-            IReadOnlyList<string> dataProblemList = _gameDatabase.Validate();
+            IReadOnlyList<string> dataProblemList = FindDataProblems();
             if (dataProblemList.Count > 0)
             {
                 LogDataProblems(dataProblemList);
@@ -45,6 +47,10 @@ namespace Colony.Game
             }
 
             _simulation = new Simulation(dayLengthSeconds: _simulationSettings.DayLengthSeconds);
+
+            // Handed to placement in T04 (build costs) and to the HUD in T10.
+            GlobalStorage storage = new GlobalStorage(_gameDatabase.Resources, _storageSettings, _simulation.EventBus);
+            storage.AddStartingStock();
 
             BuildGridGeometry geometry = new BuildGridGeometry(
                 _buildGridSettings.CellSizeMetres,
@@ -79,11 +85,19 @@ namespace Colony.Game
             return _simulationSettings != null
                 && _gameDatabase != null
                 && _gameDatabase.Buildings.Count > 0
+                && _storageSettings != null
                 && _buildGridSettings != null
                 && _camera != null
                 && _cameraRig != null
                 && _placementController != null
                 && _placedBuildingsView != null;
+        }
+
+        private IReadOnlyList<string> FindDataProblems()
+        {
+            List<string> problemList = new List<string>(_gameDatabase.Validate());
+            problemList.AddRange(_storageSettings.Validate(_gameDatabase.Resources));
+            return problemList;
         }
 
         private void LogDataProblems(IReadOnlyList<string> dataProblemList)

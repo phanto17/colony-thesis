@@ -1,0 +1,100 @@
+# 07 · Global storage
+
+**In one sentence:** all of the colony's resources sit in one shared storage in which every resource has its own capacity; storage takes in only what fits and spends a cost in full or not at all.
+
+**Status:** storage is created when the game starts and receives the starting stock. Nothing takes from it yet: building placement starts paying from storage in task T04, and the resource bar (HUD) shows its contents in task T10.
+
+## Why we need it
+
+Our game has no transport between buildings (GDD, section 7). A drill extracts iron, and that iron is immediately available to every construction and every factory. So we need one place that knows how much of everything the colony has and enforces three rules:
+
+- the colony cannot hold more than storage fits;
+- it cannot spend what it does not have;
+- a construction cannot take half the cost and get stuck because the second resource ran out.
+
+Almost every system will use storage: building placement (costs), production (materials and products), energy (reserves for the night) and colonists (daily food and water). So it must be reliable and well tested.
+
+## How it works
+
+1. **One pool.** Storage knows every resource from the game database (see 06) and keeps one whole number for each: how many units are in storage. At the start all of them are zero.
+2. **Resource capacity.** Every resource has its own capacity, independent of the others. Example: iron fits up to 500 units and steel up to 400. A full iron store takes no room from steel. A silo (task T03b) will raise the capacity of every item (category `Item`, see 06) by the same fixed amount.
+3. **Adding.** `Add(resource, amount)` puts in as much as fits into that resource's free space and returns the overflow: the units that did not fit. Example: storage holds 180 water out of 200, we add 25, so 20 go in and `Add` returns 5. What to do with the overflow (waste it or pause production) will be decided by production in task T06.
+4. **Checking a cost.** `CanAfford(cost)` answers whether storage holds every resource on the list in the required amount. It changes nothing, so building placement can ask it every frame to colour the preview.
+5. **Spending "all or nothing".** `TryRemove(cost)` first checks the whole list. If anything is short, it returns `false` and takes nothing. If everything is there, it takes every entry and returns `true`. Example: a factory costs 30 iron and 10 steel, and we have 100 iron and 4 steel. `TryRemove` returns `false`, and storage still holds 100 iron.
+6. **A message after every change.** When the amount of a resource really changes, storage sends a `StoredAmountChanged` message through the event bus (see 03): which resource, and how much of it there is now. The HUD will listen to it and refresh only the changed resource, instead of checking storage every frame. When nothing changed (e.g. 0 was added, or the resource is already full), there is no message.
+7. **Settings and starting stock.** The file `StorageSettings.asset` holds two lists: the capacity of every resource, and the starting stock, the resources a new game begins with. `GameBootstrap` (see 04) creates storage and calls `AddStartingStock()`. When a saved game is loaded, the starting stock is not added, because the storage contents come from the save.
+8. **Checking the settings.** `StorageSettings.Validate()` works like the game database check (see 06): it returns a list of problems, one sentence each. Every resource in the database must have a capacity of at least 1, no entry may repeat, and the starting stock of each resource must fit within its capacity. `GameBootstrap` checks this together with the game database and does not start the game when there are problems.
+9. **State for saving.** `CaptureState()` returns the list of resources with more than zero units, with their amounts (`GlobalStorageState`). `Restore(state)` does the reverse: it first checks the whole state (an unknown resource, a negative amount or the same resource twice is an error and nothing changes), then replaces the entire contents of storage. Turning this data into a save file comes in task T08.
+10. **More than capacity after loading.** If a save holds more of a resource than storage fits now (e.g. a designer lowered the capacity), `Restore` keeps the saved amount. The player loses nothing, and `Add` simply takes no more of that resource until its amount drops below capacity.
+11. **Programmer mistakes.** An unknown resource, a negative amount or the same resource twice in one cost means a mistake in the code, not a situation in the game. Storage then throws an exception with a description instead of quietly guessing what was meant. "Not enough resources", on the other hand, is an ordinary game situation, so `TryRemove` returns `false`.
+
+### Placeholder values
+
+Capacity: iron 500, steel 400, food 200, water 200, energy 1000. Starting stock: 100 iron, 20 steel, 50 food, 50 water, 0 energy. With the current costs (see 06) this is enough for a few buildings, after which resources run out, which will be useful for checking T04. All the numbers are in `StorageSettings.asset` and can be changed in the Inspector without a programmer.
+
+### Key classes
+
+| Class | Job |
+| --- | --- |
+| `GlobalStorage` | The storage: `GetAmount`, `GetCapacity`, `GetFreeSpace`, `CanAfford`, `TryRemove`, `Add`, `AddStartingStock`, `CaptureState`, `Restore`. A plain C# class, without Unity. |
+| `StoredAmountChanged` | Event bus message: a resource and its new amount. |
+| `GlobalStorageState` | The contents of storage at one moment, for saving the game. |
+| `StorageSettings` | Data file: the capacity of every resource and the starting stock, plus `Validate()`. **Create > Colony > Storage Settings**. |
+| `ResourceAmountListCheck` | Shared checking of "resource and amount" lists for build costs, capacities and the starting stock. |
+| `GameBootstrap` | Checks the storage settings together with the game database, creates storage and adds the starting stock. |
+
+## Why this approach
+
+| Option | Why not (or why yes) |
+| --- | --- |
+| One shared capacity per category (e.g. 500 for all items together) | We considered this first. Then a lot of iron would take room from steel, and the player would have to watch the proportions. The team chose a separate limit for each resource: it is clearer on the resource bar and easier to balance. |
+| The capacity stored in each resource's file (`ResourceDefinition`) | That would work too, but all the storage numbers are now in one file, `StorageSettings.asset`, so a designer changes them in one place. |
+| Separate stores inside buildings, with transport | The GDD explicitly rules out transport. It would cost a lot of work (paths, vehicles) for little gain in an economic game. |
+| Spending a cost entry by entry, without checking the whole list | If the second resource were short, the first would already be taken. It would have to be given back, which is easy to get wrong. "All or nothing" rules this problem out. |
+| An exception when resources are short | Running short is a normal game situation, not an error. We keep exceptions for mistakes in the code; game situations get a result (`false`). |
+| The HUD checks storage every frame | It would work, but it is needless work every frame. The message arrives only when something changes. |
+| Fractional numbers (e.g. 9.5 water) | Whole numbers are exact, and units of material are whole anyway. Energy produced every tick may later need fractions; we decide that in task T05. |
+| Cutting down to capacity when loading | The player would silently lose resources. We keep the saved amounts and simply take in nothing more. |
+| **One pool, a separate capacity for every resource, "all or nothing" spending, change messages (chosen)** | Simple rules that match the GDD, are easy to test and easy to explain to the player. |
+
+## Where it lives
+
+- `Assets/_Project/Scripts/Economy/`: `GlobalStorage`, `StoredAmountChanged`, `GlobalStorageState`.
+- `Assets/_Project/Scripts/Data/`: `StorageSettings`, `ResourceAmountListCheck`.
+- `Assets/_Project/Data/StorageSettings.asset`: capacities and starting stock, assigned to `Game Bootstrap` in `Main.unity`.
+- `Assets/_Project/Scripts/Game/GameBootstrap.cs`: creates storage.
+- `Assets/_Project/Tests/EditMode/Economy/GlobalStorageTests.cs`, `Assets/_Project/Tests/EditMode/Data/StorageSettingsTests.cs`, `Assets/_Project/Tests/EditMode/Project/ProjectSetupTests.cs`: tests.
+
+## How we know it works
+
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 60 for this document (221 in the whole project):
+
+- `GlobalStorageTests` (42): new storage is empty; storage is not created when a resource has no capacity; adding with free space, exactly up to capacity and beyond it (the overflow comes back); full iron does not block steel; free space is capacity minus amount; `CanAfford` with plenty, with exactly enough, one unit short and with an empty cost; `TryRemove` takes everything or nothing, and in the second case sends no messages; the message carries the right resource and the new amount, and adding 0 or to a full resource sends none; starting stock; saving and loading give the same amounts; loading above capacity keeps the amount; wrong data (unknown resource, negative amount, repeated resource, missing argument) throws an exception and changes nothing.
+- `StorageSettingsTests` (17): every resource has its own capacity; a missing capacity and a missing resource throw an exception; valid data gives no problems; a resource without a capacity, capacity 0 and negative, a repeated capacity, a starting stock entry without a resource, a resource missing from the database, a repeated resource in the starting stock, amount 0 and starting stock larger than the capacity each give one problem; starting stock equal to the capacity is valid.
+- `ProjectSetupTests.StorageSettingsAsset_ProjectData_IsValidForTheGameDatabase`: the real `StorageSettings.asset` exists and matches the game database.
+
+Manual check:
+
+1. Open `Main.unity` and press Play. The Console is empty. The storage contents are not visible until the HUD exists (T10).
+2. Select `Assets/_Project/Data/StorageSettings.asset` and, in the Capacity Array list, set Water to 10. Press Play: the Console shows the error "the starting stock holds 50 'Water', more than its capacity of 10", and the game does not start. Set it back to 200.
+3. Read the test `TryRemove_OneResourceShort_ReturnsFalseAndRemovesNothing` in `GlobalStorageTests.cs`: it shows the "all or nothing" rule with numbers.
+
+## Likely questions
+
+**Why is there one storage for the whole colony?** That is what the game design assumes (GDD, section 7): there is no transport, and the player manages an economy, not logistics. One pool is also easy to show on the resource bar.
+
+**Why does every resource have its own capacity instead of one shared capacity for items?** The team decided so (1 December 2026). The player sees each resource's own limit, and filling one does not block the others. A silo will raise the limit of every item.
+
+**What happens when a resource is full?** `Add` takes as much as fits and returns the rest. Nothing disappears silently: whoever adds knows how much did not fit. What a factory or drill does with the overflow will be decided with production (T06).
+
+**Why can a construction not take part of the cost?** Because then, if the second resource were short, the colony would lose the first one without getting a building. `TryRemove` checks the whole list before taking anything.
+
+**How will the HUD know that something changed?** From the `StoredAmountChanged` message on the event bus. Storage does not know the HUD exists; the HUD listens to it. This keeps the game logic independent of the interface.
+
+**Why is storage not a ticked system?** It does nothing over time by itself. Other systems change it: production, energy, colonists and building. So it is a plain class that those systems receive from `GameBootstrap`.
+
+**Where does a designer change a capacity or the starting stock?** In `Assets/_Project/Data/StorageSettings.asset`, in the Inspector, in the Capacity Array and Starting Stock Array lists. A new resource must be added there with a capacity; if someone forgets, the game writes an error and does not start, and a project test reports it too.
+
+**How will storage get into a save file?** `CaptureState()` returns a "resource and amount" list, and `Restore()` puts it back. Task T08 will turn the resources into ids (see 06) and write them to a file.
+
+**Why do we not cut amounts down to capacity when loading?** The player would lose resources without warning, e.g. after a capacity change in a new version of the game or after a silo is taken down. It is better to keep the saved amounts and take in nothing more until there is room.

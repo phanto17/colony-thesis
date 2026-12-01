@@ -2,7 +2,7 @@
 
 **In one sentence:** every resource and every building is described in its own data file, buildings have a list of build costs, and the game database collects them all and checks before the game starts that the data is complete and consistent.
 
-**Status:** the data exists and is checked every time the game starts. Costs are not taken when a building is placed yet: task T04 does that once storage exists (T03).
+**Status:** the data exists and is checked every time the game starts. Costs are not taken when a building is placed yet: storage now exists (see 07), and task T04 adds paying from it.
 
 ## Why we need it
 
@@ -13,7 +13,7 @@ As data grows, mistakes are easy: two buildings with the same id, a cost with no
 ## How it works
 
 1. **Resource.** Everything the colony keeps in storage is a resource. Each has its own data file (`ResourceDefinition`) with an id, a display name, a category and an icon (empty for now, because there is no art yet).
-2. **Resource category.** One of four: items (`Item`: materials, components, Tools), food (`Food`), water (`Water`) and energy (`Energy`). The category will decide which part of storage holds the resource, because each part has its own capacity (GDD, section 7).
+2. **Resource category.** One of four: items (`Item`: materials, components, Tools), food (`Food`), water (`Water`) and energy (`Energy`). The category serves rules that apply to a whole kind of resource, e.g. a silo will raise the storage capacity of every item (GDD, section 7). Each resource has its own capacity (see 07).
 3. **Placeholder resources.** The prototype has five: Iron and Steel as items, plus Food, Water and Energy. The other materials in the GDD (coal, copper, silicon, oil, electronics, plastics, Tools) come with production and deposits.
 4. **Build cost.** Each building type (`BuildingDefinition`) has, besides its id, name and footprint (see 05), a list of costs. One entry (`ResourceAmount`) is a resource and a whole number, for example "20 Iron". Placeholder costs: Silo 10 Iron, Residential Building 20 Iron and 5 Steel, Factory 30 Iron and 10 Steel.
 5. **Game database.** One file, `GameDatabase.asset`, lists every resource and every building. The order of the buildings is the order of the selection keys: 1 is the Silo, 2 the Residential Building, 3 the Factory. A new building only needs to be added to this list.
@@ -32,7 +32,7 @@ As data grows, mistakes are easy: two buildings with the same id, a cost with no
 | --- | --- |
 | `ResourceCategory` | The four resource categories: `Item`, `Food`, `Water`, `Energy`. |
 | `ResourceDefinition` | Data file of one resource: id, name, category, icon. **Create > Colony > Resource Definition**. |
-| `ResourceAmount` | One cost entry: a resource and a whole number. |
+| `ResourceAmount` | One list entry: a resource and a whole number. Used in build costs, and also in the storage capacities and starting stock (see 07). |
 | `BuildingDefinition` | Data file of one building type; now also `BuildCost`, the list of costs. |
 | `GameDatabase` | Lists of every resource and building, and `Validate()`. **Create > Colony > Game Database**. |
 | `GameBootstrap` | At start calls `Validate()` and passes the building list to building placement. |
@@ -86,4 +86,4 @@ To check by hand:
 
 **Why is `ResourceAmount` a struct whose fields are not read-only?** Unity only saves and loads fields it is allowed to change. The fields are private, though, so the rest of the code can only read them.
 
-**When will the cost actually be taken?** When storage exists (T03) and building placement learns to use it (T04). Then a building is placed only if storage holds enough resources.
+**When will the cost actually be taken?** Storage already exists (see 07); the cost will be taken once building placement learns to use it (T04). Then a building is placed only if storage holds enough resources.
