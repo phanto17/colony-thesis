@@ -2,7 +2,7 @@
 
 **W jednym zdaniu:** każdy surowiec i każdy budynek jest opisany w osobnym pliku danych, budynki mają listę kosztów budowy, a baza danych gry zbiera je wszystkie i przed startem gry sprawdza, czy dane są kompletne i spójne.
 
-**Stan:** dane istnieją i są sprawdzane przy każdym starcie gry. Koszty nie są jeszcze pobierane przy stawianiu budynku: magazyn już istnieje (zob. 07), a płacenie z niego doda zadanie T04.
+**Stan:** dane istnieją i są sprawdzane przy każdym starcie gry. Koszt budowy jest pobierany z magazynu (zob. 07) przy stawianiu budynku (zob. 05).
 
 ## Po co nam to
 
@@ -86,4 +86,4 @@ Sprawdzenie ręczne:
 
 **Dlaczego `ResourceAmount` jest strukturą, której pola nie są tylko do odczytu?** Unity zapisuje i wczytuje tylko pola, które wolno mu zmieniać. Pola są jednak prywatne, więc reszta kodu może je wyłącznie odczytać.
 
-**Kiedy koszt zostanie naprawdę pobrany?** Magazyn już istnieje (zob. 07); koszt zostanie pobrany, gdy stawianie budynków nauczy się z niego korzystać (T04). Wtedy budynek stanie tylko wtedy, gdy w magazynie wystarczy surowców.
+**Kiedy koszt jest naprawdę pobierany?** W chwili postawienia budynku, dokładnie raz (zob. 05). Budynek staje tylko wtedy, gdy w magazynie (zob. 07) wystarczy wszystkich surowców z listy.

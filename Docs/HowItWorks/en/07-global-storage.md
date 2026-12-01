@@ -2,7 +2,7 @@
 
 **In one sentence:** all of the colony's resources sit in one shared storage in which every resource has its own capacity; storage takes in only what fits and spends a cost in full or not at all.
 
-**Status:** storage is created when the game starts and receives the starting stock. Nothing takes from it yet: building placement starts paying from storage in task T04, and the resource bar (HUD) shows its contents in task T10.
+**Status:** storage is created when the game starts and receives the starting stock. Building placement pays the build cost from it (see 05). The resource bar (HUD) shows its contents in task T10.
 
 ## Why we need it
 
@@ -19,7 +19,7 @@ Almost every system will use storage: building placement (costs), production (ma
 1. **One pool.** Storage knows every resource from the game database (see 06) and keeps one whole number for each: how many units are in storage. At the start all of them are zero.
 2. **Resource capacity.** Every resource has its own capacity, independent of the others. Example: iron fits up to 500 units and steel up to 400. A full iron store takes no room from steel. A silo (task T03b) will raise the capacity of every item (category `Item`, see 06) by the same fixed amount.
 3. **Adding.** `Add(resource, amount)` puts in as much as fits into that resource's free space and returns the overflow: the units that did not fit. Example: storage holds 180 water out of 200, we add 25, so 20 go in and `Add` returns 5. What to do with the overflow (waste it or pause production) will be decided by production in task T06.
-4. **Checking a cost.** `CanAfford(cost)` answers whether storage holds every resource on the list in the required amount. It changes nothing, so building placement can ask it every frame to colour the preview.
+4. **Checking a cost.** `CanAfford(cost)` answers whether storage holds every resource on the list in the required amount. It changes nothing, so building placement asks it every frame to colour the preview (see 05).
 5. **Spending "all or nothing".** `TryRemove(cost)` first checks the whole list. If anything is short, it returns `false` and takes nothing. If everything is there, it takes every entry and returns `true`. Example: a factory costs 30 iron and 10 steel, and we have 100 iron and 4 steel. `TryRemove` returns `false`, and storage still holds 100 iron.
 6. **A message after every change.** When the amount of a resource really changes, storage sends a `StoredAmountChanged` message through the event bus (see 03): which resource, and how much of it there is now. The HUD will listen to it and refresh only the changed resource, instead of checking storage every frame. When nothing changed (e.g. 0 was added, or the resource is already full), there is no message.
 7. **Settings and starting stock.** The file `StorageSettings.asset` holds two lists: the capacity of every resource, and the starting stock, the resources a new game begins with. `GameBootstrap` (see 04) creates storage and calls `AddStartingStock()`. When a saved game is loaded, the starting stock is not added, because the storage contents come from the save.
@@ -30,7 +30,7 @@ Almost every system will use storage: building placement (costs), production (ma
 
 ### Placeholder values
 
-Capacity: iron 500, steel 400, food 200, water 200, energy 1000. Starting stock: 100 iron, 20 steel, 50 food, 50 water, 0 energy. With the current costs (see 06) this is enough for a few buildings, after which resources run out, which will be useful for checking T04. All the numbers are in `StorageSettings.asset` and can be changed in the Inspector without a programmer.
+Capacity: iron 500, steel 400, food 200, water 200, energy 1000. Starting stock: 100 iron, 20 steel, 50 food, 50 water, 0 energy. With the current costs (see 06) this is enough for a few buildings, after which resources run out; the hand check in document 05 uses exactly this. All the numbers are in `StorageSettings.asset` and can be changed in the Inspector without a programmer.
 
 ### Key classes
 

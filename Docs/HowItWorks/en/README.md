@@ -22,7 +22,7 @@ Each document answers the same questions, in this order:
 | 02 | [Code architecture](02-code-architecture.md) | Simulation separate from presentation, assemblies, data in ScriptableObjects |
 | 03 | [Simulation core](03-simulation-core.md) | Fixed ticks, clock with pause and speed, calendar and days, messages between modules |
 | 04 | [Packages and main scene](04-packages-and-main-scene.md) | Packages in use, input setting, main scene, `GameBootstrap` as the single entry point, day length in data |
-| 05 | [Grid and building placement](05-grid-and-building-placement.md) | Hidden square grid, footprints, snapping, overlap check, one build level for all buildings |
+| 05 | [Grid and building placement](05-grid-and-building-placement.md) | Hidden square grid, footprints, snapping, overlap check, one build level for all buildings, taking the build cost, removing buildings, state for saving |
 | 06 | [Game data: resources, build costs and the game database](06-game-data.md) | Resources and their categories, build costs, the game database and checking the data before the start |
 | 07 | [Global storage](07-global-storage.md) | One pool of resources, a separate capacity for every resource, overflow, "all or nothing" spending, starting stock, state for saving |
 
@@ -54,6 +54,7 @@ New documents are added as systems are built (energy, production, colonists, sav
 | Ray | An imaginary straight line from the camera through the mouse pointer, used to find what the player points at. |
 | Resource | Anything the colony keeps in storage: items (e.g. Iron, Steel), food, water and energy. |
 | Resource category | The kind of resource: items, food, water or energy. Rules for a whole kind use it, e.g. a silo will raise the capacity of every item. |
+| Save state | A copy of one system's data at one moment, from which the system can be put back when a game is loaded, e.g. the list of placed buildings or the contents of storage. Restoring checks the whole state first and changes nothing on an error. In code: classes ending in `State`, e.g. `BuildingRegistryState`, and the methods `CaptureState` and `Restore`. |
 | Scene | A Unity file holding the objects of one place in the game (camera, light, ground, game objects). Our game has one main scene, `Main.unity`. |
 | ScriptableObject | A Unity asset that stores data (e.g. a building's cost) editable in the Inspector. |
 | Simulation | The part of the code that holds the game rules and state, independent of what is drawn on screen. |
