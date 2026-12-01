@@ -24,9 +24,10 @@ Nazwy klas, plików, folderów i pozycji menu Unity zostają po angielsku, bo ta
 | 02 | [Architektura kodu](02-code-architecture.md) | Symulacja oddzielona od warstwy prezentacji, assembly, dane w ScriptableObjectach |
 | 03 | [Rdzeń symulacji](03-simulation-core.md) | Stałe ticki, zegar z pauzą i prędkością, kalendarz i dni, komunikaty między modułami |
 | 04 | [Pakiety i scena główna](04-packages-and-main-scene.md) | Używane pakiety, ustawienie wejścia, scena główna, `GameBootstrap` jako jedyny punkt wejścia, długość dnia w danych |
-| 05 | [Siatka i stawianie budynków](05-grid-and-building-placement.md) | Ukryta siatka kwadratowa, obrysy budynków, przyciąganie do siatki, sprawdzanie nachodzenia, jeden poziom zabudowy dla wszystkich budynków, pobieranie kosztu budowy, usuwanie budynków, stan do zapisu gry |
+| 05 | [Siatka i stawianie budynków](05-grid-and-building-placement.md) | Ukryta siatka kwadratowa, obrysy budynków, przyciąganie do siatki, sprawdzanie nachodzenia, jeden poziom zabudowy dla wszystkich budynków, pobieranie kosztu budowy, usuwanie budynków, stan do zapisu gry, kamera Cinemachine |
 | 06 | [Dane gry: surowce, koszty budowy i baza danych gry](06-game-data.md) | Surowce i ich kategorie, koszty budowy, baza danych gry i sprawdzanie danych przed startem |
 | 07 | [Magazyn globalny](07-global-storage.md) | Jedna pula surowców, osobna pojemność każdego surowca, nadmiar, wydawanie „wszystko albo nic”, zapas startowy, stan do zapisu gry |
+| 08 | [Interfejs gracza](08-player-interface.md) | UI Toolkit, układ w UXML i wygląd w USS, skalowanie do ekranu, pasek wyboru budynku, kliknięcia w pasek, które nie trafiają w świat |
 
 Kolejne dokumenty powstają razem z kolejnymi systemami (energia, produkcja, koloniści, zapis gry, pogoda, kopuła, trawa, najazdy, ekspedycje, samouczek).
 
@@ -40,6 +41,7 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (energia, produkcja, kol
 | Czas nieskalowany | Czas klatki, którego Unity nie mnoży przez własną prędkość czasu. Symulacja dostaje właśnie ten czas, bo ma własną pauzę i prędkość. W kodzie: `Time.unscaledDeltaTime`. |
 | Dzień w grze | Stała liczba ticków (28 800, czyli 48 minut gry przy normalnej prędkości; wartość do potwierdzenia). Reguły dzienne uruchamiają się, gdy zaczyna się nowy dzień. |
 | Identyfikator | Krótki, stały tekst nazywający surowiec albo budynek w danych i w zapisie gry, np. `iron`. Gracz go nie widzi. W kodzie: id. |
+| Kamera wirtualna | Opis tego, gdzie kamera ma być i jak ma patrzeć, bez rysowania obrazu. Pakiet Cinemachine co klatkę przenosi ten opis na prawdziwą kamerę. W kodzie i w scenie: `CinemachineCamera`, obiekt `Isometric Camera`. |
 | Kategoria surowca | Rodzaj surowca: przedmioty, żywność, woda albo energia. Służy regułom dla całego rodzaju, np. silos zwiększy pojemność każdego przedmiotu. |
 | Klatka | Jeden obraz narysowany na ekranie. Klatki trwają różnie długo, ticki zawsze tyle samo. |
 | Komórka siatki | Jeden kwadrat niewidocznej siatki budowania (10 m × 10 m). |
@@ -56,6 +58,7 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (energia, produkcja, kol
 | Promień | Wyobrażona linia prosta od kamery przez wskaźnik myszy. Pozwala ustalić, na co wskazuje gracz. |
 | Przyciąganie do siatki | Przesunięcie wskazanego miejsca do najbliższego dozwolonego, tutaj do całych komórek siatki. W kodzie: snapping. |
 | Pull request | Prośba o włączenie gałęzi do `main`. Zmiany są przedtem sprawdzane. |
+| Punkt skupienia | Niewidoczny punkt na poziomie zabudowy, na który patrzy kamera. Gracz przesuwa go klawiszami W, A, S, D, a kamera podąża za nim. W scenie: obiekt `Camera Focus`. |
 | Scena | Plik Unity z obiektami jednego miejsca w grze (kamera, światło, teren, obiekty gry). Nasza gra ma jedną scenę główną, `Main.unity`. |
 | ScriptableObject | Zasób Unity przechowujący dane (np. koszt budynku), które można zmieniać w Inspectorze. |
 | Stan do zapisu gry | Kopia danych jednego systemu z jednej chwili, z której da się ten system odtworzyć po wczytaniu gry, np. lista postawionych budynków albo zawartość magazynu. Odtwarzanie najpierw sprawdza cały stan i przy błędzie niczego nie zmienia. W kodzie: klasy z końcówką `State`, np. `BuildingRegistryState`, oraz metody `CaptureState` i `Restore`. |
@@ -63,5 +66,9 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (energia, produkcja, kol
 | Symulacja | Część kodu, która przechowuje reguły i stan gry, niezależnie od tego, co widać na ekranie. |
 | Test Edit Mode | Test automatyczny uruchamiany w edytorze Unity bez wciskania Play. |
 | Tick | Jeden stały krok symulacji (0,1 s czasu gry). |
+| Tłumienie | Wygładzenie ruchu kamery: zamiast przeskoczyć do nowego miejsca, kamera dochodzi do niego płynnie w ułamku sekundy. W kodzie: damping. |
+| UI Toolkit | System Unity do budowania interfejsu gracza (przyciski, paski, okna). Układ opisuje się w plikach UXML, a wygląd w plikach USS. |
+| USS | Plik z wyglądem interfejsu w UI Toolkit: kolory, rozmiary, odstępy. Działa jak CSS na stronach internetowych. |
+| UXML | Plik z układem interfejsu w UI Toolkit: jakie elementy są na ekranie i co w czym leży. Działa jak HTML na stronach internetowych. |
 | Zapas startowy | Surowce, które magazyn dostaje na początku nowej gry, np. 100 żelaza. Przy wczytaniu zapisu nie są dodawane. W kodzie: starting stock. |
 | Zdarzenie | Komunikat wysyłany przez jedną część gry („aktywowano kopułę”), na który mogą zareagować inne części. |

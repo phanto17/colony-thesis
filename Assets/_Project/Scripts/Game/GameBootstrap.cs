@@ -4,6 +4,7 @@ using Colony.Building;
 using Colony.Core;
 using Colony.Data;
 using Colony.Economy;
+using Colony.UI;
 using UnityEngine;
 
 namespace Colony.Game
@@ -24,6 +25,7 @@ namespace Colony.Game
         [SerializeField] private IsometricCameraRig _cameraRig;
         [SerializeField] private BuildingPlacementController _placementController;
         [SerializeField] private PlacedBuildingsView _placedBuildingsView;
+        [SerializeField] private BuildingPickerView _buildingPicker;
 
         private PrototypeControls _controls;
         private Simulation _simulation;
@@ -65,7 +67,8 @@ namespace Colony.Game
 
             _cameraRig.Initialize(_controls, _buildGridSettings.BuildLevelHeightMetres, GetPanLimitMetres());
             _placedBuildingsView.Initialize(registry, site);
-            _placementController.Initialize(_controls, site, registry, _gameDatabase.Buildings);
+            _buildingPicker.Initialize(_gameDatabase.Buildings);
+            _placementController.Initialize(_controls, site, registry, _buildingPicker, _gameDatabase.Buildings);
         }
 
         private void Update()
@@ -90,7 +93,8 @@ namespace Colony.Game
                 && _camera != null
                 && _cameraRig != null
                 && _placementController != null
-                && _placedBuildingsView != null;
+                && _placedBuildingsView != null
+                && _buildingPicker != null;
         }
 
         private IReadOnlyList<string> FindDataProblems()

@@ -2,7 +2,7 @@
 
 **W jednym zdaniu:** teren kolonii jest podzielony na niewidoczne kwadratowe komórki, każdy budynek zajmuje całkowitą liczbę komórek, a wszystkie budynki stoją na jednej stałej wysokości, zwanej poziomem zabudowy.
 
-**Stan:** prototyp. Budynki są pokazywane jako zwykłe pudełka. Postawienie budynku pobiera jego koszt budowy z magazynu globalnego (zob. 07), a prawy przycisk myszy usuwa budynek. Stan postawionych budynków można już skopiować i odtworzyć; sam plik zapisu gry powstanie w zadaniu T08. Budynków nie można obracać.
+**Stan:** prototyp. Budynki są pokazywane jako zwykłe pudełka. Postawienie budynku pobiera jego koszt budowy z magazynu globalnego (zob. 07), a prawy przycisk myszy usuwa budynek. Budynek wybiera się klawiszem albo przyciskiem na pasku u dołu ekranu (zob. 08), a kamerą steruje pakiet Cinemachine. Stan postawionych budynków można już skopiować i odtworzyć; sam plik zapisu gry powstanie w zadaniu T08. Budynków nie można obracać.
 
 ## Po co nam to
 
@@ -50,20 +50,21 @@ Wszystkie te klasy, poza dwiema klasami danych, to zwykły C# bez żadnego zwią
 
 1. **Na co wskazuje mysz.** Prowadzimy wyobrażoną linię prostą (promień) od kamery przez wskaźnik myszy. Nie pytamy, gdzie ta linia trafia w teren. Pytamy, gdzie przecina płaską, poziomą, niewidoczną płaszczyznę na wysokości poziomu zabudowy. To cała „blokada wysokości”: wzniesienia i zagłębienia terenu nie mogą zmienić wyniku, a teren nie potrzebuje kształtu kolizji na potrzeby budowania.
 2. **Podgląd.** Punkt przecięcia jest przyciągany do komórek (krok 3 powyżej) i w tym miejscu pojawia się pudełko podglądu, stojące na poziomie zabudowy. Jest zielone, gdy reguły odpowiadają „dozwolone”, a czerwone w pozostałych przypadkach (poza siatką, zajęte albo brak surowców).
-3. **Stawianie.** Kliknięcie lewym przyciskiem myszy prosi reguły o postawienie wybranego budynku. Jeśli się zgodzą, koszt znika z magazynu, a w tym miejscu pojawia się szare pudełko. Klawisze od 1 do 3 wybierają budynek: silos, budynek mieszkalny, fabrykę.
+3. **Stawianie.** Kliknięcie lewym przyciskiem myszy prosi reguły o postawienie wybranego budynku. Jeśli się zgodzą, koszt znika z magazynu, a w tym miejscu pojawia się szare pudełko. Budynek wybiera się na dwa sposoby, które zawsze się zgadzają: klawiszami od 1 do 3 (silos, budynek mieszkalny, fabryka) albo kliknięciem przycisku na pasku u dołu ekranu. Przycisk wybranego budynku ma zieloną ramkę. Kliknięcie w pasek nigdy nie stawia ani nie usuwa budynku stojącego za nim: gdy wskaźnik jest nad paskiem, podgląd znika (szczegóły paska w 08).
 4. **Usuwanie.** Kliknięcie prawym przyciskiem myszy szuka komórki pod wskaźnikiem (tym samym promieniem do poziomu zabudowy) i usuwa budynek, który ją zajmuje. Jego pudełko znika. Kliknięcie w pustą komórkę nic nie robi. Uwaga: liczy się komórka na poziomie zabudowy, więc trzeba wskazać podstawę pudełka, a nie jego dach, bo dach wysokiego pudełka zasłania komórki leżące za nim.
-5. **Kamera.** Kamera patrzy pod stałym kątem w dół, na punkt leżący na poziomie zabudowy. Klawisze W, A, S, D albo strzałki przesuwają ten punkt, a kółko myszy zmienia odległość. Punkt nie może wyjść poza siatkę.
-6. **Kto co łączy.** Jeden obiekt w scenie, `GameBootstrap`, przy starcie sceny tworzy magazyn, siatkę, reguły i sterowanie. Magazyn przekazuje regułom stawiania, a wszystko razem kamerze, kontrolerowi stawiania budynków i widokowi. Żaden skrypt nie szuka innego skryptu.
+5. **Kamera.** Kamera patrzy pod stałym kątem w dół (50° od poziomu, obrócona o 45°), na niewidoczny punkt skupienia (obiekt `Camera Focus`) leżący na poziomie zabudowy. Klawisze W, A, S, D albo strzałki przesuwają ten punkt, a kółko myszy zmienia odległość kamery od niego (od 60 do 600 m, na starcie 220 m). Punkt nie może wyjść poza siatkę. Samą kamerę ustawia pakiet Cinemachine: nasza kamera wirtualna (obiekt `Isometric Camera`) podąża za punktem skupienia w zadanej odległości, z lekkim wygładzeniem (tłumieniem) ruchu, a mózg Cinemachine (`CinemachineBrain`) na prawdziwej kamerze (`Main Camera`) co klatkę kopiuje jej położenie. Nasz skrypt mówi tylko, gdzie jest punkt i jak daleko ma być kamera; płynne dojście do tego miejsca robi Cinemachine.
+6. **Kto co łączy.** Jeden obiekt w scenie, `GameBootstrap`, przy starcie sceny tworzy magazyn, siatkę, reguły i sterowanie. Magazyn przekazuje regułom stawiania, listę budynków paskowi wyboru, a wszystko razem kamerze, kontrolerowi stawiania budynków i widokowi. Kontroler nasłuchuje kliknięć paska. Żaden skrypt nie szuka innego skryptu.
 
-| Klasa (wszystkie w `Colony.Game`) | Zadanie |
+| Klasa (w `Colony.Game`, chyba że zaznaczono inaczej) | Zadanie |
 | --- | --- |
 | `GameBootstrap` | Tworzy wszystko przy starcie sceny i łączy części ze sobą. |
 | `PrototypeControls` | Klawisze i przyciski myszy używane w prototypie, odczytywane przez Input System z Unity. |
 | `BuildSite` | Poziom zabudowy w scenie: wskaźnik na ekranie → obrys albo jedna komórka oraz komórki → pozycja w świecie. |
-| `BuildingPlacementController` | W każdej klatce: wybiera budynek, usuwa budynek po kliknięciu prawym przyciskiem, znajduje komórki pod wskaźnikiem, pokazuje podgląd, stawia budynek po kliknięciu lewym. |
+| `BuildingPlacementController` | Pamięta wybrany budynek (z klawisza albo z paska). W każdej klatce: pomija świat, gdy wskaźnik jest nad paskiem, usuwa budynek po kliknięciu prawym przyciskiem, znajduje komórki pod wskaźnikiem, pokazuje podgląd, stawia budynek po kliknięciu lewym. |
 | `BuildingPlaceholder` | Pudełko zastępujące model budynku: o rozmiarze obrysu i wysokości 8 m. |
 | `PlacedBuildingsView` | Nasłuchuje `OnBuildingPlaced` i `OnBuildingRemoved`: tworzy pudełko dla każdego postawionego budynku i niszczy pudełko usuniętego. |
-| `IsometricCameraRig` | Kąt kamery, przesuwanie i przybliżanie. |
+| `IsometricCameraRig` | Ustawia kąt kamery wirtualnej Cinemachine, przesuwa punkt skupienia i zmienia odległość kamery (przybliżanie). |
+| `BuildingPickerView` (w `Colony.UI`) | Pasek przycisków wyboru budynku: zgłasza kliknięcia, podświetla wybrany budynek, odpowiada, czy wskaźnik jest nad paskiem (zob. 08). |
 
 ## Dlaczego takie rozwiązanie
 
@@ -81,7 +82,8 @@ Wszystkie te klasy, poza dwiema klasami danych, to zwykły C# bez żadnego zwią
 | Najpierw sprawdzić `CanAfford`, potem pobrać koszt | `TryRemove` w magazynie sam działa na zasadzie „wszystko albo nic”, więc jedno wywołanie wystarcza. `CanAfford` służy tylko do kolorowania podglądu, bo niczego nie zmienia. |
 | Zwrot części kosztów przy usuwaniu | Projekt gry tego nie określa. Zespół zdecydował: na razie bez zwrotu, bo to najprostsza reguła i nie ma czego stroić. Jeśli to się zmieni, procent zwrotu trafi do danych. |
 | Odtwarzanie zapisu budynek po budynku, z przerwaniem przy pierwszym błędzie | Przy błędzie w połowie zostałaby połowa kolonii. Sprawdzenie całego stanu na osobnej siatce przed jakąkolwiek zmianą gwarantuje, że wczytanie albo udaje się w całości, albo niczego nie zmienia. |
-| Pakiet kamery Cinemachine | Planowany dla pełnej kamery (T09). Jeszcze niezainstalowany; prototyp używa jednego małego skryptu, więc nie trzeba było dodawać pakietu. |
+| Własny skrypt, który sam ustawia kamerę (tak było w prototypie przed T09) | Działał, ale każde wygładzenie ruchu, ograniczenia czy późniejsze obracanie kamery (T09b) trzeba by pisać i testować samemu. |
+| **Pakiet kamery Cinemachine (wybrane, decyzja z 2026-12-01)** | To oficjalny pakiet Unity: wygładzanie ruchu, odległość od celu i ustawienia obiektywu ma gotowe i sprawdzone. Nasz skrypt tylko przesuwa punkt skupienia i zmienia odległość. Koszt: nowy pakiet w projekcie (zapisany w `Docs/ThirdParty.md`) i jedno nowe odwołanie w `Colony.Game`. |
 
 Dlaczego rozmiar komórki i poziom zabudowy są w zasobie z danymi, a nie w kodzie: to wartości projektowe, które zespół może zmienić (liczby w GDD nie są ostateczne). Ich zmiana to edycja w Inspectorze, a nie zmiana kodu.
 
@@ -93,7 +95,8 @@ Dlaczego rozmiar komórki i poziom zabudowy są w zasobie z danymi, a nie w kodz
 - `Assets/_Project/Data/Buildings/`: jeden zasób na każdy typ budynku.
 - `Assets/_Project/Tests/EditMode/Building/`: testy.
 - `Assets/_Project/Scripts/Game/`: `GameBootstrap`, `PrototypeControls`, `BuildSite`, `BuildingPlacementController`, `BuildingPlaceholder`, `PlacedBuildingsView`, `IsometricCameraRig`.
-- `Assets/_Project/Scenes/Main.unity`: scena główna (zob. 04) (kamera, światło, płaski zastępczy teren o boku 1 km, obiekty `Game Bootstrap`, `Building Placement`, `Placed Buildings`).
+- `Assets/_Project/Scripts/UI/BuildingPickerView.cs` oraz `Assets/_Project/UI/`: pasek wyboru budynku (zob. 08).
+- `Assets/_Project/Scenes/Main.unity`: scena główna (zob. 04) (kamera `Main Camera` z `CinemachineBrain`, kamera wirtualna `Isometric Camera`, punkt `Camera Focus`, światło, płaski zastępczy teren o boku 1 km, obiekty `Game Bootstrap`, `Building Placement`, `Placed Buildings`, `Game UI`).
 
 ## Skąd wiemy, że działa
 
@@ -104,17 +107,18 @@ Testy Edit Mode (**Window > General > Test Runner > EditMode**), łącznie 95:
 - `BuildingRegistryTests`: postawienie dodaje budynek, wywołuje zdarzenie jeden raz i pobiera koszt dokładnie raz; przy koszcie równym zawartości magazynu budynek staje, a magazyn jest pusty; gdy brakuje jednej sztuki, budynek nie staje i nic się nie zmienia; drugi budynek na tych samych komórkach jest odrzucany i nie pobiera kosztu; miejsce zajęte i zarazem za drogie daje odpowiedź „zajęte”; budynek da się znaleźć po każdej jego komórce; usunięcie zwalnia komórki, wywołuje zdarzenie jeden raz i niczego nie oddaje; usunięcie tego samego budynku drugi raz albo budynku z innego rejestru jest błędem; skopiowany stan odtworzony w nowym rejestrze daje te same budynki bez pobierania kosztu; stan z nachodzącymi budynkami, z budynkiem poza siatką albo z pustym wpisem jest odrzucany i niczego nie zmienia.
 - `GridAreaTests`: obrys o rozmiarze zerowym lub ujemnym jest odrzucany.
 
-Część działająca w scenie (wskaźnik, podgląd, usuwanie, kamera) nie ma testów automatycznych; sprawdza się ją ręcznie:
+Część działająca w scenie (wskaźnik, podgląd, usuwanie, pasek, kamera) nie ma testów automatycznych; sprawdza się ją ręcznie:
 
 1. Otwórz `Assets/_Project/Scenes/Main.unity` i wciśnij Play.
 2. Przesuwaj mysz nad terenem: zielone pudełko podąża za nią, skacząc co jedną komórkę.
 3. Kliknij lewym przyciskiem: zostaje szare pudełko. Wskaż je ponownie: podgląd robi się czerwony, a kliknięcie nic nie daje.
 4. Wciśnij 2 i postaw cztery budynki mieszkalne. Piąty podgląd jest czerwony nawet na wolnym terenie, bo zabrakło stali (20 stali na starcie, 5 na budynek), a kliknięcie nic nie stawia. Wciśnij 1: silos wciąż można postawić.
 5. Wskaż podstawę szarego pudełka i kliknij prawym przyciskiem: pudełko znika, a w tym miejscu można znowu postawić budynek. Stali nie przybywa (nie ma zwrotu), więc piąty budynek mieszkalny nadal jest czerwony. Prawy klik w pusty teren nic nie robi.
-6. Wciśnij 3: podgląd zmienia się na 3 × 2 komórki.
-7. Przesuwaj kamerę klawiszami W, A, S, D i przybliżaj kółkiem myszy. Przesuń podgląd poza krawędź terenu: robi się czerwony.
-8. Zaznacz dowolne postawione pudełko w oknie Hierarchy: jego pozycja Y zawsze wynosi 4 (poziom zabudowy 0 plus połowa 8-metrowej wysokości pudełka), gdziekolwiek stoi.
-9. Zatrzymaj grę, zmień `Build Level Height Metres` w `BuildGridSettings.asset` na 5 i wciśnij Play: każde pudełko stoi teraz 5 m wyżej. Przywróć wartość 0.
+6. Wciśnij 3: podgląd zmienia się na 3 × 2 komórki, a zieloną ramkę dostaje przycisk „3. Factory” na pasku.
+7. Kliknij przycisk „1. Silo” na pasku: podgląd zmienia się na 1 × 1, ramka przechodzi na ten przycisk, a za paskiem nic nie staje. Przesuń wskaźnik nad pasek: podgląd znika.
+8. Przesuwaj kamerę klawiszami W, A, S, D i przybliżaj kółkiem myszy: kamera dochodzi do nowego miejsca płynnie, a nie skokiem. Przybliżanie zatrzymuje się na granicach (60 i 600 m). Przesuń podgląd poza krawędź terenu: robi się czerwony.
+9. Zaznacz dowolne postawione pudełko w oknie Hierarchy: jego pozycja Y zawsze wynosi 4 (poziom zabudowy 0 plus połowa 8-metrowej wysokości pudełka), gdziekolwiek stoi.
+10. Zatrzymaj grę, zmień `Build Level Height Metres` w `BuildGridSettings.asset` na 5 i wciśnij Play: każde pudełko stoi teraz 5 m wyżej. Przywróć wartość 0.
 
 ## Pytania, które mogą paść
 
@@ -145,5 +149,11 @@ Część działająca w scenie (wskaźnik, podgląd, usuwanie, kamera) nie ma te
 **Co, jeśli zapis gry jest uszkodzony, np. dwa budynki stoją na tych samych komórkach?** `Restore` najpierw sprawdza cały zapis na osobnej, pustej siatce. Przy pierwszym problemie zgłasza błąd z numerem wpisu i niczego w grze nie zmienia. Nie ma więc wczytania „do połowy”.
 
 **Dlaczego przy wczytaniu nie pobiera się kosztów?** Gracz zapłacił je przed zapisem, a magazyn ma własny zapisany stan (zob. 07). Pobranie drugi raz odjęłoby surowce podwójnie.
+
+**Po co Cinemachine, skoro wcześniej wystarczał jeden skrypt?** Cinemachine daje gotowe, płynne prowadzenie kamery i jest oficjalnym pakietem Unity. Nasz skrypt robi teraz mniej: przesuwa punkt skupienia i zmienia odległość, a to, jak kamera do niego dochodzi, ustawia się w Inspectorze. To też przygotowuje obracanie kamery w T09b.
+
+**Czym różni się kamera wirtualna od prawdziwej?** Prawdziwa kamera (`Main Camera`) renderuje obraz. Kamera wirtualna (`Isometric Camera`) to tylko opis, gdzie kamera ma być i jak ma patrzeć. Mózg Cinemachine na prawdziwej kamerze co klatkę przenosi na nią ten opis.
+
+**Dlaczego kliknięcie w pasek nie stawia budynku za nim?** Kontroler w każdej klatce najpierw pyta pasek, czy wskaźnik jest nad nim. Jeśli tak, chowa podgląd i nie robi nic więcej w tej klatce.
 
 **Czy postawiony budynek można obrócić albo zapisać do pliku?** Jeszcze nie. Stan budynków da się skopiować i odtworzyć, ale zapis do pliku to zadanie T08. Obracania budynków nie ma w żadnym zaplanowanym zadaniu (T09b obraca tylko kamerę).
