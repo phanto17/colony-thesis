@@ -1,0 +1,37 @@
+/* Fills the screen without catching clicks, so only the bar itself blocks the world. */
+.screen {
+    flex-grow: 1;
+    justify-content: flex-end;
+    align-items: center;
+}
+
+.building-picker {
+    flex-direction: row;
+    margin-bottom: 16px;
+    padding: 8px;
+    border-radius: 6px;
+    background-color: rgba(20, 24, 30, 0.85);
+}
+
+.building-button {
+    min-width: 160px;
+    margin: 0 4px;
+    padding: 8px 12px;
+    white-space: normal;
+    -unity-text-align: middle-center;
+    font-size: 16px;
+    color: rgb(230, 235, 240);
+    background-color: rgb(50, 58, 70);
+    border-width: 2px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 4px;
+}
+
+.building-button:hover {
+    background-color: rgb(70, 80, 96);
+}
+
+.building-button--selected {
+    border-color: rgb(110, 200, 120);
+    background-color: rgb(45, 75, 55);
+}
