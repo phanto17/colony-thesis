@@ -78,7 +78,7 @@ Why the cell size and the build level are in a data asset and not in the code: t
 - `Assets/_Project/Data/Buildings/`: one asset per building type.
 - `Assets/_Project/Tests/EditMode/Building/`: the tests.
 - `Assets/_Project/Scripts/Game/`: `GameBootstrap`, `PrototypeControls`, `BuildSite`, `BuildingPlacementController`, `BuildingPlaceholder`, `PlacedBuildingsView`, `IsometricCameraRig`.
-- `Assets/Scenes/Prototype.unity`: the prototype scene (camera, light, a flat 1 km placeholder ground, `Game Bootstrap`, `Building Placement`, `Placed Buildings`).
+- `Assets/_Project/Scenes/Main.unity`: the main scene (see 04) (camera, light, a flat 1 km placeholder ground, `Game Bootstrap`, `Building Placement`, `Placed Buildings`).
 
 ## How we know it works
 
@@ -91,7 +91,7 @@ Edit Mode tests (**Window > General > Test Runner > EditMode**), 53 in total:
 
 The scene part (pointer, preview, camera) has no automated tests; it is checked by hand:
 
-1. Open `Assets/Scenes/Prototype.unity` and press Play.
+1. Open `Assets/_Project/Scenes/Main.unity` and press Play.
 2. Move the mouse over the ground: a green box follows it in steps of one cell.
 3. Left click: a grey box stays. Point at it again: the preview turns red and a click does nothing.
 4. Press 2, then 3: the preview changes to 2 × 2 and 3 × 2 cells.

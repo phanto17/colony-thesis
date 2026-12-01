@@ -2,7 +2,7 @@
 
 **In one sentence:** the game's rules advance in equal small steps called ticks (ten per second of game time), driven by one clock, with a calendar that counts in-game days and a message board that lets modules react to each other.
 
-**Status:** the loop exists and is tested. It is not connected to the scene yet, and no game rules (energy, production, upkeep) run on it yet; those are added by later tasks.
+**Status:** the loop exists and is tested. It runs in the main scene (see 04), but no game rules (energy, production, upkeep) run on it yet; those are added by later tasks.
 
 ## Why we need it
 
@@ -61,7 +61,7 @@ Edit Mode tests (**Window > General > Test Runner > EditMode**), 83 for this mod
 - `EventBusTests`: a message reaches every subscriber of its kind, in subscription order, and nobody else; unsubscribing works, even from inside a handler.
 - `SimulationTests`: systems tick in the order they were added; the day is announced before the systems tick; the same total time in 4 long frames or 40 short frames gives the same 10 ticks; loading sets the tick and day without running anything.
 
-To check by hand: run the tests in the Test Runner. There is nothing to see in the scene until the simulation is connected to it.
+To check by hand: run the tests in the Test Runner. In the scene the simulation runs, but nothing shows it until the HUD exists (see 04).
 
 ## Likely questions
 

@@ -1,0 +1,87 @@
+# 04 · Packages and main scene
+
+**In one sentence:** the project has one main scene, `Main.unity`, in which one object, `GameBootstrap`, creates the simulation at start, moves it forward every frame, and reads the length of an in-game day from a data file.
+
+**Status:** the main scene works and the simulation runs in it. It has no game rules yet and nothing that shows the time (the HUD in task T10 will show the day and time of day).
+
+## Why we need it
+
+The simulation core (see 03) is plain C#. On its own it does nothing: something has to create it and tell it every frame how much time has passed. That something is the scene. So we need one scene where the game starts, and one object in it that starts everything.
+
+We also need a clear list of packages, the ready-made parts of Unity added to the project (for example keyboard and mouse input). Every package is code someone on the team must be able to explain, so we add only the ones we really use.
+
+## How it works
+
+1. **Packages.** The package list is in `Packages/manifest.json`. We use:
+   - **Input System** (`com.unity.inputsystem`): reads keyboard and mouse through named actions ("move the camera", "place a building") instead of checking specific keys in code.
+   - **URP** (`com.unity.render-pipelines.universal`): the way Unity draws the picture (lights, materials).
+   - **Test Framework** (`com.unity.test-framework`): runs our Edit Mode tests. Unity 6.6 includes it by itself, which is why it is not in `manifest.json` but is still in the project.
+   - **`com.unity.pipeline`**: an Editor-only package that lets command-line tools control the open Editor (for example to run the tests). It is not part of the finished game.
+   - The other packages come from the Unity project template (links to code editors and to Unity Version Control, the older uGUI interface system, built-in modules). The Cinemachine camera is not installed; that is decided in the camera task (T09).
+2. **Input setting.** In **Edit > Project Settings > Player > Active Input Handling**, **Input System Package** is selected. Unity's old input system is off, so every script must use the Input System. This gives the project one way of reading keys, not two.
+3. **Main scene.** `Assets/_Project/Scenes/Main.unity` is the only scene in the game's scene list (**File > Build Profiles**, number 0), so the finished game starts with it. It holds a camera, a light, a flat placeholder ground and three game objects: `Game Bootstrap`, `Building Placement`, `Placed Buildings`. It is the former prototype scene (`Prototype.unity`), moved and renamed in the Editor so every link between objects was kept.
+4. **Game start.** When the scene loads, `GameBootstrap` first checks that every file and object it needs is assigned in the Inspector. If something is missing, it writes an error to the Console and starts nothing; the camera and building placement then also write an error and switch themselves off. If everything is there, it creates the simulation, then the building grid, the controls and the placement parts (see 05).
+5. **Day length from data.** The length of an in-game day (2880 s, which is 48 minutes; a placeholder, not yet confirmed) is stored in `Assets/_Project/Data/SimulationSettings.asset`. `GameBootstrap` reads it and passes it to the simulation. Designers can change it in the Inspector without touching code. The tick length (0.1 s) stays a constant in code, because it is a technical value, not a number for balancing the game.
+6. **Every frame.** Each frame, `GameBootstrap` tells the simulation how long the frame took in real time, and the simulation runs the ticks that fit into it (see 03). We use unscaled time (`Time.unscaledDeltaTime`): the frame time that Unity does not multiply by its own time scale. The simulation has its own pause and speed, so time must not be changed twice.
+
+### Key classes
+
+| Class | Job |
+| --- | --- |
+| `GameBootstrap` | The game's single entry point: at start it creates the simulation and the other parts, every frame it calls `Simulation.Update`, when the scene closes it releases the controls. |
+| `SimulationSettings` | Data file (ScriptableObject) with the length of an in-game day. Created with **Create > Colony > Simulation Settings**. |
+| `Simulation` | The simulation core (see 03); here it is only created and updated. |
+
+## Why this approach
+
+| Option | Why not (or why) |
+| --- | --- |
+| A separate prototype scene next to a new, empty main scene | Two scenes to maintain, and `GameBootstrap` would have to work without the camera and the placement parts too. After the move there is one scene with one start object. |
+| Several scenes loaded together (a separate start scene) | Useful in big games with many levels. Our game has one map, so it would be complexity without a benefit. A menu becomes its own scene only when it is needed. |
+| Day length as a constant in code | Changing it would need a programmer and a new compile. Our rule: numbers for balancing the game live in data. |
+| Plain frame time (`Time.deltaTime`) | It is multiplied by Unity's `Time.timeScale`. If anyone ever changed that value, the game would speed up or stop outside the simulation's control, and pause would work in two places at once. |
+| Both input systems on at once | Unity allows it, but then some scripts could read keys the old way and the controls would behave differently in different places. |
+| **One scene, one start object, day length in data, unscaled time (chosen)** | One place where the game starts, every balancing number in data, and pause and speed only in the simulation. |
+
+## Where it lives
+
+- `Assets/_Project/Scenes/Main.unity`: the main scene.
+- `Assets/_Project/Scripts/Game/GameBootstrap.cs`: the start object.
+- `Assets/_Project/Scripts/Data/SimulationSettings.cs` and `Assets/_Project/Data/SimulationSettings.asset`: the day length.
+- `Packages/manifest.json`: the package list.
+- `ProjectSettings/EditorBuildSettings.asset`: the game's scene list (changed in **File > Build Profiles**, not by hand).
+- `Assets/_Project/Tests/EditMode/Project/ProjectSetupTests.cs`: tests of the project setup.
+
+## How we know it works
+
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 2 for this document (138 in the whole project):
+
+- `SimulationSettingsAsset_ProjectData_CreatesSimulation`: the file `SimulationSettings.asset` exists, and a simulation can be created from the day length stored in it. The test fails if someone deletes the file or enters a day shorter than one tick.
+- `BuildScenes_ProjectSettings_MainSceneIsFirstAndOnly`: the game's scene list holds exactly one scene, `Main.unity`, and it is enabled.
+
+To check by hand:
+
+1. Open `Assets/_Project/Scenes/Main.unity` and press Play.
+2. The Console (**Window > General > Console**) should show no errors or warnings.
+3. Building placement works as described in document 05.
+4. Select `SimulationSettings.asset`, set the day length to 0 and press Play: the Console shows an error that a day must last at least one tick, followed by messages that the camera and building placement were not started. Set it back to 2880.
+
+Ticks run (checked in Play Mode: about 10 per second, a day = 28 800 ticks), but nothing on screen shows it yet; the HUD will.
+
+## Likely questions
+
+**Where does the game start?** In the scene `Main.unity`, the only one in the game's scene list. Its `Game Bootstrap` object creates the simulation and all other parts at start.
+
+**Why does only one object create everything?** Because then the start order is always the same and can be read in one method. No script needs to search for another one or use a global object that Unity would keep between play sessions in the Editor.
+
+**What happens if someone forgets to assign a file in the Inspector?** `GameBootstrap` writes an error to the Console naming the problem and starts nothing. The game does not start half-way with missing parts.
+
+**Why do you use unscaled time?** The simulation has its own pause and game speed. If it received time already multiplied by Unity's time scale, the speed would be applied twice and pause could work in two places.
+
+**Where do you change the day length?** In `Assets/_Project/Data/SimulationSettings.asset`, in the Inspector. The code does not change; the new value applies from the next press of Play.
+
+**Why is Test Framework not in `manifest.json` if you use it?** In Unity 6.6 it is a built-in package, added automatically. It is visible in `Packages/packages-lock.json` and in the Package Manager.
+
+**Why did you turn off the old input system?** So the project has one way of reading the keyboard and mouse. The Input System describes controls as actions, so keys can be changed later without changing game code.
+
+**Why did the prototype scene become the main scene instead of a new one?** The prototype scene already had working links between the camera, building placement and the start object. Moving it in the Editor kept those links; a new scene would have needed everything set up again.

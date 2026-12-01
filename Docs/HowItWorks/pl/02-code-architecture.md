@@ -31,7 +31,7 @@ Ekonomiczna gra strategiczna to głównie reguły i liczby: surowce, energia, pr
 ## Gdzie to jest w projekcie
 
 - `Assets/_Project/Scripts/<Module>/Colony.<Module>.asmdef`: granice modułów i dozwolone odwołania.
-- `Assets/_Project/Scripts/Game/`: zawiera `GameBootstrap`, czyli połączenie sceny z regułami gry. Obecnie tworzy on siatkę budowania i elementy odpowiedzialne za stawianie budynków (zob. 05); tworzenie i aktualizowanie symulacji zostanie dodane w zadaniu ze sceną główną.
+- `Assets/_Project/Scripts/Game/`: zawiera `GameBootstrap`, czyli połączenie sceny z regułami gry. Tworzy symulację i w każdej klatce ją aktualizuje (zob. 04), a także tworzy siatkę budowania i elementy odpowiedzialne za stawianie budynków (zob. 05).
 - `Docs/Architecture.md`: pełna tabela modułów i konwencje pisania kodu.
 
 ## Skąd wiemy, że działa
