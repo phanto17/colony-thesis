@@ -164,11 +164,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Colony.Game::Colony.Game.GameBootstrap
   _simulationSettings: {fileID: 11400000, guid: 7e5c30e9a115e5d4fbb76a9252a91c21, type: 2}
+  _gameDatabase: {fileID: 11400000, guid: 94f1afab2ad44294496cab6ceb5e5e8b, type: 2}
   _buildGridSettings: {fileID: 11400000, guid: 54cf323882cf26742a68bb2403461322, type: 2}
-  _placeableBuildingArray:
-  - {fileID: 11400000, guid: 59849ea3d3ce8a54d83470b45b31d783, type: 2}
-  - {fileID: 11400000, guid: d5ddb82b42b5469409ea21fbfe79badc, type: 2}
-  - {fileID: 11400000, guid: 7de9c26b5d3527849aa001dfbc747e95, type: 2}
   _camera: {fileID: 1688027441}
   _cameraRig: {fileID: 1688027443}
   _placementController: {fileID: 777650567}
