@@ -23,6 +23,7 @@ Each document answers the same questions, in this order:
 | 03 | [Simulation core](03-simulation-core.md) | Fixed ticks, clock with pause and speed, calendar and days, messages between modules |
 | 04 | [Packages and main scene](04-packages-and-main-scene.md) | Packages in use, input setting, main scene, `GameBootstrap` as the single entry point, day length in data |
 | 05 | [Grid and building placement](05-grid-and-building-placement.md) | Hidden square grid, footprints, snapping, overlap check, one build level for all buildings |
+| 06 | [Game data: resources, build costs and the game database](06-game-data.md) | Resources and their categories, build costs, the game database and checking the data before the start |
 
 New documents are added as systems are built (storage, energy, production, colonists, saving, weather, dome, grass, raids, expeditions, tutorial).
 
@@ -31,20 +32,25 @@ New documents are added as systems are built (storage, energy, production, colon
 | Term | Meaning |
 | --- | --- |
 | Assembly | A separately compiled piece of the code. Each of our modules is one assembly. |
+| Build cost | The list of resources and amounts that must be spent to place a building, e.g. 20 Iron and 5 Steel. |
 | Build level | The single height at which every building stands, whatever the terrain below looks like. |
 | Commit | A saved snapshot of changes in git, with a message describing them. |
 | Edit Mode test | An automated test that runs inside the Unity Editor without pressing Play. |
 | Event | A message one part of the game sends ("the dome was activated") that other parts can react to. |
 | Frame | One picture drawn on the screen. Frames take a varying amount of time; ticks do not. |
 | Footprint | The rectangle of grid cells a building covers, for example 2 × 2. |
+| Game database | One data file listing every resource and building in the game. Before the game starts, it checks that the data is complete and consistent. In code: `GameDatabase`. |
 | Game speed | How many times faster than normal the rules run. It changes how many ticks run per real second, not what a tick does. |
 | Grid cell | One square of the invisible building grid (10 m × 10 m). |
+| Id | A short, fixed piece of text naming a resource or building in the data and in save files, e.g. `iron`. The player never sees it. |
 | In-game day | A fixed number of ticks (28 800, which is 48 minutes of play at normal speed; to be confirmed). Daily rules run when a new one starts. |
 | LFS | Git Large File Storage: keeps big binary files (models, textures, audio) outside normal git history. |
 | Package | A ready-made part of Unity added to the project, for example the Input System for keyboard and mouse. The package list is in `Packages/manifest.json`. |
 | Placeholder | A simple stand-in (a plain box) used until the real model exists. |
 | Pull request | A request to merge a branch into `main`, where changes are reviewed first. |
 | Ray | An imaginary straight line from the camera through the mouse pointer, used to find what the player points at. |
+| Resource | Anything the colony keeps in storage: items (e.g. Iron, Steel), food, water and energy. |
+| Resource category | The kind of resource: items, food, water or energy. It decides which part of storage holds the resource. |
 | Scene | A Unity file holding the objects of one place in the game (camera, light, ground, game objects). Our game has one main scene, `Main.unity`. |
 | ScriptableObject | A Unity asset that stores data (e.g. a building's cost) editable in the Inspector. |
 | Simulation | The part of the code that holds the game rules and state, independent of what is drawn on screen. |
