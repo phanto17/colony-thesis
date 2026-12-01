@@ -1,4 +1,5 @@
 using Colony.Building;
+using Colony.Core;
 using Colony.Data;
 using UnityEngine;
 
@@ -12,6 +13,7 @@ namespace Colony.Game
     {
         private const float HALF = 0.5f;
 
+        [SerializeField] private SimulationSettings _simulationSettings;
         [SerializeField] private BuildGridSettings _buildGridSettings;
         [SerializeField] private BuildingDefinition[] _placeableBuildingArray;
         [SerializeField] private Camera _camera;
@@ -20,6 +22,7 @@ namespace Colony.Game
         [SerializeField] private PlacedBuildingsView _placedBuildingsView;
 
         private PrototypeControls _controls;
+        private Simulation _simulation;
 
         private void Awake()
         {
@@ -31,6 +34,8 @@ namespace Colony.Game
                     this);
                 return;
             }
+
+            _simulation = new Simulation(dayLengthSeconds: _simulationSettings.DayLengthSeconds);
 
             BuildGridGeometry geometry = new BuildGridGeometry(
                 _buildGridSettings.CellSizeMetres,
@@ -48,6 +53,13 @@ namespace Colony.Game
             _placementController.Initialize(_controls, site, registry, _placeableBuildingArray);
         }
 
+        private void Update()
+        {
+            // Unscaled time: the simulation has its own pause and speed, so Unity's time
+            // scale must not change it a second time. Null when Awake stopped early.
+            _simulation?.Update(Time.unscaledDeltaTime);
+        }
+
         private void OnDestroy()
         {
             _controls?.Dispose();
@@ -55,7 +67,8 @@ namespace Colony.Game
 
         private bool AreReferencesAssigned()
         {
-            return _buildGridSettings != null
+            return _simulationSettings != null
+                && _buildGridSettings != null
                 && _placeableBuildingArray != null
                 && _placeableBuildingArray.Length > 0
                 && _camera != null
