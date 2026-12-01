@@ -6,8 +6,8 @@ using Colony.Data;
 namespace Colony.Economy
 {
     /// <summary>
-    /// The colony's one pool of resources (GDD section 7). Every resource of a category
-    /// shares that category's capacity. Each change is announced on the event bus as a
+    /// The colony's one pool of resources (GDD section 7). Every resource has its own
+    /// capacity. Each change is announced on the event bus as a
     /// <see cref="StoredAmountChanged"/> message.
     /// </summary>
     public sealed class GlobalStorage
@@ -42,35 +42,20 @@ namespace Colony.Economy
             return _amountByResource[resource];
         }
 
-        /// <summary>Whole units all resources of the category may hold together.</summary>
-        public int GetCapacity(ResourceCategory category)
+        /// <summary>Whole units of the resource storage may hold.</summary>
+        public int GetCapacity(ResourceDefinition resource)
         {
-            return _settings.GetCapacity(category);
-        }
-
-        /// <summary>Whole units held by all resources of the category together.</summary>
-        public int GetStoredTotal(ResourceCategory category)
-        {
-            int storedTotal = 0;
-            for (int i = 0; i < _resourceList.Count; i++)
-            {
-                ResourceDefinition resource = _resourceList[i];
-                if (resource.Category == category)
-                {
-                    storedTotal += _amountByResource[resource];
-                }
-            }
-
-            return storedTotal;
+            RequireKnownResource(resource);
+            return _settings.GetCapacity(resource);
         }
 
         /// <summary>
-        /// Whole units the category can still take. Zero when it is full, and also when a
-        /// loaded game holds more than the capacity.
+        /// Whole units of the resource storage can still take. Zero when it is full, and also
+        /// when a loaded game holds more than the capacity.
         /// </summary>
-        public int GetFreeSpace(ResourceCategory category)
+        public int GetFreeSpace(ResourceDefinition resource)
         {
-            return Math.Max(0, GetCapacity(category) - GetStoredTotal(category));
+            return Math.Max(0, GetCapacity(resource) - GetAmount(resource));
         }
 
         /// <summary>Answers whether storage holds every amount in the list. Changes nothing.</summary>
@@ -105,7 +90,7 @@ namespace Colony.Economy
         }
 
         /// <summary>
-        /// Stores as much of the amount as the category has free space for.
+        /// Stores as much of the amount as the resource has free space for.
         /// Returns the overflow: the units that did not fit and were not stored.
         /// </summary>
         public int Add(ResourceDefinition resource, int amount)
@@ -116,7 +101,7 @@ namespace Colony.Economy
                 throw new ArgumentOutOfRangeException(nameof(amount), amount, "Cannot add a negative amount.");
             }
 
-            int storedAmount = Math.Min(amount, GetFreeSpace(resource.Category));
+            int storedAmount = Math.Min(amount, GetFreeSpace(resource));
             if (storedAmount > 0)
             {
                 SetAmount(resource, _amountByResource[resource] + storedAmount);
@@ -165,7 +150,7 @@ namespace Colony.Economy
         /// <summary>
         /// Replaces everything in storage with a saved state. Checks the whole state first and
         /// changes nothing if it is invalid. Amounts above capacity are kept, not cut: nothing
-        /// a player saved is lost, and <see cref="Add"/> stores nothing more in that category
+        /// a player saved is lost, and <see cref="Add"/> stores nothing more of that resource
         /// until it drops below capacity.
         /// </summary>
         public void Restore(GlobalStorageState state)
@@ -232,6 +217,12 @@ namespace Colony.Economy
                 if (_amountByResource.ContainsKey(resource))
                 {
                     throw new ArgumentException($"'{resource.name}' is listed more than once.", nameof(resources));
+                }
+
+                if (!_settings.HasCapacity(resource))
+                {
+                    throw new ArgumentException(
+                        $"The storage settings give '{resource.name}' no capacity.", nameof(resources));
                 }
 
                 _resourceList.Add(resource);

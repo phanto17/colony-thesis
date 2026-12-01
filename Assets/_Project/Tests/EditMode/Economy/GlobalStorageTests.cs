@@ -10,10 +10,9 @@ namespace Colony.Tests.Economy
 {
     public sealed class GlobalStorageTests
     {
-        private const int ITEM_CAPACITY = 100;
-        private const int FOOD_CAPACITY = 50;
+        private const int IRON_CAPACITY = 100;
+        private const int STEEL_CAPACITY = 60;
         private const int WATER_CAPACITY = 40;
-        private const int ENERGY_CAPACITY = 0;
 
         private readonly List<Object> _createdObjectList = new List<Object>();
         private readonly List<StoredAmountChanged> _messageList = new List<StoredAmountChanged>();
@@ -55,7 +54,7 @@ namespace Colony.Tests.Economy
             GlobalStorage storage = CreateStorage();
 
             Assert.That(storage.GetAmount(_iron), Is.Zero);
-            Assert.That(storage.GetStoredTotal(ResourceCategory.Item), Is.Zero);
+            Assert.That(storage.GetFreeSpace(_iron), Is.EqualTo(IRON_CAPACITY));
         }
 
         [Test]
@@ -82,6 +81,15 @@ namespace Colony.Tests.Economy
                 () => new GlobalStorage(new[] { _iron, _iron }, CreateSettings(), _eventBus));
         }
 
+        [Test]
+        public void Constructor_ResourceWithoutCapacity_Throws()
+        {
+            ResourceDefinition copper = CreateResource("copper", ResourceCategory.Item);
+
+            Assert.Throws<ArgumentException>(
+                () => new GlobalStorage(new[] { _iron, copper }, CreateSettings(), _eventBus));
+        }
+
         // Reading
 
         [Test]
@@ -102,22 +110,20 @@ namespace Colony.Tests.Economy
         }
 
         [Test]
-        public void GetCapacity_Category_ReturnsTheSettingsValue()
+        public void GetCapacity_Resource_ReturnsTheSettingsValue()
         {
             GlobalStorage storage = CreateStorage();
 
-            Assert.That(storage.GetCapacity(ResourceCategory.Water), Is.EqualTo(WATER_CAPACITY));
+            Assert.That(storage.GetCapacity(_steel), Is.EqualTo(STEEL_CAPACITY));
         }
 
         [Test]
-        public void GetStoredTotal_TwoItems_ReturnsTheirSumOnly()
+        public void GetFreeSpace_PartlyFilled_ReturnsCapacityMinusAmount()
         {
             GlobalStorage storage = CreateStorage();
-            storage.Add(_iron, 30);
-            storage.Add(_steel, 20);
-            storage.Add(_water, 10);
+            storage.Add(_steel, 25);
 
-            Assert.That(storage.GetStoredTotal(ResourceCategory.Item), Is.EqualTo(50));
+            Assert.That(storage.GetFreeSpace(_steel), Is.EqualTo(STEEL_CAPACITY - 25));
         }
 
         // Add
@@ -141,7 +147,7 @@ namespace Colony.Tests.Economy
             int overflow = storage.Add(_water, WATER_CAPACITY);
 
             Assert.That(overflow, Is.Zero);
-            Assert.That(storage.GetFreeSpace(ResourceCategory.Water), Is.Zero);
+            Assert.That(storage.GetFreeSpace(_water), Is.Zero);
         }
 
         [Test]
@@ -157,38 +163,15 @@ namespace Colony.Tests.Economy
         }
 
         [Test]
-        public void Add_ItemsShareTheCategoryCapacity_SecondItemGetsOnlyTheRest()
+        public void Add_OtherItemFull_StillStoresAll()
         {
             GlobalStorage storage = CreateStorage();
-            storage.Add(_iron, 80);
+            storage.Add(_iron, IRON_CAPACITY);
 
             int overflow = storage.Add(_steel, 50);
 
-            Assert.That(storage.GetAmount(_steel), Is.EqualTo(20));
-            Assert.That(overflow, Is.EqualTo(30));
-        }
-
-        [Test]
-        public void Add_OtherCategoryFull_StillStores()
-        {
-            GlobalStorage storage = CreateStorage();
-            storage.Add(_iron, ITEM_CAPACITY);
-
-            int overflow = storage.Add(_water, 10);
-
             Assert.That(overflow, Is.Zero);
-        }
-
-        [Test]
-        public void Add_CategoryWithZeroCapacity_ReturnsEverything()
-        {
-            ResourceDefinition energy = CreateResource("energy", ResourceCategory.Energy);
-            GlobalStorage storage = new GlobalStorage(new[] { energy }, CreateSettings(), _eventBus);
-
-            int overflow = storage.Add(energy, 5);
-
-            Assert.That(overflow, Is.EqualTo(5));
-            Assert.That(storage.GetAmount(energy), Is.Zero);
+            Assert.That(storage.GetAmount(_steel), Is.EqualTo(50));
         }
 
         [Test]
@@ -460,7 +443,7 @@ namespace Colony.Tests.Economy
             int overflow = storage.Add(_water, 5);
 
             Assert.That(storage.GetAmount(_water), Is.EqualTo(WATER_CAPACITY + 10));
-            Assert.That(storage.GetFreeSpace(ResourceCategory.Water), Is.Zero);
+            Assert.That(storage.GetFreeSpace(_water), Is.Zero);
             Assert.That(overflow, Is.EqualTo(5));
         }
 
@@ -544,8 +527,13 @@ namespace Colony.Tests.Economy
 
         private StorageSettings CreateSettings(params ResourceAmount[] startingStockArray)
         {
-            StorageSettings settings = StorageSettings.CreateForTests(
-                ITEM_CAPACITY, FOOD_CAPACITY, WATER_CAPACITY, ENERGY_CAPACITY, startingStockArray);
+            ResourceAmount[] capacityArray =
+            {
+                Amount(_iron, IRON_CAPACITY),
+                Amount(_steel, STEEL_CAPACITY),
+                Amount(_water, WATER_CAPACITY)
+            };
+            StorageSettings settings = StorageSettings.CreateForTests(capacityArray, startingStockArray);
             _createdObjectList.Add(settings);
             return settings;
         }

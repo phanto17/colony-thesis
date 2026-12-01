@@ -5,40 +5,53 @@ using UnityEngine;
 namespace Colony.Data
 {
     /// <summary>
-    /// How much global storage holds in each category, and what it holds when a new game
-    /// starts (GDD section 7). Every resource of a category shares that category's capacity.
+    /// How much of each resource global storage holds, and what it holds when a new game
+    /// starts (GDD section 7). Every resource has its own capacity.
     /// </summary>
     [CreateAssetMenu(fileName = "StorageSettings", menuName = "Colony/Storage Settings")]
     public sealed class StorageSettings : ScriptableObject
     {
-        private const int MIN_CAPACITY = 0;
         private const string LABEL = "Storage settings";
 
-        [SerializeField, Min(MIN_CAPACITY)] private int _itemCapacity;
-        [SerializeField, Min(MIN_CAPACITY)] private int _foodCapacity;
-        [SerializeField, Min(MIN_CAPACITY)] private int _waterCapacity;
-        [SerializeField, Min(MIN_CAPACITY)] private int _energyCapacity;
+        [SerializeField] private ResourceAmount[] _capacityArray = Array.Empty<ResourceAmount>();
         [SerializeField] private ResourceAmount[] _startingStockArray = Array.Empty<ResourceAmount>();
 
         /// <summary>Resources put into storage when a new game starts. Not used when loading.</summary>
         public IReadOnlyList<ResourceAmount> StartingStock => _startingStockArray;
 
-        /// <summary>Whole units all resources of the category may hold together.</summary>
-        public int GetCapacity(ResourceCategory category)
+        /// <summary>Whole units of the resource storage may hold.</summary>
+        /// <exception cref="ArgumentException">The settings give the resource no capacity.</exception>
+        public int GetCapacity(ResourceDefinition resource)
         {
-            switch (category)
+            if (resource == null)
             {
-                case ResourceCategory.Item:
-                    return _itemCapacity;
-                case ResourceCategory.Food:
-                    return _foodCapacity;
-                case ResourceCategory.Water:
-                    return _waterCapacity;
-                case ResourceCategory.Energy:
-                    return _energyCapacity;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(category), category, "Unknown resource category.");
+                throw new ArgumentNullException(nameof(resource));
             }
+
+            for (int i = 0; i < _capacityArray.Length; i++)
+            {
+                if (_capacityArray[i].Resource == resource)
+                {
+                    return _capacityArray[i].Amount;
+                }
+            }
+
+            throw new ArgumentException(
+                $"{LABEL} '{name}': '{resource.name}' has no capacity.", nameof(resource));
+        }
+
+        /// <summary>Answers whether the settings give the resource a capacity.</summary>
+        public bool HasCapacity(ResourceDefinition resource)
+        {
+            for (int i = 0; i < _capacityArray.Length; i++)
+            {
+                if (_capacityArray[i].Resource == resource)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -54,86 +67,60 @@ namespace Colony.Data
             }
 
             List<string> problemList = new List<string>();
-            ValidateCapacities(problemList);
+            HashSet<ResourceDefinition> knownResourceSet = new HashSet<ResourceDefinition>(knownResources);
             ResourceAmountListCheck.ReportProblems(
-                $"{LABEL} '{name}': starting stock",
-                _startingStockArray,
-                new HashSet<ResourceDefinition>(knownResources),
-                problemList);
-            ValidateStartingStockFits(problemList);
+                $"{LABEL} '{name}': capacity", _capacityArray, knownResourceSet, problemList);
+            ReportResourcesWithoutCapacity(knownResources, problemList);
+            ResourceAmountListCheck.ReportProblems(
+                $"{LABEL} '{name}': starting stock", _startingStockArray, knownResourceSet, problemList);
+            ReportStartingStockOverCapacity(problemList);
             return problemList;
         }
 
         internal static StorageSettings CreateForTests(
-            int itemCapacity,
-            int foodCapacity,
-            int waterCapacity,
-            int energyCapacity,
+            ResourceAmount[] capacityArray,
             ResourceAmount[] startingStockArray = null)
         {
             StorageSettings settings = CreateInstance<StorageSettings>();
             settings.name = nameof(StorageSettings);
-            settings._itemCapacity = itemCapacity;
-            settings._foodCapacity = foodCapacity;
-            settings._waterCapacity = waterCapacity;
-            settings._energyCapacity = energyCapacity;
+            settings._capacityArray = capacityArray ?? Array.Empty<ResourceAmount>();
             settings._startingStockArray = startingStockArray ?? Array.Empty<ResourceAmount>();
             return settings;
         }
 
-        private static ResourceCategory[] GetAllCategories()
+        private void ReportResourcesWithoutCapacity(
+            IReadOnlyList<ResourceDefinition> knownResources,
+            List<string> problemList)
         {
-            return (ResourceCategory[])Enum.GetValues(typeof(ResourceCategory));
-        }
-
-        private void ValidateCapacities(List<string> problemList)
-        {
-            foreach (ResourceCategory category in GetAllCategories())
+            for (int i = 0; i < knownResources.Count; i++)
             {
-                int capacity = GetCapacity(category);
-                if (capacity < MIN_CAPACITY)
+                ResourceDefinition resource = knownResources[i];
+                if (resource != null && !HasCapacity(resource))
                 {
-                    problemList.Add(
-                        $"{LABEL} '{name}': the {category} capacity is {capacity}; it must be at " +
-                        $"least {MIN_CAPACITY}.");
+                    problemList.Add($"{LABEL} '{name}': '{resource.name}' has no capacity.");
                 }
             }
         }
 
-        private void ValidateStartingStockFits(List<string> problemList)
+        private void ReportStartingStockOverCapacity(List<string> problemList)
         {
-            foreach (ResourceCategory category in GetAllCategories())
-            {
-                int capacity = GetCapacity(category);
-                if (capacity < MIN_CAPACITY)
-                {
-                    // Already reported as an invalid capacity; comparing with it says nothing new.
-                    continue;
-                }
-
-                int startingTotal = GetStartingTotal(category);
-                if (startingTotal > capacity)
-                {
-                    problemList.Add(
-                        $"{LABEL} '{name}': the starting stock holds {startingTotal} {category} " +
-                        $"units, more than the capacity of {capacity}.");
-                }
-            }
-        }
-
-        private int GetStartingTotal(ResourceCategory category)
-        {
-            int total = 0;
             for (int i = 0; i < _startingStockArray.Length; i++)
             {
                 ResourceAmount entry = _startingStockArray[i];
-                if (entry.Resource != null && entry.Resource.Category == category)
+                if (entry.Resource == null || !HasCapacity(entry.Resource))
                 {
-                    total += entry.Amount;
+                    // Already reported by the list checks above.
+                    continue;
+                }
+
+                int capacity = GetCapacity(entry.Resource);
+                if (entry.Amount > capacity)
+                {
+                    problemList.Add(
+                        $"{LABEL} '{name}': the starting stock holds {entry.Amount} " +
+                        $"'{entry.Resource.name}', more than its capacity of {capacity}.");
                 }
             }
-
-            return total;
         }
     }
 }

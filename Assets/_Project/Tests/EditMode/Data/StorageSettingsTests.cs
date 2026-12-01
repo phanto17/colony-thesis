@@ -8,10 +8,9 @@ namespace Colony.Tests.Data
 {
     public sealed class StorageSettingsTests
     {
-        private const int ITEM_CAPACITY = 500;
-        private const int FOOD_CAPACITY = 200;
+        private const int IRON_CAPACITY = 500;
+        private const int STEEL_CAPACITY = 400;
         private const int WATER_CAPACITY = 150;
-        private const int ENERGY_CAPACITY = 1000;
         private const int VALID_AMOUNT = 10;
 
         private readonly List<Object> _createdObjectList = new List<Object>();
@@ -20,6 +19,7 @@ namespace Colony.Tests.Data
         private ResourceDefinition _steel;
         private ResourceDefinition _water;
         private ResourceDefinition[] _knownResourceArray;
+        private ResourceAmount[] _validCapacityArray;
 
         [SetUp]
         public void CreateResources()
@@ -28,6 +28,12 @@ namespace Colony.Tests.Data
             _steel = CreateResource("steel", ResourceCategory.Item);
             _water = CreateResource("water", ResourceCategory.Water);
             _knownResourceArray = new[] { _iron, _steel, _water };
+            _validCapacityArray = new[]
+            {
+                new ResourceAmount(_iron, IRON_CAPACITY),
+                new ResourceAmount(_steel, STEEL_CAPACITY),
+                new ResourceAmount(_water, WATER_CAPACITY)
+            };
         }
 
         [TearDown]
@@ -41,31 +47,46 @@ namespace Colony.Tests.Data
             _createdObjectList.Clear();
         }
 
-        [TestCase(ResourceCategory.Item, ITEM_CAPACITY)]
-        [TestCase(ResourceCategory.Food, FOOD_CAPACITY)]
-        [TestCase(ResourceCategory.Water, WATER_CAPACITY)]
-        [TestCase(ResourceCategory.Energy, ENERGY_CAPACITY)]
-        public void GetCapacity_EachCategory_ReturnsItsOwnValue(ResourceCategory category, int expectedCapacity)
+        [Test]
+        public void GetCapacity_TwoItems_EachReturnsItsOwnValue()
         {
-            StorageSettings settings = CreateSettings();
+            StorageSettings settings = CreateSettings(_validCapacityArray);
 
-            Assert.That(settings.GetCapacity(category), Is.EqualTo(expectedCapacity));
+            Assert.That(settings.GetCapacity(_iron), Is.EqualTo(IRON_CAPACITY));
+            Assert.That(settings.GetCapacity(_steel), Is.EqualTo(STEEL_CAPACITY));
         }
 
         [Test]
-        public void GetCapacity_UnknownCategory_Throws()
+        public void GetCapacity_ResourceWithoutCapacity_Throws()
         {
-            StorageSettings settings = CreateSettings();
+            StorageSettings settings = CreateSettings(new[] { new ResourceAmount(_iron, IRON_CAPACITY) });
 
-            Assert.Throws<ArgumentOutOfRangeException>(() => settings.GetCapacity((ResourceCategory)99));
+            Assert.Throws<ArgumentException>(() => settings.GetCapacity(_steel));
+        }
+
+        [Test]
+        public void GetCapacity_NullResource_Throws()
+        {
+            StorageSettings settings = CreateSettings(_validCapacityArray);
+
+            Assert.Throws<ArgumentNullException>(() => settings.GetCapacity(null));
+        }
+
+        [Test]
+        public void HasCapacity_ListedAndMissingResource_AnswersEach()
+        {
+            StorageSettings settings = CreateSettings(new[] { new ResourceAmount(_iron, IRON_CAPACITY) });
+
+            Assert.That(settings.HasCapacity(_iron), Is.True);
+            Assert.That(settings.HasCapacity(_steel), Is.False);
         }
 
         [Test]
         public void Validate_WithValidData_ReturnsNoProblems()
         {
             StorageSettings settings = CreateSettings(
+                _validCapacityArray,
                 new ResourceAmount(_iron, VALID_AMOUNT),
-                new ResourceAmount(_steel, VALID_AMOUNT),
                 new ResourceAmount(_water, VALID_AMOUNT));
 
             Assert.That(settings.Validate(_knownResourceArray), Is.Empty);
@@ -74,27 +95,64 @@ namespace Colony.Tests.Data
         [Test]
         public void Validate_NullResourceList_Throws()
         {
-            StorageSettings settings = CreateSettings();
+            StorageSettings settings = CreateSettings(_validCapacityArray);
 
             Assert.Throws<ArgumentNullException>(() => settings.Validate(null));
         }
 
         [Test]
-        public void Validate_NegativeCapacity_ReportsTheCategory()
+        public void Validate_ResourceWithoutCapacity_ReportsTheResource()
         {
-            StorageSettings settings = StorageSettings.CreateForTests(ITEM_CAPACITY, -1, WATER_CAPACITY, ENERGY_CAPACITY);
-            _createdObjectList.Add(settings);
+            StorageSettings settings = CreateSettings(new[]
+            {
+                new ResourceAmount(_iron, IRON_CAPACITY),
+                new ResourceAmount(_water, WATER_CAPACITY)
+            });
 
             IReadOnlyList<string> problemList = settings.Validate(_knownResourceArray);
 
             Assert.That(problemList, Has.Count.EqualTo(1));
-            Assert.That(problemList[0], Does.Contain("Food capacity is -1"));
+            Assert.That(problemList[0], Does.Contain("'steel' has no capacity"));
+        }
+
+        [TestCase(0)]
+        [TestCase(-1)]
+        public void Validate_CapacityBelowOne_ReportsTheEntry(int capacity)
+        {
+            StorageSettings settings = CreateSettings(new[]
+            {
+                new ResourceAmount(_iron, IRON_CAPACITY),
+                new ResourceAmount(_steel, capacity),
+                new ResourceAmount(_water, WATER_CAPACITY)
+            });
+
+            IReadOnlyList<string> problemList = settings.Validate(_knownResourceArray);
+
+            Assert.That(problemList, Has.Count.EqualTo(1));
+            Assert.That(problemList[0], Does.Contain($"capacity entry 2 has the amount {capacity}"));
+        }
+
+        [Test]
+        public void Validate_CapacityListedTwice_ReportsTheSecondEntry()
+        {
+            StorageSettings settings = CreateSettings(new[]
+            {
+                new ResourceAmount(_iron, IRON_CAPACITY),
+                new ResourceAmount(_steel, STEEL_CAPACITY),
+                new ResourceAmount(_water, WATER_CAPACITY),
+                new ResourceAmount(_iron, IRON_CAPACITY)
+            });
+
+            IReadOnlyList<string> problemList = settings.Validate(_knownResourceArray);
+
+            Assert.That(problemList, Has.Count.EqualTo(1));
+            Assert.That(problemList[0], Does.Contain("capacity entry 4 lists 'iron' a second time"));
         }
 
         [Test]
         public void Validate_StartingStockEntryWithoutResource_ReportsTheEntry()
         {
-            StorageSettings settings = CreateSettings(new ResourceAmount(null, VALID_AMOUNT));
+            StorageSettings settings = CreateSettings(_validCapacityArray, new ResourceAmount(null, VALID_AMOUNT));
 
             IReadOnlyList<string> problemList = settings.Validate(_knownResourceArray);
 
@@ -106,7 +164,7 @@ namespace Colony.Tests.Data
         public void Validate_StartingStockResourceNotInDatabase_ReportsTheResource()
         {
             ResourceDefinition copper = CreateResource("copper", ResourceCategory.Item);
-            StorageSettings settings = CreateSettings(new ResourceAmount(copper, VALID_AMOUNT));
+            StorageSettings settings = CreateSettings(_validCapacityArray, new ResourceAmount(copper, VALID_AMOUNT));
 
             IReadOnlyList<string> problemList = settings.Validate(_knownResourceArray);
 
@@ -118,6 +176,7 @@ namespace Colony.Tests.Data
         public void Validate_StartingStockResourceTwice_ReportsTheSecondEntry()
         {
             StorageSettings settings = CreateSettings(
+                _validCapacityArray,
                 new ResourceAmount(_iron, VALID_AMOUNT),
                 new ResourceAmount(_iron, VALID_AMOUNT));
 
@@ -130,33 +189,46 @@ namespace Colony.Tests.Data
         [Test]
         public void Validate_StartingStockAmountZero_ReportsTheAmount()
         {
-            StorageSettings settings = CreateSettings(new ResourceAmount(_iron, 0));
+            StorageSettings settings = CreateSettings(_validCapacityArray, new ResourceAmount(_iron, 0));
 
             IReadOnlyList<string> problemList = settings.Validate(_knownResourceArray);
 
             Assert.That(problemList, Has.Count.EqualTo(1));
-            Assert.That(problemList[0], Does.Contain("has the amount 0"));
+            Assert.That(problemList[0], Does.Contain("starting stock entry 1 has the amount 0"));
         }
 
         [Test]
         public void Validate_StartingStockExactlyAtCapacity_ReturnsNoProblems()
         {
-            StorageSettings settings = CreateSettings(new ResourceAmount(_water, WATER_CAPACITY));
+            StorageSettings settings = CreateSettings(_validCapacityArray, new ResourceAmount(_water, WATER_CAPACITY));
 
             Assert.That(settings.Validate(_knownResourceArray), Is.Empty);
         }
 
         [Test]
-        public void Validate_StartingStockOfCategoryOverCapacity_ReportsTheCategory()
+        public void Validate_StartingStockOverItsCapacity_ReportsTheResource()
         {
             StorageSettings settings = CreateSettings(
-                new ResourceAmount(_iron, ITEM_CAPACITY),
-                new ResourceAmount(_steel, 1));
+                _validCapacityArray,
+                new ResourceAmount(_steel, STEEL_CAPACITY + 1));
 
             IReadOnlyList<string> problemList = settings.Validate(_knownResourceArray);
 
             Assert.That(problemList, Has.Count.EqualTo(1));
-            Assert.That(problemList[0], Does.Contain($"holds {ITEM_CAPACITY + 1} Item units"));
+            Assert.That(problemList[0], Does.Contain($"holds {STEEL_CAPACITY + 1} 'steel'"));
+        }
+
+        [Test]
+        public void Validate_StartingStockOfResourceWithoutCapacity_ReportsOnlyTheMissingCapacity()
+        {
+            StorageSettings settings = CreateSettings(
+                new[] { new ResourceAmount(_iron, IRON_CAPACITY), new ResourceAmount(_water, WATER_CAPACITY) },
+                new ResourceAmount(_steel, VALID_AMOUNT));
+
+            IReadOnlyList<string> problemList = settings.Validate(_knownResourceArray);
+
+            Assert.That(problemList, Has.Count.EqualTo(1));
+            Assert.That(problemList[0], Does.Contain("'steel' has no capacity"));
         }
 
         private ResourceDefinition CreateResource(string id, ResourceCategory category)
@@ -166,10 +238,11 @@ namespace Colony.Tests.Data
             return resource;
         }
 
-        private StorageSettings CreateSettings(params ResourceAmount[] startingStockArray)
+        private StorageSettings CreateSettings(
+            ResourceAmount[] capacityArray,
+            params ResourceAmount[] startingStockArray)
         {
-            StorageSettings settings = StorageSettings.CreateForTests(
-                ITEM_CAPACITY, FOOD_CAPACITY, WATER_CAPACITY, ENERGY_CAPACITY, startingStockArray);
+            StorageSettings settings = StorageSettings.CreateForTests(capacityArray, startingStockArray);
             _createdObjectList.Add(settings);
             return settings;
         }

@@ -12,10 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3dd325e3a0ccdcf4990c21a557b37ee1, type: 3}
   m_Name: StorageSettings
   m_EditorClassIdentifier: Colony.Data::Colony.Data.StorageSettings
-  _itemCapacity: 500
-  _foodCapacity: 200
-  _waterCapacity: 200
-  _energyCapacity: 1000
+  _capacityArray:
+  - _resource: {fileID: 11400000, guid: 2fe9c5459b59cf047ac548400623ee4b, type: 2}
+    _amount: 500
+  - _resource: {fileID: 11400000, guid: 1385e6d09af51e444911ae5c689f6a7d, type: 2}
+    _amount: 400
+  - _resource: {fileID: 11400000, guid: 4932e23a1b32e7e47bd568ae549ab172, type: 2}
+    _amount: 200
+  - _resource: {fileID: 11400000, guid: 4b7d4f58f437a1b46880874e773c2196, type: 2}
+    _amount: 200
+  - _resource: {fileID: 11400000, guid: 15938d56935073342995d6a206a9b743, type: 2}
+    _amount: 1000
   _startingStockArray:
   - _resource: {fileID: 11400000, guid: 2fe9c5459b59cf047ac548400623ee4b, type: 2}
     _amount: 100
