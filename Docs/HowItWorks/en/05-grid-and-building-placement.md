@@ -2,7 +2,7 @@
 
 **In one sentence:** the colony's ground is divided into invisible square cells, every building covers a whole number of them, and all buildings stand at one fixed height called the build level.
 
-**Status:** prototype. Buildings are shown as plain boxes, cost nothing, and cannot be removed, rotated or saved yet.
+**Status:** prototype. Buildings are shown as plain boxes. Placing a building takes its build cost from global storage (see 07), and the right mouse button removes a building. The state of placed buildings can already be copied and put back; the save file itself comes in task T08. Buildings cannot be rotated.
 
 ## Why we need it
 
@@ -10,16 +10,23 @@ Buildings must not overlap (GDD §3), and each one has a fixed size. Checking th
 
 The terrain is not flat, but our buildings are modelled on concrete slabs and piles. So that every model fits everywhere, all buildings stand at exactly the same height. The slab or piles of the model reach down to the uneven ground below.
 
+Building must also cost something: otherwise the player would not need to plan, and the whole economy (mining, production, storage) would have no purpose. So placing a building takes resources from global storage.
+
 ## How it works
 
 1. **The grid.** The playable area is 100 × 100 cells, each 10 m × 10 m (1 km × 1 km in total). The grid is centred on the middle of the map. Cell (0, 0) is the corner with the lowest X and Z; columns run along X, rows along Z. The grid is never drawn: the player only sees the building preview jump from cell to cell.
 2. **Footprint.** Each building type says how many cells it covers, for example 2 columns × 2 rows. This is its footprint. A Silo is 1 × 1, a Residential Building 2 × 2, a Factory 3 × 2 (placeholder sizes).
 3. **Snapping.** When the player points at the ground, we look for the footprint whose centre is nearest to the pointer. A 1 × 1 building is centred in the cell under the pointer. A 2 × 2 building is centred on the nearest corner where four cells meet. Each axis is snapped on its own, so a 3 × 2 building is centred in a cell along X and on a cell border along Z.
-4. **Checking.** The footprint is checked in two steps: first, are all its cells inside the grid; second, is every one of them free. The answer is one of three values: allowed, outside the grid, occupied.
-5. **Placing.** If the answer is "allowed", the cells are marked as taken, the building is added to the list of placed buildings, and an event announces it so the scene can show it.
-6. **Build level.** A position on the grid has only two numbers (X and Z). The height is not part of it: it is one value for the whole map, kept in the grid settings. Nothing in the rules can give a building a different height.
+4. **Checking.** The spot is checked in three steps: first, are all the footprint's cells inside the grid; second, is every one of them free; third, does storage hold the whole build cost. The answer is one of four values: allowed, outside the grid, occupied, not enough resources. The cells are checked before the cost, so when the spot is occupied and resources are short too, the answer is "occupied": the player learns first that nothing can stand there anyway.
+5. **Placing.** If the answer is "allowed", the build cost is taken from storage exactly once, the cells remember which building took them, the building is added to the list of placed buildings, and an event announces it so the scene can show it. Taking the cost is "all or nothing" (see 07): if even one resource is short, nothing is taken and nothing is placed.
+6. **Which building stands on this cell.** Each cell remembers not only that it is taken but also by which building. So the question "what stands on cell (12, 30)?" is one read from a table, not a search through the list of all buildings.
+7. **Removing.** Removing a building frees exactly its cells, takes it off the list and announces it with an event so the scene removes its box. Storage gets nothing back: there is no refund (decided 2026-12-01).
+8. **State for a saved game.** `CaptureState()` copies the list of buildings: for each one, its type and the cell its lowest corner stands on. The other cells follow from this, because the footprint comes from the type. `Restore(state)` does the opposite. First it checks the whole saved state on a separate, empty grid of the same size. If any entry is empty, reaches outside the grid or overlaps another, nothing changes and an error is reported. Only when everything is valid does it remove the current buildings and place the saved ones. It does not take the cost again, because the player paid it before saving. Turning the state into a file is task T08.
+9. **Build level.** A position on the grid has only two numbers (X and Z). The height is not part of it: it is one value for the whole map, kept in the grid settings. Nothing in the rules can give a building a different height.
 
 Example: the pointer is 1 m east and 1 m north of the map centre. For a Silo (1 × 1) the result is cell (50, 50), whose centre is 5 m east and 5 m north of the map centre. For a Residential Building (2 × 2) the result is cells (49, 49) to (50, 50), centred exactly on the map centre.
+
+Example with costs: at the start storage holds 100 Iron and 20 Steel, and a Residential Building costs 20 Iron and 5 Steel (placeholder values, see 06 and 07). After four Residential Buildings, 20 Iron and 0 Steel are left. The fifth cannot be placed: the preview is red because Steel is short, and a click takes nothing. A Silo (10 Iron, no Steel) can still be placed. Removing a Residential Building gives back no Iron or Steel.
 
 ### Key classes
 
@@ -30,29 +37,32 @@ Example: the pointer is 1 m east and 1 m north of the map centre. For a Silo (1 
 | `GridCell` | Address of one cell: column and row. |
 | `GridArea` | A rectangle of cells: the footprint of a building at a given place. |
 | `GroundPoint` | A position on the build level in metres (X and Z only). |
-| `BuildGridGeometry` | Converts metres to cells (snapping) and cells back to metres. |
-| `BuildGrid` | Remembers which cells are taken; answers allowed / outside the grid / occupied. |
-| `BuildingRegistry` | The list of placed buildings; the only way to add one; raises `OnBuildingPlaced`. |
+| `BuildGridGeometry` | Converts metres to cells (snapping, the cell under a point) and cells back to metres. |
+| `BuildGrid` | Remembers which building covers each cell; answers allowed / outside the grid / occupied; takes and frees a building's cells. |
+| `PlacementResult` | The answer to "may the building stand here?": allowed, outside the grid, occupied, not enough resources. |
+| `BuildingRegistry` | The list of placed buildings; the only way to add or remove one; takes the cost from storage (`GlobalStorage`) when placing; raises `OnBuildingPlaced` and `OnBuildingRemoved`; copies and restores its state. |
 | `PlacedBuilding` | One building on the grid: its type and its cells. |
+| `BuildingRegistryState`, `PlacedBuildingState` | State for a saved game: the list of buildings, each as a type and a corner cell. |
 
 All of these except the two data classes are plain C# with no connection to the scene, so they can be tested without pressing Play (see 02).
 
 ### In the scene: pointing, preview and camera
 
 1. **Where the mouse points.** We draw an imaginary straight line (a ray) from the camera through the mouse pointer. We do not ask where this line hits the terrain. We ask where it crosses a flat, horizontal, invisible plane at the height of the build level. This is the whole "height lock": hills and holes in the terrain cannot change the result, and the terrain needs no collision shape for building.
-2. **Preview.** The crossing point is snapped to cells (step 3 above), and a preview box is shown there, standing on the build level. It is green when the rules answer "allowed" and red otherwise (outside the grid, or occupied).
-3. **Placing.** A left click asks the rules to place the selected building. If they agree, a grey box appears in its place. Number keys 1 to 3 choose the building: Silo, Residential Building, Factory.
-4. **Camera.** The camera looks down at a point on the build level from a fixed angle. W, A, S, D or the arrow keys move that point; the mouse wheel changes the distance. The point cannot leave the grid.
-5. **Who connects what.** One object in the scene, `GameBootstrap`, creates the grid, the rules, and the controls when the scene starts, and hands them to the camera, the placement controller and the view. No script searches for another one.
+2. **Preview.** The crossing point is snapped to cells (step 3 above), and a preview box is shown there, standing on the build level. It is green when the rules answer "allowed" and red otherwise (outside the grid, occupied, or not enough resources).
+3. **Placing.** A left click asks the rules to place the selected building. If they agree, the cost leaves storage and a grey box appears in its place. Number keys 1 to 3 choose the building: Silo, Residential Building, Factory.
+4. **Removing.** A right click finds the cell under the pointer (with the same ray to the build level) and removes the building covering it. Its box disappears. A right click on an empty cell does nothing. Note: what counts is the cell on the build level, so point at the base of a box, not its roof, because the roof of a tall box hides the cells behind it.
+5. **Camera.** The camera looks down at a point on the build level from a fixed angle. W, A, S, D or the arrow keys move that point; the mouse wheel changes the distance. The point cannot leave the grid.
+6. **Who connects what.** One object in the scene, `GameBootstrap`, creates storage, the grid, the rules and the controls when the scene starts. It hands storage to the placement rules, and everything together to the camera, the placement controller and the view. No script searches for another one.
 
 | Class (all in `Colony.Game`) | Job |
 | --- | --- |
 | `GameBootstrap` | Creates everything at scene start and connects the parts. |
 | `PrototypeControls` | The keys and mouse buttons of the prototype, read through Unity's Input System. |
-| `BuildSite` | The build level in the scene: pointer on the screen → cells, and cells → position in the world. |
-| `BuildingPlacementController` | Every frame: pick building, find the cells under the pointer, show the preview, place on click. |
+| `BuildSite` | The build level in the scene: pointer on the screen → a footprint or a single cell, and cells → position in the world. |
+| `BuildingPlacementController` | Every frame: pick building, remove a building on a right click, find the cells under the pointer, show the preview, place on a left click. |
 | `BuildingPlaceholder` | A box standing in for a building model: sized to the footprint, 8 m tall. |
-| `PlacedBuildingsView` | Listens for `OnBuildingPlaced` and creates a box for each placed building. |
+| `PlacedBuildingsView` | Listens for `OnBuildingPlaced` and `OnBuildingRemoved`: creates a box for each placed building and destroys the box of a removed one. |
 | `IsometricCameraRig` | Camera angle, pan and zoom. |
 
 ## Why this approach
@@ -66,13 +76,18 @@ All of these except the two data classes are plain C# with no connection to the 
 | Flattening the terrain under each building | Needs terrain editing at run time and changes the artist's terrain. |
 | **Square hidden grid, one build level (chosen)** | Overlap is a table lookup, sizes are whole cells, every model fits everywhere, and the rules are plain code that tests can check. |
 | Finding the pointed spot with a physics raycast against the terrain | Needs a collision shape for the whole terrain (expensive for a detailed mesh) and returns the terrain's height, which we do not want. A ray against a flat plane is one small calculation. |
+| A cell remembers only "taken / free", and the building is searched for in the list | Removing would have to search every building, and two pieces of information (table and list) could disagree. Keeping the building in the cell gives the answer at once and frees exactly the cells that building took. |
+| A separate `PlacementValidator` class (it was in the task plan) | The same rules would live in two places. The grid already checks bounds and overlap, and the registry adds the cost; a third class would add nothing (decided 2026-12-01). |
+| Check `CanAfford` first, then take the cost | `TryRemove` in storage is "all or nothing" by itself, so one call is enough. `CanAfford` is used only to colour the preview, because it changes nothing. |
+| Refunding part of the cost on removal | The game design does not say. The team decided: no refund for now, because it is the simplest rule and has nothing to tune. If that changes, the refund percentage goes into data. |
+| Restoring a save building by building, stopping at the first error | An error halfway would leave half a colony. Checking the whole state on a separate grid before changing anything guarantees that loading either succeeds completely or changes nothing. |
 | Cinemachine camera package | Planned for the full camera (T09). Not installed yet; the prototype uses one small script so no package had to be added. |
 
 Why the cell size and the build level are in a data asset and not in the code: they are design values the team may change (GDD numbers are not final). Changing them is an edit in the Inspector, not a code change.
 
 ## Where it lives
 
-- `Assets/_Project/Scripts/Building/`: `GridCell`, `GridArea`, `GroundPoint`, `PlacementResult`, `BuildGrid`, `BuildGridGeometry`, `PlacedBuilding`, `BuildingRegistry`.
+- `Assets/_Project/Scripts/Building/`: `GridCell`, `GridArea`, `GroundPoint`, `PlacementResult`, `BuildGrid`, `BuildGridGeometry`, `PlacedBuilding`, `BuildingRegistry`, `BuildingRegistryState`, `PlacedBuildingState`.
 - `Assets/_Project/Scripts/Data/`: `BuildGridSettings`, `BuildingDefinition`.
 - `Assets/_Project/Data/BuildGridSettings.asset`: the grid values.
 - `Assets/_Project/Data/Buildings/`: one asset per building type.
@@ -82,28 +97,30 @@ Why the cell size and the build level are in a data asset and not in the code: t
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 53 in total:
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 95 in total:
 
-- `BuildGridGeometryTests`: snapping for odd and even footprints, a pointer exactly on a cell border, a pointer outside the grid, and that the snapped centre is never more than half a cell from the pointer.
-- `BuildGridTests`: a footprint touching the grid edge is allowed, one cell past it is refused; overlapping one taken cell is refused; standing next to a building is allowed.
-- `BuildingRegistryTests`: placing adds the building and raises the event once; a second building on the same cells is refused and changes nothing.
+- `BuildGridGeometryTests`: snapping for odd and even footprints, a pointer exactly on a cell border, a pointer outside the grid, and that the snapped centre is never more than half a cell from the pointer; the cell under a point, also on a cell border and outside the grid.
+- `BuildGridTests`: a footprint touching the grid edge is allowed, one cell past it is refused; overlapping one taken cell is refused; standing next to a building is allowed; vacating a building frees exactly its cells, and vacating a building that does not stand there is an error; finding the building on a taken cell, a free cell and a cell outside the grid.
+- `BuildingRegistryTests`: placing adds the building, raises the event once and takes the cost exactly once; with a cost equal to what storage holds the building is placed and storage is empty; one unit short and the building is not placed and nothing changes; a second building on the same cells is refused and takes no cost; a spot that is both occupied and too expensive answers "occupied"; a building is found from any of its cells; removing frees the cells, raises the event once and gives nothing back; removing the same building twice, or a building from another registry, is an error; a copied state restored into a new registry gives the same buildings without taking the cost; a state with overlapping buildings, a building outside the grid or an empty entry is rejected and changes nothing.
 - `GridAreaTests`: a footprint with zero or negative size is rejected.
 
-The scene part (pointer, preview, camera) has no automated tests; it is checked by hand:
+The scene part (pointer, preview, removing, camera) has no automated tests; it is checked by hand:
 
 1. Open `Assets/_Project/Scenes/Main.unity` and press Play.
 2. Move the mouse over the ground: a green box follows it in steps of one cell.
 3. Left click: a grey box stays. Point at it again: the preview turns red and a click does nothing.
-4. Press 2, then 3: the preview changes to 2 × 2 and 3 × 2 cells.
-5. Move with W, A, S, D and zoom with the mouse wheel. Move the preview past the edge of the ground: it turns red.
-6. Select any placed box in the Hierarchy: its Y position is always 4 (build level 0 plus half of the 8 m box height), wherever it stands.
-7. Stop, change `Build Level Height Metres` in `BuildGridSettings.asset` to 5, press Play: every box now stands 5 m higher. Set it back to 0.
+4. Press 2 and place four Residential Buildings. The fifth preview is red even on free ground, because Steel ran out (20 Steel at the start, 5 per building), and a click places nothing. Press 1: a Silo can still be placed.
+5. Point at the base of a grey box and right click: the box disappears and a building can be placed there again. No Steel comes back (no refund), so a fifth Residential Building is still red. A right click on empty ground does nothing.
+6. Press 3: the preview changes to 3 × 2 cells.
+7. Move with W, A, S, D and zoom with the mouse wheel. Move the preview past the edge of the ground: it turns red.
+8. Select any placed box in the Hierarchy: its Y position is always 4 (build level 0 plus half of the 8 m box height), wherever it stands.
+9. Stop, change `Build Level Height Metres` in `BuildGridSettings.asset` to 5, press Play: every box now stands 5 m higher. Set it back to 0.
 
 ## Likely questions
 
 **Why is there no visible grid if the game uses one?** The grid is a rule, not a picture. The player feels it because the preview moves in steps of one cell. Drawing lines was a design choice we decided against.
 
-**How do you check that two buildings do not overlap?** Each cell remembers whether it is taken. A new building is allowed only if none of its cells is taken. We never compare buildings with each other.
+**How do you check that two buildings do not overlap?** Each cell remembers which building covers it. A new building is allowed only if none of its cells is taken. We never compare buildings with each other.
 
 **Why do all buildings stand at the same height when the terrain is uneven?** The models are built on slabs and piles that bridge the gap to the ground. A single height means every model fits everywhere and neighbouring buildings line up.
 
@@ -117,4 +134,16 @@ The scene part (pointer, preview, camera) has no automated tests; it is checked 
 
 **Why are cell size and footprints not written in the code?** They are balance values. In a data asset a designer can change them in the Inspector, and the tests still run with their own fixed numbers.
 
-**Can a placed building be removed, rotated or saved yet?** Not yet. Removal, rotation, build costs and saving are separate later tasks.
+**What happens when resources are short?** The registry asks storage for the whole cost at once. Storage takes all or nothing, so when even one resource is short, the building is not placed and storage does not change. The preview is red.
+
+**Can the cost be taken twice?** No. The cost is taken only in `TryPlace`, once, and only when the cells are free. The check (`CheckPlacement`) that runs every frame only asks and takes nothing. A test checks that after a failed second attempt storage has lost one cost, not two.
+
+**Do you get resources back when you remove a building?** No. The team decided this for the prototype; if it changes, the refund percentage goes into data.
+
+**How does the game know which building to remove?** The ray from the camera points at a cell on the build level, and that cell remembers which building covers it. That whole building is removed, even if we pointed at only one of its cells.
+
+**What if a saved game is damaged, e.g. two buildings on the same cells?** `Restore` first checks the whole save on a separate, empty grid. At the first problem it reports an error with the entry number and changes nothing in the game. So there is no "half loaded" game.
+
+**Why are costs not taken when loading?** The player paid them before saving, and storage has its own saved state (see 07). Taking them again would subtract the resources twice.
+
+**Can a placed building be rotated or saved to a file?** Not yet. The state of buildings can be copied and restored, but saving to a file is task T08. Rotating buildings is not in any planned task (T09b only rotates the camera).

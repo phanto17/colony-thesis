@@ -1,5 +1,6 @@
 using System;
 using Colony.Building;
+using Colony.Data;
 using NUnit.Framework;
 
 namespace Colony.Tests.Building
@@ -10,11 +11,19 @@ namespace Colony.Tests.Building
         private const int ROW_COUNT = 8;
 
         private BuildGrid _grid;
+        private BuildingDefinition _definition;
 
         [SetUp]
         public void CreateEmptyGrid()
         {
             _grid = new BuildGrid(COLUMN_COUNT, ROW_COUNT);
+            _definition = BuildingDefinition.CreateForTests("any-building", footprintColumns: 1, footprintRows: 1);
+        }
+
+        [TearDown]
+        public void DestroyDefinition()
+        {
+            UnityEngine.Object.DestroyImmediate(_definition);
         }
 
         [TestCase(0, 1)]
@@ -70,7 +79,7 @@ namespace Colony.Tests.Building
         [Test]
         public void CheckPlacement_OverlappingOneOccupiedCell_ReturnsOccupied()
         {
-            _grid.Occupy(new GridArea(new GridCell(4, 4), columnCount: 2, rowCount: 2));
+            _grid.Occupy(CreateBuilding(new GridArea(new GridCell(4, 4), columnCount: 2, rowCount: 2)));
             GridArea overlappingArea = new GridArea(new GridCell(5, 5), columnCount: 3, rowCount: 3);
 
             Assert.That(_grid.CheckPlacement(overlappingArea), Is.EqualTo(PlacementResult.Occupied));
@@ -79,7 +88,7 @@ namespace Colony.Tests.Building
         [Test]
         public void CheckPlacement_NextToAnOccupiedArea_ReturnsAllowed()
         {
-            _grid.Occupy(new GridArea(new GridCell(4, 4), columnCount: 2, rowCount: 2));
+            _grid.Occupy(CreateBuilding(new GridArea(new GridCell(4, 4), columnCount: 2, rowCount: 2)));
             GridArea neighbouringArea = new GridArea(new GridCell(6, 4), columnCount: 2, rowCount: 2);
 
             Assert.That(_grid.CheckPlacement(neighbouringArea), Is.EqualTo(PlacementResult.Allowed));
@@ -98,7 +107,7 @@ namespace Colony.Tests.Building
         [Test]
         public void Occupy_AnAllowedArea_MarksExactlyItsCells()
         {
-            _grid.Occupy(new GridArea(new GridCell(2, 3), columnCount: 2, rowCount: 1));
+            _grid.Occupy(CreateBuilding(new GridArea(new GridCell(2, 3), columnCount: 2, rowCount: 1)));
 
             Assert.That(_grid.IsOccupied(new GridCell(2, 3)), Is.True);
             Assert.That(_grid.IsOccupied(new GridCell(3, 3)), Is.True);
@@ -110,9 +119,9 @@ namespace Colony.Tests.Building
         public void Occupy_AnOccupiedArea_Throws()
         {
             GridArea area = new GridArea(new GridCell(2, 3), columnCount: 2, rowCount: 2);
-            _grid.Occupy(area);
+            _grid.Occupy(CreateBuilding(area));
 
-            Assert.Throws<InvalidOperationException>(() => _grid.Occupy(area));
+            Assert.Throws<InvalidOperationException>(() => _grid.Occupy(CreateBuilding(area)));
         }
 
         [Test]
@@ -120,7 +129,13 @@ namespace Colony.Tests.Building
         {
             GridArea area = new GridArea(new GridCell(-1, 0), columnCount: 2, rowCount: 2);
 
-            Assert.Throws<InvalidOperationException>(() => _grid.Occupy(area));
+            Assert.Throws<InvalidOperationException>(() => _grid.Occupy(CreateBuilding(area)));
+        }
+
+        [Test]
+        public void Occupy_WithoutABuilding_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => _grid.Occupy(null));
         }
 
         [TestCase(-1, 0)]
@@ -129,6 +144,87 @@ namespace Colony.Tests.Building
         {
             Assert.Throws<ArgumentOutOfRangeException>(
                 () => _grid.IsOccupied(new GridCell(column, row)));
+        }
+
+        [Test]
+        public void Vacate_AnOccupyingBuilding_FreesExactlyItsCells()
+        {
+            PlacedBuilding vacatingBuilding = CreateBuilding(
+                new GridArea(new GridCell(2, 3), columnCount: 2, rowCount: 1));
+            PlacedBuilding neighbour = CreateBuilding(
+                new GridArea(new GridCell(4, 3), columnCount: 1, rowCount: 1));
+            _grid.Occupy(vacatingBuilding);
+            _grid.Occupy(neighbour);
+
+            _grid.Vacate(vacatingBuilding);
+
+            Assert.That(_grid.IsOccupied(new GridCell(2, 3)), Is.False);
+            Assert.That(_grid.IsOccupied(new GridCell(3, 3)), Is.False);
+            Assert.That(_grid.IsOccupied(new GridCell(4, 3)), Is.True);
+        }
+
+        [Test]
+        public void Vacate_ABuildingThatDoesNotStandThere_ThrowsAndFreesNothing()
+        {
+            GridArea area = new GridArea(new GridCell(2, 3), columnCount: 2, rowCount: 2);
+            _grid.Occupy(CreateBuilding(area));
+            PlacedBuilding otherBuildingOnTheSameCells = CreateBuilding(area);
+
+            Assert.Throws<InvalidOperationException>(() => _grid.Vacate(otherBuildingOnTheSameCells));
+            Assert.That(_grid.IsOccupied(new GridCell(2, 3)), Is.True);
+        }
+
+        [Test]
+        public void Vacate_ABuildingOutsideTheGrid_Throws()
+        {
+            PlacedBuilding building = CreateBuilding(
+                new GridArea(new GridCell(-1, 0), columnCount: 2, rowCount: 2));
+
+            Assert.Throws<InvalidOperationException>(() => _grid.Vacate(building));
+        }
+
+        [Test]
+        public void Vacate_WithoutABuilding_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => _grid.Vacate(null));
+        }
+
+        [Test]
+        public void TryGetBuildingAt_ACoveredCell_ReturnsTheCoveringBuilding()
+        {
+            PlacedBuilding building = CreateBuilding(
+                new GridArea(new GridCell(2, 3), columnCount: 2, rowCount: 2));
+            _grid.Occupy(building);
+
+            bool wasFound = _grid.TryGetBuildingAt(new GridCell(3, 4), out PlacedBuilding foundBuilding);
+
+            Assert.That(wasFound, Is.True);
+            Assert.That(foundBuilding, Is.SameAs(building));
+        }
+
+        [Test]
+        public void TryGetBuildingAt_AFreeCell_ReturnsFalse()
+        {
+            bool wasFound = _grid.TryGetBuildingAt(new GridCell(3, 4), out PlacedBuilding foundBuilding);
+
+            Assert.That(wasFound, Is.False);
+            Assert.That(foundBuilding, Is.Null);
+        }
+
+        [TestCase(-1, 0)]
+        [TestCase(COLUMN_COUNT, 0)]
+        [TestCase(0, ROW_COUNT)]
+        public void TryGetBuildingAt_ACellOutsideTheGrid_ReturnsFalse(int column, int row)
+        {
+            bool wasFound = _grid.TryGetBuildingAt(new GridCell(column, row), out PlacedBuilding foundBuilding);
+
+            Assert.That(wasFound, Is.False);
+            Assert.That(foundBuilding, Is.Null);
+        }
+
+        private PlacedBuilding CreateBuilding(GridArea area)
+        {
+            return new PlacedBuilding(_definition, area);
         }
     }
 }

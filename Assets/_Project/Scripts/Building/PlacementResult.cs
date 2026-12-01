@@ -8,5 +8,8 @@ namespace Colony.Building
         Allowed,
         OutsideGrid,
         Occupied,
+
+        /// <summary>The cells are free, but global storage cannot pay the build cost.</summary>
+        NotEnoughResources,
     }
 }

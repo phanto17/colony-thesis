@@ -35,19 +35,33 @@ namespace Colony.Game
             BuildingDefinition definition,
             out GridArea area)
         {
-            Ray pointerRay = _camera.ScreenPointToRay(pointerPosition);
-            if (!_buildLevelPlane.Raycast(pointerRay, out float distanceAlongRay))
+            if (!TryGetPointOnBuildLevel(pointerPosition, out GroundPoint groundPoint))
             {
                 area = default;
                 return false;
             }
 
-            Vector3 pointOnBuildLevel = pointerRay.GetPoint(distanceAlongRay);
-            GroundPoint groundPoint = new GroundPoint(pointOnBuildLevel.x, pointOnBuildLevel.z);
             area = _geometry.GetAreaCenteredAt(
                 groundPoint,
                 definition.FootprintColumns,
                 definition.FootprintRows);
+            return true;
+        }
+
+        /// <summary>
+        /// Finds the cell under the pointer, projected onto the build level like
+        /// <see cref="TryGetAreaUnderPointer"/>. The cell may lie outside the grid. Returns
+        /// false when the pointer does not point at the build level.
+        /// </summary>
+        public bool TryGetCellUnderPointer(Vector2 pointerPosition, out GridCell cell)
+        {
+            if (!TryGetPointOnBuildLevel(pointerPosition, out GroundPoint groundPoint))
+            {
+                cell = default;
+                return false;
+            }
+
+            cell = _geometry.GetCellAt(groundPoint);
             return true;
         }
 
@@ -64,6 +78,20 @@ namespace Colony.Game
             return new Vector2(
                 area.ColumnCount * _geometry.CellSizeMetres,
                 area.RowCount * _geometry.CellSizeMetres);
+        }
+
+        private bool TryGetPointOnBuildLevel(Vector2 pointerPosition, out GroundPoint groundPoint)
+        {
+            Ray pointerRay = _camera.ScreenPointToRay(pointerPosition);
+            if (!_buildLevelPlane.Raycast(pointerRay, out float distanceAlongRay))
+            {
+                groundPoint = default;
+                return false;
+            }
+
+            Vector3 pointOnBuildLevel = pointerRay.GetPoint(distanceAlongRay);
+            groundPoint = new GroundPoint(pointOnBuildLevel.x, pointOnBuildLevel.z);
+            return true;
         }
     }
 }

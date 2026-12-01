@@ -48,7 +48,7 @@ namespace Colony.Game
 
             _simulation = new Simulation(dayLengthSeconds: _simulationSettings.DayLengthSeconds);
 
-            // Handed to placement in T04 (build costs) and to the HUD in T10.
+            // Also to be handed to the HUD in T10.
             GlobalStorage storage = new GlobalStorage(_gameDatabase.Resources, _storageSettings, _simulation.EventBus);
             storage.AddStartingStock();
 
@@ -57,7 +57,7 @@ namespace Colony.Game
                 _buildGridSettings.ColumnCount,
                 _buildGridSettings.RowCount);
             BuildGrid grid = new BuildGrid(_buildGridSettings.ColumnCount, _buildGridSettings.RowCount);
-            BuildingRegistry registry = new BuildingRegistry(grid);
+            BuildingRegistry registry = new BuildingRegistry(grid, storage);
             BuildSite site = new BuildSite(_camera, geometry, _buildGridSettings.BuildLevelHeightMetres);
 
             _controls = new PrototypeControls();

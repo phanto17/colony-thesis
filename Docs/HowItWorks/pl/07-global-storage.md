@@ -2,7 +2,7 @@
 
 **W jednym zdaniu:** wszystkie surowce kolonii leżą w jednym wspólnym magazynie, w którym każdy surowiec ma własną pojemność; magazyn przyjmuje tylko tyle, ile się zmieści, i wydaje koszt w całości albo wcale.
 
-**Stan:** magazyn powstaje przy starcie gry i dostaje zapas startowy. Nic jeszcze z niego nie pobiera: stawianie budynków zacznie płacić z magazynu w zadaniu T04, a pasek z surowcami (HUD) pokaże jego zawartość w zadaniu T10.
+**Stan:** magazyn powstaje przy starcie gry i dostaje zapas startowy. Stawianie budynków płaci z niego koszt budowy (zob. 05). Pasek z surowcami (HUD) pokaże jego zawartość w zadaniu T10.
 
 ## Po co nam to
 
@@ -19,7 +19,7 @@ Z magazynu będą korzystać prawie wszystkie systemy: stawianie budynków (kosz
 1. **Jedna pula.** Magazyn zna wszystkie surowce z bazy danych gry (zob. 06) i dla każdego pamięta jedną liczbę całkowitą: ile sztuk leży w magazynie. Na początku wszystkie są zerami.
 2. **Pojemność surowca.** Każdy surowiec ma własną pojemność, niezależną od innych. Przykład: żelazo mieści się do 500 sztuk, a stal do 400. Pełny magazyn żelaza nie zabiera miejsca stali. Silos (zadanie T03b) zwiększy pojemność każdego przedmiotu (kategoria `Item`, zob. 06) o tę samą stałą wartość.
 3. **Dodawanie.** `Add(surowiec, ilość)` wkłada tyle, ile mieści się w wolnym miejscu tego surowca, i zwraca nadmiar, czyli sztuki, które się nie zmieściły. Przykład: w magazynie jest 180 wody na 200 miejsc, dodajemy 25, więc wchodzi 20, a `Add` zwraca 5. Co zrobić z nadmiarem (zmarnować go czy wstrzymać produkcję), zdecyduje produkcja w zadaniu T06.
-4. **Sprawdzanie kosztu.** `CanAfford(koszt)` odpowiada, czy w magazynie jest każdy surowiec z listy w wymaganej ilości. Niczego nie zmienia, więc stawianie budynków będzie mogło pytać o to w każdej klatce, żeby pokolorować podgląd.
+4. **Sprawdzanie kosztu.** `CanAfford(koszt)` odpowiada, czy w magazynie jest każdy surowiec z listy w wymaganej ilości. Niczego nie zmienia, więc stawianie budynków pyta o to w każdej klatce, żeby pokolorować podgląd (zob. 05).
 5. **Wydawanie „wszystko albo nic”.** `TryRemove(koszt)` najpierw sprawdza całą listę. Jeśli czegokolwiek brakuje, zwraca `false` i niczego nie zabiera. Jeśli wszystko jest, zabiera każdą pozycję i zwraca `true`. Przykład: fabryka kosztuje 30 żelaza i 10 stali, a mamy 100 żelaza i 4 stali. `TryRemove` zwraca `false`, a w magazynie dalej jest 100 żelaza.
 6. **Zdarzenie po każdej zmianie.** Gdy ilość jakiegoś surowca naprawdę się zmieni, magazyn wysyła przez szynę zdarzeń (zob. 03) komunikat `StoredAmountChanged`: który surowiec i ile go teraz jest. HUD będzie go słuchał i odświeżał tylko zmieniony surowiec, zamiast sprawdzać magazyn w każdej klatce. Gdy nic się nie zmieniło (np. dodano 0 albo surowiec już jest pełny), komunikatu nie ma.
 7. **Ustawienia i zapas startowy.** Plik `StorageSettings.asset` zawiera dwie listy: pojemność każdego surowca oraz zapas startowy, czyli surowce na początek nowej gry. `GameBootstrap` (zob. 04) tworzy magazyn i wywołuje `AddStartingStock()`. Przy wczytaniu zapisu zapas startowy nie jest dodawany, bo zawartość magazynu przychodzi z zapisu.
@@ -30,7 +30,7 @@ Z magazynu będą korzystać prawie wszystkie systemy: stawianie budynków (kosz
 
 ### Wartości zastępcze
 
-Pojemność: żelazo 500, stal 400, żywność 200, woda 200, energia 1000. Zapas startowy: 100 żelaza, 20 stali, 50 żywności, 50 wody, 0 energii. Przy obecnych kosztach (zob. 06) wystarcza to na kilka budynków, potem surowców zabraknie, co przyda się do sprawdzenia T04. Wszystkie liczby są w `StorageSettings.asset` i można je zmienić w Inspectorze bez programisty.
+Pojemność: żelazo 500, stal 400, żywność 200, woda 200, energia 1000. Zapas startowy: 100 żelaza, 20 stali, 50 żywności, 50 wody, 0 energii. Przy obecnych kosztach (zob. 06) wystarcza to na kilka budynków, potem surowców zabraknie; ręczne sprawdzenie w dokumencie 05 korzysta właśnie z tego. Wszystkie liczby są w `StorageSettings.asset` i można je zmienić w Inspectorze bez programisty.
 
 ### Najważniejsze klasy
 

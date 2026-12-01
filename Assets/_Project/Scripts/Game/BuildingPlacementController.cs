@@ -7,7 +7,8 @@ namespace Colony.Game
 {
     /// <summary>
     /// Lets the player pick a building, shows a preview that snaps to the grid under the
-    /// pointer, and places the building on a click when the spot is allowed.
+    /// pointer, places the building on a click when the spot is allowed and storage can pay,
+    /// and removes the building under the pointer on a right click.
     /// </summary>
     public sealed class BuildingPlacementController : MonoBehaviour
     {
@@ -53,6 +54,11 @@ namespace Colony.Game
         {
             SelectPickedBuilding();
 
+            if (_controls.WasRemovePressedThisFrame)
+            {
+                RemoveBuildingUnderPointer();
+            }
+
             if (!_site.TryGetAreaUnderPointer(_controls.PointerPosition, _selectedBuilding, out GridArea area))
             {
                 _preview.Hide();
@@ -74,6 +80,15 @@ namespace Colony.Game
             if (pickedIndex.HasValue && pickedIndex.Value < _placeableBuildingList.Count)
             {
                 _selectedBuilding = _placeableBuildingList[pickedIndex.Value];
+            }
+        }
+
+        private void RemoveBuildingUnderPointer()
+        {
+            if (_site.TryGetCellUnderPointer(_controls.PointerPosition, out GridCell cell)
+                && _registry.TryGetBuildingAt(cell, out PlacedBuilding building))
+            {
+                _registry.Remove(building);
             }
         }
 

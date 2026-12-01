@@ -6,12 +6,13 @@ namespace Colony.Game
 {
     /// <summary>
     /// The player's controls in the prototype, read through the Input System:
-    /// camera pan and zoom, the pointer, placing a building and picking which one.
+    /// camera pan and zoom, the pointer, placing and removing a building and picking which one.
     /// </summary>
     public sealed class PrototypeControls : IDisposable
     {
         private const string POINTER_POSITION_BINDING = "<Pointer>/position";
         private const string PLACE_BINDING = "<Mouse>/leftButton";
+        private const string REMOVE_BINDING = "<Mouse>/rightButton";
         private const string ZOOM_BINDING = "<Mouse>/scroll/y";
         private const string TWO_AXIS_COMPOSITE = "2DVector";
         private const string COMPOSITE_UP = "Up";
@@ -34,6 +35,7 @@ namespace Colony.Game
 
         private readonly InputAction _pointerPositionAction;
         private readonly InputAction _placeAction;
+        private readonly InputAction _removeAction;
         private readonly InputAction _zoomAction;
         private readonly InputAction _panAction;
         private readonly InputAction[] _pickBuildingActionArray;
@@ -48,6 +50,10 @@ namespace Colony.Game
                 nameof(WasPlacePressedThisFrame),
                 InputActionType.Button,
                 PLACE_BINDING);
+            _removeAction = new InputAction(
+                nameof(WasRemovePressedThisFrame),
+                InputActionType.Button,
+                REMOVE_BINDING);
             _zoomAction = new InputAction(
                 nameof(ZoomDirection),
                 InputActionType.PassThrough,
@@ -60,6 +66,8 @@ namespace Colony.Game
         public Vector2 PointerPosition => _pointerPositionAction.ReadValue<Vector2>();
 
         public bool WasPlacePressedThisFrame => _placeAction.WasPressedThisFrame();
+
+        public bool WasRemovePressedThisFrame => _removeAction.WasPressedThisFrame();
 
         /// <summary>Requested camera movement: X is right, Y is forward, each from -1 to 1.</summary>
         public Vector2 Pan => _panAction.ReadValue<Vector2>();
@@ -91,6 +99,7 @@ namespace Colony.Game
         {
             _pointerPositionAction.Enable();
             _placeAction.Enable();
+            _removeAction.Enable();
             _zoomAction.Enable();
             _panAction.Enable();
             for (int i = 0; i < _pickBuildingActionArray.Length; i++)
@@ -103,6 +112,7 @@ namespace Colony.Game
         {
             _pointerPositionAction.Dispose();
             _placeAction.Dispose();
+            _removeAction.Dispose();
             _zoomAction.Dispose();
             _panAction.Dispose();
             for (int i = 0; i < _pickBuildingActionArray.Length; i++)

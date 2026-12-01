@@ -2,7 +2,7 @@
 
 **In one sentence:** every resource and every building is described in its own data file, buildings have a list of build costs, and the game database collects them all and checks before the game starts that the data is complete and consistent.
 
-**Status:** the data exists and is checked every time the game starts. Costs are not taken when a building is placed yet: storage now exists (see 07), and task T04 adds paying from it.
+**Status:** the data exists and is checked every time the game starts. The build cost is taken from storage (see 07) when a building is placed (see 05).
 
 ## Why we need it
 
@@ -86,4 +86,4 @@ To check by hand:
 
 **Why is `ResourceAmount` a struct whose fields are not read-only?** Unity only saves and loads fields it is allowed to change. The fields are private, though, so the rest of the code can only read them.
 
-**When will the cost actually be taken?** Storage already exists (see 07); the cost will be taken once building placement learns to use it (T04). Then a building is placed only if storage holds enough resources.
+**When is the cost actually taken?** When the building is placed, exactly once (see 05). A building is placed only if storage (see 07) holds enough of every resource on the list.

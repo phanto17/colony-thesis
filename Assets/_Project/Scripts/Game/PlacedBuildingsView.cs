@@ -1,14 +1,19 @@
+using System.Collections.Generic;
 using Colony.Building;
 using UnityEngine;
 
 namespace Colony.Game
 {
     /// <summary>
-    /// Shows every building that is placed on the grid as a box in the scene.
+    /// Shows every building that stands on the grid as a box in the scene, and takes the box
+    /// away when the building is removed.
     /// </summary>
     public sealed class PlacedBuildingsView : MonoBehaviour
     {
         [SerializeField] private Color _buildingColor = Color.gray;
+
+        private readonly Dictionary<PlacedBuilding, BuildingPlaceholder> _placeholderByBuilding =
+            new Dictionary<PlacedBuilding, BuildingPlaceholder>();
 
         private BuildingRegistry _registry;
         private BuildSite _site;
@@ -18,6 +23,7 @@ namespace Colony.Game
             _registry = registry;
             _site = site;
             _registry.OnBuildingPlaced += ShowBuilding;
+            _registry.OnBuildingRemoved += HideBuilding;
         }
 
         private void OnDestroy()
@@ -25,6 +31,7 @@ namespace Colony.Game
             if (_registry != null)
             {
                 _registry.OnBuildingPlaced -= ShowBuilding;
+                _registry.OnBuildingRemoved -= HideBuilding;
             }
         }
 
@@ -37,6 +44,16 @@ namespace Colony.Game
                 _site.GetWorldCenter(placedBuilding.Area),
                 _site.GetSizeMetres(placedBuilding.Area));
             placeholder.SetColor(_buildingColor);
+            _placeholderByBuilding.Add(placedBuilding, placeholder);
+        }
+
+        private void HideBuilding(PlacedBuilding removedBuilding)
+        {
+            // Every building is shown when it is placed, so a missing box is a bug; the indexer
+            // throws instead of hiding it.
+            BuildingPlaceholder placeholder = _placeholderByBuilding[removedBuilding];
+            _placeholderByBuilding.Remove(removedBuilding);
+            Destroy(placeholder.gameObject);
         }
     }
 }
