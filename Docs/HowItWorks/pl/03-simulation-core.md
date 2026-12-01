@@ -2,7 +2,7 @@
 
 **W jednym zdaniu:** reguły gry posuwają się naprzód równymi, małymi krokami zwanymi tickami (dziesięć na sekundę czasu gry); steruje nimi jeden zegar, kalendarz liczy dni w grze, a tablica ogłoszeń pozwala modułom reagować na siebie nawzajem.
 
-**Stan:** pętla istnieje i jest przetestowana. Nie jest jeszcze połączona ze sceną i nie działają na niej żadne reguły gry (energia, produkcja, utrzymanie); dodadzą je kolejne zadania.
+**Stan:** pętla istnieje i jest przetestowana. Działa w scenie głównej (zob. 04), ale nie działają na niej jeszcze żadne reguły gry (energia, produkcja, utrzymanie); dodadzą je kolejne zadania.
 
 ## Po co nam to
 
@@ -61,7 +61,7 @@ Testy Edit Mode (**Window > General > Test Runner > EditMode**), 83 dla tego mod
 - `EventBusTests`: komunikat dociera do każdego subskrybenta swojego rodzaju, w kolejności subskrypcji, i do nikogo więcej; wypisanie się działa, nawet z wnętrza metody obsługującej komunikat.
 - `SimulationTests`: ticki systemów wykonują się w kolejności ich dodania; dzień jest ogłaszany przed tickami systemów; ten sam łączny czas w 4 długich klatkach albo w 40 krótkich daje te same 10 ticków; wczytanie zapisu ustawia tick i dzień, niczego nie uruchamiając.
 
-Sprawdzenie ręczne: uruchom testy w Test Runnerze. W scenie nie ma nic do zobaczenia, dopóki symulacja nie zostanie z nią połączona.
+Sprawdzenie ręczne: uruchom testy w Test Runnerze. W scenie symulacja już działa, ale nic jej nie pokazuje, dopóki nie powstanie HUD (zob. 04).
 
 ## Pytania, które mogą paść
 

@@ -78,7 +78,7 @@ Dlaczego rozmiar komórki i poziom zabudowy są w zasobie z danymi, a nie w kodz
 - `Assets/_Project/Data/Buildings/`: jeden zasób na każdy typ budynku.
 - `Assets/_Project/Tests/EditMode/Building/`: testy.
 - `Assets/_Project/Scripts/Game/`: `GameBootstrap`, `PrototypeControls`, `BuildSite`, `BuildingPlacementController`, `BuildingPlaceholder`, `PlacedBuildingsView`, `IsometricCameraRig`.
-- `Assets/Scenes/Prototype.unity`: scena prototypu (kamera, światło, płaski zastępczy teren o boku 1 km, obiekty `Game Bootstrap`, `Building Placement`, `Placed Buildings`).
+- `Assets/_Project/Scenes/Main.unity`: scena główna (zob. 04) (kamera, światło, płaski zastępczy teren o boku 1 km, obiekty `Game Bootstrap`, `Building Placement`, `Placed Buildings`).
 
 ## Skąd wiemy, że działa
 
@@ -91,7 +91,7 @@ Testy Edit Mode (**Window > General > Test Runner > EditMode**), łącznie 53:
 
 Część działająca w scenie (wskaźnik, podgląd, kamera) nie ma testów automatycznych; sprawdza się ją ręcznie:
 
-1. Otwórz `Assets/Scenes/Prototype.unity` i wciśnij Play.
+1. Otwórz `Assets/_Project/Scenes/Main.unity` i wciśnij Play.
 2. Przesuwaj mysz nad terenem: zielone pudełko podąża za nią, skacząc co jedną komórkę.
 3. Kliknij lewym przyciskiem: zostaje szare pudełko. Wskaż je ponownie: podgląd robi się czerwony, a kliknięcie nic nie daje.
 4. Wciśnij 2, potem 3: podgląd zmienia się na 2 × 2 i 3 × 2 komórki.

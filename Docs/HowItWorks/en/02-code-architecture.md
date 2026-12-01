@@ -31,7 +31,7 @@ An economic strategy game is mostly rules and numbers: resources, energy, produc
 ## Where it lives
 
 - `Assets/_Project/Scripts/<Module>/Colony.<Module>.asmdef`: module boundaries and allowed references.
-- `Assets/_Project/Scripts/Game/`: holds `GameBootstrap`, the link between the scene and the game rules. Today it creates the building grid and the placement parts (see 05); creating and updating the simulation is added with the main scene task.
+- `Assets/_Project/Scripts/Game/`: holds `GameBootstrap`, the link between the scene and the game rules. It creates the simulation and updates it every frame (see 04), and creates the building grid and the placement parts (see 05).
 - `Docs/Architecture.md`: the full module table and coding conventions.
 
 ## How we know it works
