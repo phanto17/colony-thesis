@@ -3,13 +3,14 @@ using System;
 namespace Colony.Building
 {
     /// <summary>
-    /// Remembers which grid cells are covered by a building.
+    /// Remembers which building covers each grid cell.
     /// </summary>
     public sealed class BuildGrid
     {
         private const int MIN_CELL_COUNT = 1;
 
-        private readonly bool[,] _isCellOccupied;
+        // Null means the cell is free.
+        private readonly PlacedBuilding[,] _buildingByCell;
 
         public BuildGrid(int columnCount, int rowCount)
         {
@@ -31,7 +32,7 @@ namespace Colony.Building
 
             ColumnCount = columnCount;
             RowCount = rowCount;
-            _isCellOccupied = new bool[columnCount, rowCount];
+            _buildingByCell = new PlacedBuilding[columnCount, rowCount];
         }
 
         public int ColumnCount { get; }
@@ -54,24 +55,45 @@ namespace Colony.Building
         }
 
         /// <summary>
-        /// Marks every cell of the area as covered. Call <see cref="CheckPlacement"/> first:
-        /// occupying an area that is not allowed is a programming error.
+        /// Marks every cell of the building's area as covered by it. Call
+        /// <see cref="CheckPlacement"/> first: occupying an area that is not allowed is a
+        /// programming error.
         /// </summary>
-        public void Occupy(GridArea area)
+        public void Occupy(PlacedBuilding building)
         {
+            if (building == null)
+            {
+                throw new ArgumentNullException(nameof(building));
+            }
+
+            GridArea area = building.Area;
             PlacementResult result = CheckPlacement(area);
             if (result != PlacementResult.Allowed)
             {
                 throw new InvalidOperationException($"Cannot occupy {area}: {result}.");
             }
 
-            for (int column = area.Origin.Column; column < area.EndColumn; column++)
+            SetBuildingOnArea(area, building);
+        }
+
+        /// <summary>
+        /// Frees every cell the building covers. Vacating a building that does not stand on
+        /// the grid is a programming error.
+        /// </summary>
+        public void Vacate(PlacedBuilding building)
+        {
+            if (building == null)
             {
-                for (int row = area.Origin.Row; row < area.EndRow; row++)
-                {
-                    _isCellOccupied[column, row] = true;
-                }
+                throw new ArgumentNullException(nameof(building));
             }
+
+            if (!Contains(building.Area) || !IsWhollyCoveredBy(building))
+            {
+                throw new InvalidOperationException(
+                    $"Cannot vacate {building.Area}: the building does not stand there.");
+            }
+
+            SetBuildingOnArea(building.Area, null);
         }
 
         public bool IsOccupied(GridCell cell)
@@ -84,7 +106,17 @@ namespace Colony.Building
                     $"The cell is outside the {ColumnCount}x{RowCount} grid.");
             }
 
-            return _isCellOccupied[cell.Column, cell.Row];
+            return _buildingByCell[cell.Column, cell.Row] != null;
+        }
+
+        /// <summary>
+        /// Finds the building covering the cell. Returns false when the cell is free or lies
+        /// outside the grid, since the pointer can be anywhere on the build level.
+        /// </summary>
+        public bool TryGetBuildingAt(GridCell cell, out PlacedBuilding building)
+        {
+            building = Contains(cell) ? _buildingByCell[cell.Column, cell.Row] : null;
+            return building != null;
         }
 
         private bool Contains(GridCell cell)
@@ -109,7 +141,7 @@ namespace Colony.Building
             {
                 for (int row = area.Origin.Row; row < area.EndRow; row++)
                 {
-                    if (_isCellOccupied[column, row])
+                    if (_buildingByCell[column, row] != null)
                     {
                         return true;
                     }
@@ -117,6 +149,34 @@ namespace Colony.Building
             }
 
             return false;
+        }
+
+        private bool IsWhollyCoveredBy(PlacedBuilding building)
+        {
+            GridArea area = building.Area;
+            for (int column = area.Origin.Column; column < area.EndColumn; column++)
+            {
+                for (int row = area.Origin.Row; row < area.EndRow; row++)
+                {
+                    if (_buildingByCell[column, row] != building)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        private void SetBuildingOnArea(GridArea area, PlacedBuilding building)
+        {
+            for (int column = area.Origin.Column; column < area.EndColumn; column++)
+            {
+                for (int row = area.Origin.Row; row < area.EndRow; row++)
+                {
+                    _buildingByCell[column, row] = building;
+                }
+            }
         }
     }
 }

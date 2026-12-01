@@ -10,6 +10,7 @@ namespace Colony.Building
     {
         private const int MIN_CELL_COUNT = 1;
         private const float HALF = 0.5f;
+        private const int SINGLE_CELL = 1;
 
         private readonly int _columnCount;
         private readonly int _rowCount;
@@ -57,6 +58,15 @@ namespace Colony.Building
             int originColumn = GetNearestOriginIndex(point.X, columnCount, _columnCount);
             int originRow = GetNearestOriginIndex(point.Z, rowCount, _rowCount);
             return new GridArea(new GridCell(originColumn, originRow), columnCount, rowCount);
+        }
+
+        /// <summary>
+        /// Returns the cell the point lies in. A point exactly on a border belongs to the cell
+        /// with the higher index. The cell may lie outside the grid.
+        /// </summary>
+        public GridCell GetCellAt(GroundPoint point)
+        {
+            return GetAreaCenteredAt(point, SINGLE_CELL, SINGLE_CELL).Origin;
         }
 
         /// <summary>Returns the centre of the area in metres.</summary>

@@ -1,38 +1,55 @@
 using System;
 using System.Collections.Generic;
 using Colony.Data;
+using Colony.Economy;
 
 namespace Colony.Building
 {
     /// <summary>
-    /// The list of buildings standing on the grid, and the only way to add one.
+    /// The list of buildings standing on the grid, and the only way to add or remove one.
+    /// Placing a building takes its build cost from global storage, exactly once.
     /// </summary>
     public sealed class BuildingRegistry
     {
         private readonly BuildGrid _grid;
+        private readonly GlobalStorage _storage;
         private readonly List<PlacedBuilding> _placedBuildingList = new List<PlacedBuilding>();
 
-        public BuildingRegistry(BuildGrid grid)
+        public BuildingRegistry(BuildGrid grid, GlobalStorage storage)
         {
             _grid = grid ?? throw new ArgumentNullException(nameof(grid));
+            _storage = storage ?? throw new ArgumentNullException(nameof(storage));
         }
 
-        /// <summary>Raised after a building has been added to the grid.</summary>
+        /// <summary>Raised after a building has been added to the grid, also when a save is restored.</summary>
         public event Action<PlacedBuilding> OnBuildingPlaced;
+
+        /// <summary>Raised after a building has left the grid, also when a save is restored.</summary>
+        public event Action<PlacedBuilding> OnBuildingRemoved;
 
         public IReadOnlyList<PlacedBuilding> PlacedBuildings => _placedBuildingList;
 
         /// <summary>
         /// Answers whether the building may stand with its lowest corner on the origin cell.
+        /// The cells are checked before the cost, so a blocked spot reports why it is blocked
+        /// even when storage is short too. Changes nothing.
         /// </summary>
         public PlacementResult CheckPlacement(BuildingDefinition definition, GridCell origin)
         {
-            return _grid.CheckPlacement(GetFootprintArea(definition, origin));
+            PlacementResult gridResult = _grid.CheckPlacement(GetFootprintArea(definition, origin));
+            if (gridResult != PlacementResult.Allowed)
+            {
+                return gridResult;
+            }
+
+            return _storage.CanAfford(definition.BuildCost)
+                ? PlacementResult.Allowed
+                : PlacementResult.NotEnoughResources;
         }
 
         /// <summary>
-        /// Places the building if its cells are inside the grid and free.
-        /// Returns false, changing nothing, when they are not.
+        /// Places the building and takes its build cost from storage if its cells are inside
+        /// the grid and free and storage can pay. Returns false, changing nothing, otherwise.
         /// </summary>
         public bool TryPlace(BuildingDefinition definition, GridCell origin)
         {
@@ -42,11 +59,79 @@ namespace Colony.Building
                 return false;
             }
 
-            _grid.Occupy(area);
-            PlacedBuilding placedBuilding = new PlacedBuilding(definition, area);
-            _placedBuildingList.Add(placedBuilding);
-            OnBuildingPlaced?.Invoke(placedBuilding);
+            // All or nothing: when storage is short, nothing is taken and nothing is placed.
+            if (!_storage.TryRemove(definition.BuildCost))
+            {
+                return false;
+            }
+
+            AddBuilding(new PlacedBuilding(definition, area));
             return true;
+        }
+
+        /// <summary>
+        /// Finds the building covering the cell. Returns false when the cell is free or lies
+        /// outside the grid.
+        /// </summary>
+        public bool TryGetBuildingAt(GridCell cell, out PlacedBuilding building)
+        {
+            return _grid.TryGetBuildingAt(cell, out building);
+        }
+
+        /// <summary>
+        /// Takes the building off the grid and frees its cells. Nothing is given back to
+        /// storage (decided 2026-12-01). Removing a building that is not standing here is a
+        /// programming error.
+        /// </summary>
+        public void Remove(PlacedBuilding building)
+        {
+            if (building == null)
+            {
+                throw new ArgumentNullException(nameof(building));
+            }
+
+            int index = _placedBuildingList.IndexOf(building);
+            if (index < 0)
+            {
+                throw new ArgumentException("The building is not standing on this grid.", nameof(building));
+            }
+
+            RemoveBuildingAt(index);
+        }
+
+        /// <summary>Copies the buildings standing now, for a saved game.</summary>
+        public BuildingRegistryState CaptureState()
+        {
+            List<PlacedBuildingState> placedBuildingStateList =
+                new List<PlacedBuildingState>(_placedBuildingList.Count);
+            for (int i = 0; i < _placedBuildingList.Count; i++)
+            {
+                PlacedBuilding building = _placedBuildingList[i];
+                placedBuildingStateList.Add(new PlacedBuildingState(building.Definition, building.Area.Origin));
+            }
+
+            return new BuildingRegistryState(placedBuildingStateList);
+        }
+
+        /// <summary>
+        /// Replaces every building with the ones in a saved state. Checks the whole state
+        /// first and changes nothing if it is invalid: an empty entry, a building outside the
+        /// grid or two buildings on the same cell. Build costs are not taken again; they were
+        /// paid before the game was saved.
+        /// </summary>
+        public void Restore(BuildingRegistryState state)
+        {
+            if (state == null)
+            {
+                throw new ArgumentNullException(nameof(state));
+            }
+
+            List<PlacedBuilding> restoredBuildingList = CreateCheckedBuildings(state);
+            RemoveAllBuildings();
+            for (int i = 0; i < restoredBuildingList.Count; i++)
+            {
+                AddBuilding(restoredBuildingList[i]);
+            }
         }
 
         private static GridArea GetFootprintArea(BuildingDefinition definition, GridCell origin)
@@ -57,6 +142,62 @@ namespace Colony.Building
             }
 
             return new GridArea(origin, definition.FootprintColumns, definition.FootprintRows);
+        }
+
+        // Placing the saved buildings on an empty grid of the same size finds every problem
+        // the real grid would find, without touching the real grid.
+        private List<PlacedBuilding> CreateCheckedBuildings(BuildingRegistryState state)
+        {
+            BuildGrid checkGrid = new BuildGrid(_grid.ColumnCount, _grid.RowCount);
+            List<PlacedBuilding> checkedBuildingList = new List<PlacedBuilding>(state.PlacedBuildings.Count);
+            for (int i = 0; i < state.PlacedBuildings.Count; i++)
+            {
+                PlacedBuildingState entry = state.PlacedBuildings[i];
+                if (entry.Definition == null)
+                {
+                    throw new ArgumentException($"Saved building {i + 1} has no definition.", nameof(state));
+                }
+
+                PlacedBuilding building = new PlacedBuilding(
+                    entry.Definition,
+                    GetFootprintArea(entry.Definition, entry.Origin));
+                PlacementResult result = checkGrid.CheckPlacement(building.Area);
+                if (result != PlacementResult.Allowed)
+                {
+                    throw new ArgumentException(
+                        $"Saved building {i + 1} ('{entry.Definition.name}', {building.Area}) " +
+                        $"cannot stand there: {result}.",
+                        nameof(state));
+                }
+
+                checkGrid.Occupy(building);
+                checkedBuildingList.Add(building);
+            }
+
+            return checkedBuildingList;
+        }
+
+        private void AddBuilding(PlacedBuilding building)
+        {
+            _grid.Occupy(building);
+            _placedBuildingList.Add(building);
+            OnBuildingPlaced?.Invoke(building);
+        }
+
+        private void RemoveAllBuildings()
+        {
+            for (int i = _placedBuildingList.Count - 1; i >= 0; i--)
+            {
+                RemoveBuildingAt(i);
+            }
+        }
+
+        private void RemoveBuildingAt(int index)
+        {
+            PlacedBuilding building = _placedBuildingList[index];
+            _grid.Vacate(building);
+            _placedBuildingList.RemoveAt(index);
+            OnBuildingRemoved?.Invoke(building);
         }
     }
 }

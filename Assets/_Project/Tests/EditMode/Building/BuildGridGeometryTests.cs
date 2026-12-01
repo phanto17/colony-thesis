@@ -38,6 +38,30 @@ namespace Colony.Tests.Building
         }
 
         [Test]
+        public void GetCellAt_InsideACell_ReturnsThatCell()
+        {
+            GridCell cell = _geometry.GetCellAt(new GroundPoint(15f, -25f));
+
+            Assert.That(cell, Is.EqualTo(new GridCell(51, 47)));
+        }
+
+        [Test]
+        public void GetCellAt_OnACellBorder_ReturnsTheCellWithTheHigherIndex()
+        {
+            GridCell cell = _geometry.GetCellAt(new GroundPoint(0f, 10f));
+
+            Assert.That(cell, Is.EqualTo(new GridCell(50, 51)));
+        }
+
+        [Test]
+        public void GetCellAt_PastTheGridEdge_ReturnsACellOutsideTheGrid()
+        {
+            GridCell cell = _geometry.GetCellAt(new GroundPoint(-501f, 0f));
+
+            Assert.That(cell, Is.EqualTo(new GridCell(-1, 50)));
+        }
+
+        [Test]
         public void GetAreaCenteredAt_SingleCellJustPastTheGridCenter_ReturnsTheMiddleCell()
         {
             GroundPoint point = new GroundPoint(1f, 1f);

@@ -1,41 +1,68 @@
 using System;
+using System.Collections.Generic;
 using Colony.Building;
+using Colony.Core;
 using Colony.Data;
+using Colony.Economy;
 using NUnit.Framework;
+using Object = UnityEngine.Object;
 
 namespace Colony.Tests.Building
 {
     public sealed class BuildingRegistryTests
     {
         private const int GRID_SIZE_CELLS = 10;
+        private const int IRON_CAPACITY = 500;
+        private const int STARTING_IRON = 100;
+        private const int BUILD_COST_IRON = 30;
 
+        private readonly List<Object> _createdObjectList = new List<Object>();
+
+        private ResourceDefinition _iron;
+        private GlobalStorage _storage;
         private BuildingRegistry _registry;
         private BuildingDefinition _twoByTwoBuilding;
         private int _placedEventCount;
+        private int _removedEventCount;
 
         [SetUp]
         public void CreateEmptyRegistry()
         {
-            _registry = new BuildingRegistry(new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS));
-            _twoByTwoBuilding = BuildingDefinition.CreateForTests(
-                "two-by-two",
-                footprintColumns: 2,
-                footprintRows: 2);
+            _iron = Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
+            _twoByTwoBuilding = CreateBuilding("two-by-two", BUILD_COST_IRON);
             _placedEventCount = 0;
-            _registry.OnBuildingPlaced += CountPlacedEvent;
+            _removedEventCount = 0;
+            _storage = CreateStorage(STARTING_IRON);
+            _registry = CreateRegistry(_storage);
         }
 
         [TearDown]
-        public void DestroyDefinition()
+        public void DestroyCreatedObjects()
         {
-            UnityEngine.Object.DestroyImmediate(_twoByTwoBuilding);
+            for (int i = 0; i < _createdObjectList.Count; i++)
+            {
+                Object.DestroyImmediate(_createdObjectList[i]);
+            }
+
+            _createdObjectList.Clear();
         }
+
+        // Constructor
 
         [Test]
         public void Constructor_WithoutAGrid_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => new BuildingRegistry(null));
+            Assert.Throws<ArgumentNullException>(() => new BuildingRegistry(null, _storage));
         }
+
+        [Test]
+        public void Constructor_WithoutStorage_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(
+                () => new BuildingRegistry(new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), null));
+        }
+
+        // TryPlace
 
         [Test]
         public void TryPlace_OnFreeCells_AddsTheBuildingWithItsFootprint()
@@ -60,7 +87,54 @@ namespace Colony.Tests.Building
         }
 
         [Test]
-        public void TryPlace_OnTheSameCellsTwice_RefusesTheSecondBuilding()
+        public void TryPlace_OnFreeCells_TakesTheBuildCostOnce()
+        {
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(3, 4));
+
+            Assert.That(_storage.GetAmount(_iron), Is.EqualTo(STARTING_IRON - BUILD_COST_IRON));
+        }
+
+        [Test]
+        public void TryPlace_CostingExactlyWhatIsStored_PlacesAndEmptiesStorage()
+        {
+            GlobalStorage storage = CreateStorage(BUILD_COST_IRON);
+            BuildingRegistry registry = CreateRegistry(storage);
+
+            bool wasPlaced = registry.TryPlace(_twoByTwoBuilding, new GridCell(3, 4));
+
+            Assert.That(wasPlaced, Is.True);
+            Assert.That(storage.GetAmount(_iron), Is.Zero);
+        }
+
+        [Test]
+        public void TryPlace_WithoutEnoughResources_RefusesAndChangesNothing()
+        {
+            int shortIron = BUILD_COST_IRON - 1;
+            GlobalStorage storage = CreateStorage(shortIron);
+            BuildingRegistry registry = CreateRegistry(storage);
+
+            bool wasPlaced = registry.TryPlace(_twoByTwoBuilding, new GridCell(3, 4));
+
+            Assert.That(wasPlaced, Is.False);
+            Assert.That(registry.PlacedBuildings, Is.Empty);
+            Assert.That(registry.TryGetBuildingAt(new GridCell(3, 4), out _), Is.False);
+            Assert.That(storage.GetAmount(_iron), Is.EqualTo(shortIron));
+            Assert.That(_placedEventCount, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void TryPlace_WithAnEmptyBuildCost_PlacesWithoutTakingAnything()
+        {
+            BuildingDefinition freeBuilding = CreateBuilding("free", buildCostIron: 0);
+
+            bool wasPlaced = _registry.TryPlace(freeBuilding, new GridCell(0, 0));
+
+            Assert.That(wasPlaced, Is.True);
+            Assert.That(_storage.GetAmount(_iron), Is.EqualTo(STARTING_IRON));
+        }
+
+        [Test]
+        public void TryPlace_OnTheSameCellsTwice_RefusesTheSecondAndChargesOnce()
         {
             _registry.TryPlace(_twoByTwoBuilding, new GridCell(3, 4));
 
@@ -69,6 +143,7 @@ namespace Colony.Tests.Building
             Assert.That(wasPlacedAgain, Is.False);
             Assert.That(_registry.PlacedBuildings, Has.Count.EqualTo(1));
             Assert.That(_placedEventCount, Is.EqualTo(1));
+            Assert.That(_storage.GetAmount(_iron), Is.EqualTo(STARTING_IRON - BUILD_COST_IRON));
         }
 
         [Test]
@@ -81,6 +156,7 @@ namespace Colony.Tests.Building
             Assert.That(wasPlaced, Is.False);
             Assert.That(_registry.PlacedBuildings, Is.Empty);
             Assert.That(_placedEventCount, Is.EqualTo(0));
+            Assert.That(_storage.GetAmount(_iron), Is.EqualTo(STARTING_IRON));
         }
 
         [Test]
@@ -101,13 +177,16 @@ namespace Colony.Tests.Building
                 () => _registry.TryPlace(null, new GridCell(0, 0)));
         }
 
+        // CheckPlacement
+
         [Test]
-        public void CheckPlacement_OnFreeCells_ReturnsAllowedWithoutPlacing()
+        public void CheckPlacement_OnFreeCells_ReturnsAllowedWithoutPlacingOrCharging()
         {
             PlacementResult result = _registry.CheckPlacement(_twoByTwoBuilding, new GridCell(3, 4));
 
             Assert.That(result, Is.EqualTo(PlacementResult.Allowed));
             Assert.That(_registry.PlacedBuildings, Is.Empty);
+            Assert.That(_storage.GetAmount(_iron), Is.EqualTo(STARTING_IRON));
         }
 
         [Test]
@@ -129,15 +208,355 @@ namespace Colony.Tests.Building
         }
 
         [Test]
+        public void CheckPlacement_WithoutEnoughResources_ReturnsNotEnoughResources()
+        {
+            BuildingRegistry registry = CreateRegistry(CreateStorage(BUILD_COST_IRON - 1));
+
+            PlacementResult result = registry.CheckPlacement(_twoByTwoBuilding, new GridCell(3, 4));
+
+            Assert.That(result, Is.EqualTo(PlacementResult.NotEnoughResources));
+        }
+
+        [Test]
+        public void CheckPlacement_OccupiedAndWithoutEnoughResources_ReturnsOccupied()
+        {
+            BuildingDefinition freeBuilding = CreateBuilding("free", buildCostIron: 0);
+            BuildingRegistry registry = CreateRegistry(CreateStorage(0));
+            registry.TryPlace(freeBuilding, new GridCell(3, 4));
+
+            PlacementResult result = registry.CheckPlacement(_twoByTwoBuilding, new GridCell(3, 4));
+
+            Assert.That(result, Is.EqualTo(PlacementResult.Occupied));
+        }
+
+        [Test]
         public void CheckPlacement_WithoutADefinition_Throws()
         {
             Assert.Throws<ArgumentNullException>(
                 () => _registry.CheckPlacement(null, new GridCell(0, 0)));
         }
 
+        // TryGetBuildingAt
+
+        [Test]
+        public void TryGetBuildingAt_AnyCellOfABuilding_ReturnsThatBuilding()
+        {
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(3, 4));
+            PlacedBuilding placedBuilding = _registry.PlacedBuildings[0];
+
+            bool wasFoundAtOrigin = _registry.TryGetBuildingAt(
+                new GridCell(3, 4),
+                out PlacedBuilding atOrigin);
+            bool wasFoundAtFarCorner = _registry.TryGetBuildingAt(
+                new GridCell(4, 5),
+                out PlacedBuilding atFarCorner);
+
+            Assert.That(wasFoundAtOrigin, Is.True);
+            Assert.That(atOrigin, Is.SameAs(placedBuilding));
+            Assert.That(wasFoundAtFarCorner, Is.True);
+            Assert.That(atFarCorner, Is.SameAs(placedBuilding));
+        }
+
+        [Test]
+        public void TryGetBuildingAt_ACellNextToABuilding_ReturnsFalse()
+        {
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(3, 4));
+
+            Assert.That(_registry.TryGetBuildingAt(new GridCell(5, 4), out _), Is.False);
+        }
+
+        [Test]
+        public void TryGetBuildingAt_ACellOutsideTheGrid_ReturnsFalse()
+        {
+            Assert.That(_registry.TryGetBuildingAt(new GridCell(-1, GRID_SIZE_CELLS), out _), Is.False);
+        }
+
+        // Remove
+
+        [Test]
+        public void Remove_APlacedBuilding_ForgetsItAndFreesItsCells()
+        {
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(3, 4));
+
+            _registry.Remove(_registry.PlacedBuildings[0]);
+
+            Assert.That(_registry.PlacedBuildings, Is.Empty);
+            Assert.That(_registry.TryGetBuildingAt(new GridCell(4, 5), out _), Is.False);
+            Assert.That(
+                _registry.CheckPlacement(_twoByTwoBuilding, new GridCell(3, 4)),
+                Is.EqualTo(PlacementResult.Allowed));
+        }
+
+        [Test]
+        public void Remove_APlacedBuilding_RaisesOnBuildingRemovedOnceWithThatBuilding()
+        {
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(3, 4));
+            PlacedBuilding placedBuilding = _registry.PlacedBuildings[0];
+            PlacedBuilding removedBuilding = null;
+            _registry.OnBuildingRemoved += building => removedBuilding = building;
+
+            _registry.Remove(placedBuilding);
+
+            Assert.That(_removedEventCount, Is.EqualTo(1));
+            Assert.That(removedBuilding, Is.SameAs(placedBuilding));
+        }
+
+        [Test]
+        public void Remove_APlacedBuilding_GivesNothingBack()
+        {
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(3, 4));
+
+            _registry.Remove(_registry.PlacedBuildings[0]);
+
+            Assert.That(_storage.GetAmount(_iron), Is.EqualTo(STARTING_IRON - BUILD_COST_IRON));
+        }
+
+        [Test]
+        public void Remove_OneOfTwoBuildings_KeepsTheOther()
+        {
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(0, 0));
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(2, 0));
+            PlacedBuilding keptBuilding = _registry.PlacedBuildings[1];
+
+            _registry.Remove(_registry.PlacedBuildings[0]);
+
+            Assert.That(_registry.PlacedBuildings, Is.EqualTo(new[] { keptBuilding }));
+            Assert.That(_registry.TryGetBuildingAt(new GridCell(2, 0), out PlacedBuilding found), Is.True);
+            Assert.That(found, Is.SameAs(keptBuilding));
+        }
+
+        [Test]
+        public void Remove_TheSameBuildingTwice_ThrowsTheSecondTime()
+        {
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(3, 4));
+            PlacedBuilding placedBuilding = _registry.PlacedBuildings[0];
+            _registry.Remove(placedBuilding);
+
+            Assert.Throws<ArgumentException>(() => _registry.Remove(placedBuilding));
+            Assert.That(_removedEventCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Remove_ABuildingFromAnotherRegistry_ThrowsAndChangesNothing()
+        {
+            BuildingRegistry otherRegistry = CreateRegistry(CreateStorage(STARTING_IRON));
+            otherRegistry.TryPlace(_twoByTwoBuilding, new GridCell(3, 4));
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(3, 4));
+
+            Assert.Throws<ArgumentException>(() => _registry.Remove(otherRegistry.PlacedBuildings[0]));
+            Assert.That(_registry.PlacedBuildings, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void Remove_WithoutABuilding_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => _registry.Remove(null));
+        }
+
+        // CaptureState and Restore
+
+        [Test]
+        public void CaptureState_ListsEachBuildingWithItsOrigin()
+        {
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(0, 0));
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(5, 6));
+
+            BuildingRegistryState state = _registry.CaptureState();
+
+            Assert.That(state.PlacedBuildings.Count, Is.EqualTo(2));
+            Assert.That(state.PlacedBuildings[0].Definition, Is.SameAs(_twoByTwoBuilding));
+            Assert.That(state.PlacedBuildings[0].Origin, Is.EqualTo(new GridCell(0, 0)));
+            Assert.That(state.PlacedBuildings[1].Origin, Is.EqualTo(new GridCell(5, 6)));
+        }
+
+        [Test]
+        public void CaptureState_ThenPlacingMore_LeavesTheStateUnchanged()
+        {
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(0, 0));
+            BuildingRegistryState state = _registry.CaptureState();
+
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(5, 6));
+
+            Assert.That(state.PlacedBuildings.Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Restore_ACapturedState_PutsTheSameBuildingsBackWithoutCharging()
+        {
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(0, 0));
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(5, 6));
+            BuildingRegistryState state = _registry.CaptureState();
+            GlobalStorage loadedStorage = CreateStorage(STARTING_IRON);
+            BuildingRegistry loadedRegistry = CreateRegistry(loadedStorage);
+
+            loadedRegistry.Restore(state);
+
+            Assert.That(loadedRegistry.PlacedBuildings, Has.Count.EqualTo(2));
+            Assert.That(loadedRegistry.TryGetBuildingAt(new GridCell(6, 7), out PlacedBuilding found), Is.True);
+            Assert.That(found.Definition, Is.SameAs(_twoByTwoBuilding));
+            Assert.That(found.Area.Origin, Is.EqualTo(new GridCell(5, 6)));
+            Assert.That(loadedStorage.GetAmount(_iron), Is.EqualTo(STARTING_IRON));
+        }
+
+        [Test]
+        public void Restore_OverStandingBuildings_RemovesThemFirst()
+        {
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(0, 0));
+            BuildingRegistryState state = CreateState(
+                new PlacedBuildingState(_twoByTwoBuilding, new GridCell(5, 6)));
+
+            _registry.Restore(state);
+
+            Assert.That(_registry.PlacedBuildings, Has.Count.EqualTo(1));
+            Assert.That(_registry.TryGetBuildingAt(new GridCell(0, 0), out _), Is.False);
+            Assert.That(_removedEventCount, Is.EqualTo(1));
+            Assert.That(_placedEventCount, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Restore_OnTheSameCellsTheBuildingAlreadyStandsOn_Succeeds()
+        {
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(3, 4));
+            BuildingRegistryState state = _registry.CaptureState();
+
+            _registry.Restore(state);
+
+            Assert.That(_registry.PlacedBuildings, Has.Count.EqualTo(1));
+            Assert.That(_registry.TryGetBuildingAt(new GridCell(3, 4), out _), Is.True);
+        }
+
+        [Test]
+        public void Restore_AnEmptyState_RemovesEveryBuilding()
+        {
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(0, 0));
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(5, 6));
+
+            _registry.Restore(CreateState());
+
+            Assert.That(_registry.PlacedBuildings, Is.Empty);
+            Assert.That(_removedEventCount, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Restore_TwoBuildingsOnTheSameCell_ThrowsAndChangesNothing()
+        {
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(0, 0));
+            BuildingRegistryState state = CreateState(
+                new PlacedBuildingState(_twoByTwoBuilding, new GridCell(5, 5)),
+                new PlacedBuildingState(_twoByTwoBuilding, new GridCell(6, 6)));
+
+            Assert.Throws<ArgumentException>(() => _registry.Restore(state));
+            AssertOnlyTheFirstBuildingStands();
+        }
+
+        [Test]
+        public void Restore_ABuildingPartlyOutsideTheGrid_ThrowsAndChangesNothing()
+        {
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(0, 0));
+            BuildingRegistryState state = CreateState(
+                new PlacedBuildingState(_twoByTwoBuilding, new GridCell(GRID_SIZE_CELLS - 1, 0)));
+
+            Assert.Throws<ArgumentException>(() => _registry.Restore(state));
+            AssertOnlyTheFirstBuildingStands();
+        }
+
+        [Test]
+        public void Restore_AnEntryWithoutADefinition_ThrowsAndChangesNothing()
+        {
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(0, 0));
+            BuildingRegistryState state = CreateState(
+                new PlacedBuildingState(_twoByTwoBuilding, new GridCell(5, 5)),
+                new PlacedBuildingState(null, new GridCell(8, 8)));
+
+            Assert.Throws<ArgumentException>(() => _registry.Restore(state));
+            AssertOnlyTheFirstBuildingStands();
+        }
+
+        [Test]
+        public void Restore_WithoutAState_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => _registry.Restore(null));
+        }
+
+        [Test]
+        public void StateConstructor_WithoutAList_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => new BuildingRegistryState(null));
+        }
+
+        [Test]
+        public void StateConstructor_ThenChangingTheList_LeavesTheStateUnchanged()
+        {
+            List<PlacedBuildingState> entryList = new List<PlacedBuildingState>
+            {
+                new PlacedBuildingState(_twoByTwoBuilding, new GridCell(0, 0)),
+            };
+            BuildingRegistryState state = new BuildingRegistryState(entryList);
+
+            entryList.Clear();
+
+            Assert.That(state.PlacedBuildings.Count, Is.EqualTo(1));
+        }
+
+        private static BuildingRegistryState CreateState(params PlacedBuildingState[] entryArray)
+        {
+            return new BuildingRegistryState(entryArray);
+        }
+
+        private void AssertOnlyTheFirstBuildingStands()
+        {
+            Assert.That(_registry.PlacedBuildings, Has.Count.EqualTo(1));
+            Assert.That(_registry.TryGetBuildingAt(new GridCell(0, 0), out _), Is.True);
+            Assert.That(_registry.TryGetBuildingAt(new GridCell(5, 5), out _), Is.False);
+            Assert.That(_removedEventCount, Is.EqualTo(0));
+        }
+
+        private BuildingDefinition CreateBuilding(string id, int buildCostIron)
+        {
+            ResourceAmount[] buildCostArray = buildCostIron > 0
+                ? new[] { new ResourceAmount(_iron, buildCostIron) }
+                : Array.Empty<ResourceAmount>();
+            return Track(BuildingDefinition.CreateForTests(
+                id,
+                footprintColumns: 2,
+                footprintRows: 2,
+                buildCostArray));
+        }
+
+        private GlobalStorage CreateStorage(int startingIron)
+        {
+            StorageSettings settings = Track(StorageSettings.CreateForTests(
+                new[] { new ResourceAmount(_iron, IRON_CAPACITY) },
+                new[] { new ResourceAmount(_iron, startingIron) }));
+            GlobalStorage storage = new GlobalStorage(new[] { _iron }, settings, new EventBus());
+            storage.AddStartingStock();
+            return storage;
+        }
+
+        private BuildingRegistry CreateRegistry(GlobalStorage storage)
+        {
+            BuildingRegistry registry = new BuildingRegistry(
+                new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS),
+                storage);
+            registry.OnBuildingPlaced += CountPlacedEvent;
+            registry.OnBuildingRemoved += CountRemovedEvent;
+            return registry;
+        }
+
+        private T Track<T>(T createdObject) where T : Object
+        {
+            _createdObjectList.Add(createdObject);
+            return createdObject;
+        }
+
         private void CountPlacedEvent(PlacedBuilding placedBuilding)
         {
             _placedEventCount++;
+        }
+
+        private void CountRemovedEvent(PlacedBuilding removedBuilding)
+        {
+            _removedEventCount++;
         }
     }
 }
