@@ -2,7 +2,7 @@
 
 **In one sentence:** the colony's ground is divided into invisible square cells, every building covers a whole number of them, and all buildings stand at one fixed height called the build level.
 
-**Status:** prototype. Buildings are shown as plain boxes. Placing a building takes its build cost from global storage (see 07), and the right mouse button removes a building. The state of placed buildings can already be copied and put back; the save file itself comes in task T08. Buildings cannot be rotated.
+**Status:** prototype. Buildings are shown as plain boxes. Placing a building takes its build cost from global storage (see 07), and the right mouse button removes a building. A building is chosen with a key or a button on the bar at the bottom of the screen (see 08), and the Cinemachine package drives the camera. The state of placed buildings can already be copied and put back; the save file itself comes in task T08. Buildings cannot be rotated.
 
 ## Why we need it
 
@@ -50,20 +50,21 @@ All of these except the two data classes are plain C# with no connection to the 
 
 1. **Where the mouse points.** We draw an imaginary straight line (a ray) from the camera through the mouse pointer. We do not ask where this line hits the terrain. We ask where it crosses a flat, horizontal, invisible plane at the height of the build level. This is the whole "height lock": hills and holes in the terrain cannot change the result, and the terrain needs no collision shape for building.
 2. **Preview.** The crossing point is snapped to cells (step 3 above), and a preview box is shown there, standing on the build level. It is green when the rules answer "allowed" and red otherwise (outside the grid, occupied, or not enough resources).
-3. **Placing.** A left click asks the rules to place the selected building. If they agree, the cost leaves storage and a grey box appears in its place. Number keys 1 to 3 choose the building: Silo, Residential Building, Factory.
+3. **Placing.** A left click asks the rules to place the selected building. If they agree, the cost leaves storage and a grey box appears in its place. A building is chosen in two ways that always agree: number keys 1 to 3 (Silo, Residential Building, Factory) or a click on a button of the bar at the bottom of the screen. The button of the chosen building has a green border. A click on the bar never places or removes a building behind it: while the pointer is over the bar, the preview disappears (details of the bar in 08).
 4. **Removing.** A right click finds the cell under the pointer (with the same ray to the build level) and removes the building covering it. Its box disappears. A right click on an empty cell does nothing. Note: what counts is the cell on the build level, so point at the base of a box, not its roof, because the roof of a tall box hides the cells behind it.
-5. **Camera.** The camera looks down at a point on the build level from a fixed angle. W, A, S, D or the arrow keys move that point; the mouse wheel changes the distance. The point cannot leave the grid.
-6. **Who connects what.** One object in the scene, `GameBootstrap`, creates storage, the grid, the rules and the controls when the scene starts. It hands storage to the placement rules, and everything together to the camera, the placement controller and the view. No script searches for another one.
+5. **Camera.** The camera looks down from a fixed angle (50° below the horizon, turned by 45°) at an invisible focus point (the `Camera Focus` object) on the build level. W, A, S, D or the arrow keys move that point; the mouse wheel changes the camera's distance from it (60 to 600 m, 220 m at the start). The point cannot leave the grid. The camera itself is placed by the Cinemachine package: our virtual camera (the `Isometric Camera` object) follows the focus point at the set distance, with light smoothing (damping) of its movement, and the Cinemachine brain (`CinemachineBrain`) on the real camera (`Main Camera`) copies its position every frame. Our script only says where the point is and how far away the camera should be; Cinemachine does the smooth move there.
+6. **Who connects what.** One object in the scene, `GameBootstrap`, creates storage, the grid, the rules and the controls when the scene starts. It hands storage to the placement rules, the building list to the picker bar, and everything together to the camera, the placement controller and the view. The controller listens for clicks on the bar. No script searches for another one.
 
-| Class (all in `Colony.Game`) | Job |
+| Class (in `Colony.Game` unless noted) | Job |
 | --- | --- |
 | `GameBootstrap` | Creates everything at scene start and connects the parts. |
 | `PrototypeControls` | The keys and mouse buttons of the prototype, read through Unity's Input System. |
 | `BuildSite` | The build level in the scene: pointer on the screen → a footprint or a single cell, and cells → position in the world. |
-| `BuildingPlacementController` | Every frame: pick building, remove a building on a right click, find the cells under the pointer, show the preview, place on a left click. |
+| `BuildingPlacementController` | Remembers the chosen building (from a key or from the bar). Every frame: skips the world while the pointer is over the bar, removes a building on a right click, finds the cells under the pointer, shows the preview, places on a left click. |
 | `BuildingPlaceholder` | A box standing in for a building model: sized to the footprint, 8 m tall. |
 | `PlacedBuildingsView` | Listens for `OnBuildingPlaced` and `OnBuildingRemoved`: creates a box for each placed building and destroys the box of a removed one. |
-| `IsometricCameraRig` | Camera angle, pan and zoom. |
+| `IsometricCameraRig` | Sets the angle of the Cinemachine virtual camera, moves the focus point (pan) and changes the camera's distance (zoom). |
+| `BuildingPickerView` (in `Colony.UI`) | The bar of building buttons: reports clicks, highlights the chosen building, answers whether the pointer is over the bar (see 08). |
 
 ## Why this approach
 
@@ -81,7 +82,8 @@ All of these except the two data classes are plain C# with no connection to the 
 | Check `CanAfford` first, then take the cost | `TryRemove` in storage is "all or nothing" by itself, so one call is enough. `CanAfford` is used only to colour the preview, because it changes nothing. |
 | Refunding part of the cost on removal | The game design does not say. The team decided: no refund for now, because it is the simplest rule and has nothing to tune. If that changes, the refund percentage goes into data. |
 | Restoring a save building by building, stopping at the first error | An error halfway would leave half a colony. Checking the whole state on a separate grid before changing anything guarantees that loading either succeeds completely or changes nothing. |
-| Cinemachine camera package | Planned for the full camera (T09). Not installed yet; the prototype uses one small script so no package had to be added. |
+| Our own script that places the camera itself (as in the prototype before T09) | It worked, but any smoothing, limits or later camera rotation (T09b) would have to be written and tested by us. |
+| **Cinemachine camera package (chosen, decided 2026-12-01)** | It is Unity's official package: smoothing, distance to the target and lens settings are ready and proven. Our script only moves the focus point and changes the distance. The cost: a new package in the project (recorded in `Docs/ThirdParty.md`) and one new reference in `Colony.Game`. |
 
 Why the cell size and the build level are in a data asset and not in the code: they are design values the team may change (GDD numbers are not final). Changing them is an edit in the Inspector, not a code change.
 
@@ -93,7 +95,8 @@ Why the cell size and the build level are in a data asset and not in the code: t
 - `Assets/_Project/Data/Buildings/`: one asset per building type.
 - `Assets/_Project/Tests/EditMode/Building/`: the tests.
 - `Assets/_Project/Scripts/Game/`: `GameBootstrap`, `PrototypeControls`, `BuildSite`, `BuildingPlacementController`, `BuildingPlaceholder`, `PlacedBuildingsView`, `IsometricCameraRig`.
-- `Assets/_Project/Scenes/Main.unity`: the main scene (see 04) (camera, light, a flat 1 km placeholder ground, `Game Bootstrap`, `Building Placement`, `Placed Buildings`).
+- `Assets/_Project/Scripts/UI/BuildingPickerView.cs` and `Assets/_Project/UI/`: the building picker bar (see 08).
+- `Assets/_Project/Scenes/Main.unity`: the main scene (see 04) (the `Main Camera` with `CinemachineBrain`, the `Isometric Camera` virtual camera, the `Camera Focus` point, light, a flat 1 km placeholder ground, `Game Bootstrap`, `Building Placement`, `Placed Buildings`, `Game UI`).
 
 ## How we know it works
 
@@ -104,17 +107,18 @@ Edit Mode tests (**Window > General > Test Runner > EditMode**), 95 in total:
 - `BuildingRegistryTests`: placing adds the building, raises the event once and takes the cost exactly once; with a cost equal to what storage holds the building is placed and storage is empty; one unit short and the building is not placed and nothing changes; a second building on the same cells is refused and takes no cost; a spot that is both occupied and too expensive answers "occupied"; a building is found from any of its cells; removing frees the cells, raises the event once and gives nothing back; removing the same building twice, or a building from another registry, is an error; a copied state restored into a new registry gives the same buildings without taking the cost; a state with overlapping buildings, a building outside the grid or an empty entry is rejected and changes nothing.
 - `GridAreaTests`: a footprint with zero or negative size is rejected.
 
-The scene part (pointer, preview, removing, camera) has no automated tests; it is checked by hand:
+The scene part (pointer, preview, removing, bar, camera) has no automated tests; it is checked by hand:
 
 1. Open `Assets/_Project/Scenes/Main.unity` and press Play.
 2. Move the mouse over the ground: a green box follows it in steps of one cell.
 3. Left click: a grey box stays. Point at it again: the preview turns red and a click does nothing.
 4. Press 2 and place four Residential Buildings. The fifth preview is red even on free ground, because Steel ran out (20 Steel at the start, 5 per building), and a click places nothing. Press 1: a Silo can still be placed.
 5. Point at the base of a grey box and right click: the box disappears and a building can be placed there again. No Steel comes back (no refund), so a fifth Residential Building is still red. A right click on empty ground does nothing.
-6. Press 3: the preview changes to 3 × 2 cells.
-7. Move with W, A, S, D and zoom with the mouse wheel. Move the preview past the edge of the ground: it turns red.
-8. Select any placed box in the Hierarchy: its Y position is always 4 (build level 0 plus half of the 8 m box height), wherever it stands.
-9. Stop, change `Build Level Height Metres` in `BuildGridSettings.asset` to 5, press Play: every box now stands 5 m higher. Set it back to 0.
+6. Press 3: the preview changes to 3 × 2 cells, and the "3. Factory" button on the bar gets the green border.
+7. Click the "1. Silo" button on the bar: the preview changes to 1 × 1, the border moves to that button, and nothing is placed behind the bar. Move the pointer over the bar: the preview disappears.
+8. Move with W, A, S, D and zoom with the mouse wheel: the camera reaches its new place smoothly, not in a jump. Zoom stops at its limits (60 and 600 m). Move the preview past the edge of the ground: it turns red.
+9. Select any placed box in the Hierarchy: its Y position is always 4 (build level 0 plus half of the 8 m box height), wherever it stands.
+10. Stop, change `Build Level Height Metres` in `BuildGridSettings.asset` to 5, press Play: every box now stands 5 m higher. Set it back to 0.
 
 ## Likely questions
 
@@ -145,5 +149,11 @@ The scene part (pointer, preview, removing, camera) has no automated tests; it i
 **What if a saved game is damaged, e.g. two buildings on the same cells?** `Restore` first checks the whole save on a separate, empty grid. At the first problem it reports an error with the entry number and changes nothing in the game. So there is no "half loaded" game.
 
 **Why are costs not taken when loading?** The player paid them before saving, and storage has its own saved state (see 07). Taking them again would subtract the resources twice.
+
+**Why Cinemachine, when one script was enough before?** Cinemachine gives ready, smooth camera movement and is Unity's official package. Our script now does less: it moves the focus point and changes the distance, and how the camera gets there is set in the Inspector. It also prepares camera rotation in T09b.
+
+**How is a virtual camera different from the real one?** The real camera (`Main Camera`) renders the picture. The virtual camera (`Isometric Camera`) is only a description of where the camera should be and how it should look. The Cinemachine brain on the real camera applies that description to it every frame.
+
+**Why does a click on the bar not place a building behind it?** Every frame the controller first asks the bar whether the pointer is over it. If so, it hides the preview and does nothing else that frame.
 
 **Can a placed building be rotated or saved to a file?** Not yet. The state of buildings can be copied and restored, but saving to a file is task T08. Rotating buildings is not in any planned task (T09b only rotates the camera).

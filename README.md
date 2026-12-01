@@ -71,6 +71,7 @@ Assets/_Project/
 Docs/
   GDD.md            Game design document
   Architecture.md   How the code is organised
+  ThirdParty.md     Packages and assets made by others: author, licence, source, date
   HowItWorks/       Plain-language explanations of every system, with likely defence questions
     pl/             Polish (the main version)
     en/             English (the same documents)
@@ -82,6 +83,7 @@ Put new assets inside `Assets/_Project/`. Third-party assets from the Asset Stor
 
 - [Game design document](Docs/GDD.md)
 - [Code architecture](Docs/Architecture.md)
+- [Third-party material](Docs/ThirdParty.md): every package and asset not made by the team, with author, licence and source, for the thesis bibliography
 - How it works: every system explained in plain language, for the whole team. Read these before the thesis defence. [Polish (main version)](Docs/HowItWorks/pl/README.md) · [English](Docs/HowItWorks/en/README.md)
 
 ## License

@@ -22,9 +22,10 @@ Each document answers the same questions, in this order:
 | 02 | [Code architecture](02-code-architecture.md) | Simulation separate from presentation, assemblies, data in ScriptableObjects |
 | 03 | [Simulation core](03-simulation-core.md) | Fixed ticks, clock with pause and speed, calendar and days, messages between modules |
 | 04 | [Packages and main scene](04-packages-and-main-scene.md) | Packages in use, input setting, main scene, `GameBootstrap` as the single entry point, day length in data |
-| 05 | [Grid and building placement](05-grid-and-building-placement.md) | Hidden square grid, footprints, snapping, overlap check, one build level for all buildings, taking the build cost, removing buildings, state for saving |
+| 05 | [Grid and building placement](05-grid-and-building-placement.md) | Hidden square grid, footprints, snapping, overlap check, one build level for all buildings, taking the build cost, removing buildings, state for saving, Cinemachine camera |
 | 06 | [Game data: resources, build costs and the game database](06-game-data.md) | Resources and their categories, build costs, the game database and checking the data before the start |
 | 07 | [Global storage](07-global-storage.md) | One pool of resources, a separate capacity for every resource, overflow, "all or nothing" spending, starting stock, state for saving |
+| 08 | [Player interface](08-player-interface.md) | UI Toolkit, layout in UXML and look in USS, scaling to the screen, the building picker bar, clicks on the bar that do not reach the world |
 
 New documents are added as systems are built (energy, production, colonists, saving, weather, dome, grass, raids, expeditions, tutorial).
 
@@ -36,8 +37,10 @@ New documents are added as systems are built (energy, production, colonists, sav
 | Build cost | The list of resources and amounts that must be spent to place a building, e.g. 20 Iron and 5 Steel. |
 | Build level | The single height at which every building stands, whatever the terrain below looks like. |
 | Commit | A saved snapshot of changes in git, with a message describing them. |
+| Damping | Smoothing of the camera's movement: instead of jumping to a new place, the camera reaches it smoothly within a fraction of a second. |
 | Edit Mode test | An automated test that runs inside the Unity Editor without pressing Play. |
 | Event | A message one part of the game sends ("the dome was activated") that other parts can react to. |
+| Focus point | An invisible point on the build level that the camera looks at. The player moves it with W, A, S, D, and the camera follows it. In the scene: the `Camera Focus` object. |
 | Footprint | The rectangle of grid cells a building covers, for example 2 × 2. |
 | Frame | One picture drawn on the screen. Frames take a varying amount of time; ticks do not. |
 | Game database | One data file listing every resource and building in the game. Before the game starts, it checks that the data is complete and consistent. In code: `GameDatabase`. |
@@ -62,4 +65,8 @@ New documents are added as systems are built (energy, production, colonists, sav
 | Starting stock | The resources storage receives when a new game starts, e.g. 100 Iron. They are not added when a saved game is loaded. |
 | Storage capacity | The largest amount of one resource storage can hold, e.g. 500 Iron. Every resource has its own. |
 | Tick | One fixed step of the simulation (0.1 s of game time). |
+| UI Toolkit | Unity's system for building the player interface (buttons, bars, windows). The layout is described in UXML files and the look in USS files. |
 | Unscaled time | Frame time that Unity does not multiply by its own time scale. The simulation receives this time because it has its own pause and speed. In code: `Time.unscaledDeltaTime`. |
+| USS | A file with the look of an interface in UI Toolkit: colours, sizes, spacing. It works like CSS on web pages. |
+| UXML | A file with the layout of an interface in UI Toolkit: which elements are on the screen and what sits inside what. It works like HTML on web pages. |
+| Virtual camera | A description of where the camera should be and how it should look, without drawing a picture. The Cinemachine package applies this description to the real camera every frame. In code and in the scene: `CinemachineCamera`, the `Isometric Camera` object. |
