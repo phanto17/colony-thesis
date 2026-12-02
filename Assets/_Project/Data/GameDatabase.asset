@@ -18,6 +18,10 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 4932e23a1b32e7e47bd568ae549ab172, type: 2}
   - {fileID: 11400000, guid: 4b7d4f58f437a1b46880874e773c2196, type: 2}
   - {fileID: 11400000, guid: 15938d56935073342995d6a206a9b743, type: 2}
+  _depositArray:
+  - {fileID: 11400000, guid: d5eb55bc2304c9c47933a21f6052083b, type: 2}
+  _recipeArray:
+  - {fileID: 11400000, guid: 863b3529430a12348970dd415a4f4036, type: 2}
   _buildingArray:
   - {fileID: 11400000, guid: 59849ea3d3ce8a54d83470b45b31d783, type: 2}
   - {fileID: 11400000, guid: d5ddb82b42b5469409ea21fbfe79badc, type: 2}

@@ -21,3 +21,14 @@ MonoBehaviour:
     _amount: 20
   - _resource: {fileID: 11400000, guid: 1385e6d09af51e444911ae5c689f6a7d, type: 2}
     _amount: 5
+  _crewRequired: 0
+  _energyUsePerSecond: 1
+  _energyProductionPerSecond: 0
+  _maxLevel: 2
+  _upgradeCostArray:
+  - _resource: {fileID: 11400000, guid: 2fe9c5459b59cf047ac548400623ee4b, type: 2}
+    _amount: 20
+  - _resource: {fileID: 11400000, guid: 1385e6d09af51e444911ae5c689f6a7d, type: 2}
+    _amount: 10
+  _requiredDeposit: {fileID: 0}
+  _placeableOutsideDome: 0
