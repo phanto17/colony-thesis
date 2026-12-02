@@ -40,10 +40,11 @@ namespace Colony.Data
         {
             List<string> problemList = new List<string>();
             HashSet<ResourceDefinition> knownResourceSet = new HashSet<ResourceDefinition>(_resourceArray);
+            HashSet<DepositDefinition> knownDepositSet = new HashSet<DepositDefinition>(_depositArray);
             ValidateResources(problemList);
             ValidateDeposits(knownResourceSet, problemList);
             ValidateRecipes(knownResourceSet, problemList);
-            ValidateBuildings(knownResourceSet, problemList);
+            ValidateBuildings(knownResourceSet, knownDepositSet, problemList);
             return problemList;
         }
 
@@ -81,18 +82,6 @@ namespace Colony.Data
             if (string.IsNullOrWhiteSpace(displayName))
             {
                 problemList.Add($"{label} '{assetName}': the display name is empty.");
-            }
-        }
-
-        private static void ValidateFootprint(BuildingDefinition building, List<string> problemList)
-        {
-            if (building.FootprintColumns < BuildingDefinition.MIN_FOOTPRINT_CELLS
-                || building.FootprintRows < BuildingDefinition.MIN_FOOTPRINT_CELLS)
-            {
-                problemList.Add(
-                    $"{BUILDING_LABEL} '{building.name}': the footprint is " +
-                    $"{building.FootprintColumns} x {building.FootprintRows} cells; each side must " +
-                    $"be at least {BuildingDefinition.MIN_FOOTPRINT_CELLS}.");
             }
         }
 
@@ -206,7 +195,10 @@ namespace Colony.Data
             }
         }
 
-        private void ValidateBuildings(HashSet<ResourceDefinition> knownResourceSet, List<string> problemList)
+        private void ValidateBuildings(
+            HashSet<ResourceDefinition> knownResourceSet,
+            HashSet<DepositDefinition> knownDepositSet,
+            List<string> problemList)
         {
             HashSet<string> seenIdSet = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < _buildingArray.Length; i++)
@@ -220,11 +212,11 @@ namespace Colony.Data
 
                 ValidateIdentity(
                     BUILDING_LABEL, building.name, building.Id, building.DisplayName, seenIdSet, problemList);
-                ValidateFootprint(building, problemList);
-                ResourceAmountListCheck.ReportProblems(
-                    $"{BUILDING_LABEL} '{building.name}': build cost",
-                    building.BuildCost,
+                BuildingDefinitionCheck.ReportProblems(
+                    $"{BUILDING_LABEL} '{building.name}'",
+                    building,
                     knownResourceSet,
+                    knownDepositSet,
                     problemList);
             }
         }

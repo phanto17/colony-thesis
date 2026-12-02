@@ -1,0 +1,151 @@
+using System.Collections.Generic;
+using Colony.Data;
+using NUnit.Framework;
+
+namespace Colony.Tests.Data
+{
+    /// <summary>
+    /// Covers the building checks for crew, energy, upgrade level and required deposit.
+    /// Identity, footprint and build cost checks are in <see cref="GameDatabaseTests"/>.
+    /// </summary>
+    public sealed class GameDatabaseBuildingRulesTests
+    {
+        private const string IRON_ID = "iron";
+        private const string IRON_DEPOSIT_ID = "iron-deposit";
+        private const string FACTORY_ID = "factory";
+        private const int VALID_AMOUNT = 10;
+
+        private readonly DataTestObjects _objects = new DataTestObjects();
+
+        private ResourceDefinition _iron;
+        private DepositDefinition _ironDeposit;
+        private BuildingDefinition _factory;
+
+        [SetUp]
+        public void CreateObjects()
+        {
+            _iron = _objects.CreateResource(IRON_ID);
+            _ironDeposit = _objects.CreateDeposit(IRON_DEPOSIT_ID, _iron);
+            _factory = _objects.CreateBuilding(FACTORY_ID);
+        }
+
+        [TearDown]
+        public void DestroyCreatedObjects()
+        {
+            _objects.DestroyAll();
+        }
+
+        [Test]
+        public void Validate_WithDefaultBuildingRules_ReturnsNoProblems()
+        {
+            Assert.That(_factory.MaxLevel, Is.EqualTo(BuildingDefinition.MIN_LEVEL));
+            Assert.That(_factory.PlaceableOutsideDome, Is.False);
+            Assert.That(CreateDatabase().Validate(), Is.Empty);
+        }
+
+        [Test]
+        public void Validate_WithAllRulesSetAndValid_ReturnsNoProblems()
+        {
+            _factory.SetCrewAndEnergyForTests(crewRequired: 2, energyUsePerSecond: 3, energyProductionPerSecond: 1);
+            _factory.SetUpgradeForTests(BuildingDefinition.MAX_LEVEL, new[] { new ResourceAmount(_iron, VALID_AMOUNT) });
+            _factory.SetRequiredDepositForTests(_ironDeposit);
+
+            Assert.That(CreateDatabase().Validate(), Is.Empty);
+        }
+
+        [TestCase(-1, 0, 0, "the crew required is -1")]
+        [TestCase(0, -1, 0, "the energy use per second is -1")]
+        [TestCase(0, 0, -1, "the energy production per second is -1")]
+        public void Validate_WithNegativeCrewOrEnergy_ReportsIt(
+            int crewRequired,
+            int energyUsePerSecond,
+            int energyProductionPerSecond,
+            string expectedText)
+        {
+            _factory.SetCrewAndEnergyForTests(crewRequired, energyUsePerSecond, energyProductionPerSecond);
+
+            IReadOnlyList<string> problemList = CreateDatabase().Validate();
+
+            Assert.That(problemList, Has.Count.EqualTo(1));
+            Assert.That(problemList[0], Does.Contain(expectedText));
+        }
+
+        [TestCase(0)]
+        [TestCase(3)]
+        [TestCase(-1)]
+        public void Validate_WithMaxLevelOutsideOneToTwo_ReportsIt(int maxLevel)
+        {
+            _factory.SetUpgradeForTests(maxLevel, null);
+
+            IReadOnlyList<string> problemList = CreateDatabase().Validate();
+
+            Assert.That(problemList, Has.Count.EqualTo(1));
+            Assert.That(problemList[0], Does.Contain($"the max level is {maxLevel}; it must be 1 or 2"));
+        }
+
+        [Test]
+        public void Validate_WithMaxLevelTwoAndNoUpgradeCost_ReportsIt()
+        {
+            _factory.SetUpgradeForTests(BuildingDefinition.MAX_LEVEL, null);
+
+            IReadOnlyList<string> problemList = CreateDatabase().Validate();
+
+            Assert.That(problemList, Has.Count.EqualTo(1));
+            Assert.That(problemList[0], Does.Contain("there is no upgrade cost"));
+        }
+
+        [Test]
+        public void Validate_WithMaxLevelOneAndAnUpgradeCost_ReportsIt()
+        {
+            _factory.SetUpgradeForTests(BuildingDefinition.MIN_LEVEL, new[] { new ResourceAmount(_iron, VALID_AMOUNT) });
+
+            IReadOnlyList<string> problemList = CreateDatabase().Validate();
+
+            Assert.That(problemList, Has.Count.EqualTo(1));
+            Assert.That(problemList[0], Does.Contain("it cannot be upgraded, but it has an upgrade cost"));
+        }
+
+        [Test]
+        public void Validate_WithUpgradeCostAmountBelowOne_ReportsTheEntry()
+        {
+            _factory.SetUpgradeForTests(BuildingDefinition.MAX_LEVEL, new[] { new ResourceAmount(_iron, 0) });
+
+            IReadOnlyList<string> problemList = CreateDatabase().Validate();
+
+            Assert.That(problemList, Has.Count.EqualTo(1));
+            Assert.That(problemList[0], Does.Contain("upgrade cost entry 1 has the amount 0"));
+        }
+
+        [Test]
+        public void Validate_WithUpgradeCostResourceMissingFromDatabase_ReportsTheEntry()
+        {
+            ResourceDefinition copper = _objects.CreateResource("copper");
+            _factory.SetUpgradeForTests(BuildingDefinition.MAX_LEVEL, new[] { new ResourceAmount(copper, 1) });
+
+            IReadOnlyList<string> problemList = CreateDatabase().Validate();
+
+            Assert.That(problemList, Has.Count.EqualTo(1));
+            Assert.That(problemList[0], Does.Contain("upgrade cost entry 1 uses 'copper'"));
+        }
+
+        [Test]
+        public void Validate_WithRequiredDepositMissingFromDatabase_ReportsIt()
+        {
+            DepositDefinition iceDeposit = _objects.CreateDeposit("ice-deposit", _iron);
+            _factory.SetRequiredDepositForTests(iceDeposit);
+
+            IReadOnlyList<string> problemList = CreateDatabase().Validate();
+
+            Assert.That(problemList, Has.Count.EqualTo(1));
+            Assert.That(problemList[0], Does.Contain("it needs the deposit 'ice-deposit'"));
+        }
+
+        private GameDatabase CreateDatabase()
+        {
+            return _objects.CreateDatabase(
+                new[] { _iron },
+                new[] { _factory },
+                depositArray: new[] { _ironDeposit });
+        }
+    }
+}

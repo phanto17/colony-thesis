@@ -5,8 +5,8 @@ using UnityEngine;
 namespace Colony.Data
 {
     /// <summary>
-    /// Describes one type of building: its identity, how many grid cells it covers and what
-    /// it costs to build.
+    /// Describes one type of building: its identity, how many grid cells it covers, what it
+    /// costs, the crew and energy it needs, whether it can be upgraded and where it may stand.
     /// </summary>
     [CreateAssetMenu(fileName = "BuildingDefinition", menuName = "Colony/Building Definition")]
     public sealed class BuildingDefinition : ScriptableObject
@@ -14,11 +14,33 @@ namespace Colony.Data
         /// <summary>Smallest footprint side valid data may hold.</summary>
         public const int MIN_FOOTPRINT_CELLS = 1;
 
+        /// <summary>Level every building has when placed.</summary>
+        public const int MIN_LEVEL = 1;
+
+        /// <summary>Highest level any building may reach (GDD section 5: level 2 only).</summary>
+        public const int MAX_LEVEL = 2;
+
+        /// <summary>Smallest crew, energy use or energy production valid data may hold.</summary>
+        public const int MIN_CREW_OR_ENERGY = 0;
+
         [SerializeField] private string _id;
         [SerializeField] private string _displayName;
         [SerializeField, Min(MIN_FOOTPRINT_CELLS)] private int _footprintColumns = MIN_FOOTPRINT_CELLS;
         [SerializeField, Min(MIN_FOOTPRINT_CELLS)] private int _footprintRows = MIN_FOOTPRINT_CELLS;
         [SerializeField] private ResourceAmount[] _buildCostArray = Array.Empty<ResourceAmount>();
+
+        [Header("Crew and energy")]
+        [SerializeField, Min(MIN_CREW_OR_ENERGY)] private int _crewRequired;
+        [SerializeField, Min(MIN_CREW_OR_ENERGY)] private int _energyUsePerSecond;
+        [SerializeField, Min(MIN_CREW_OR_ENERGY)] private int _energyProductionPerSecond;
+
+        [Header("Upgrade")]
+        [SerializeField, Range(MIN_LEVEL, MAX_LEVEL)] private int _maxLevel = MIN_LEVEL;
+        [SerializeField] private ResourceAmount[] _upgradeCostArray = Array.Empty<ResourceAmount>();
+
+        [Header("Where it may stand")]
+        [SerializeField] private DepositDefinition _requiredDeposit;
+        [SerializeField] private bool _placeableOutsideDome;
 
         /// <summary>Stable identifier used by save files; never shown to the player.</summary>
         public string Id => _id;
@@ -34,6 +56,30 @@ namespace Colony.Data
         /// <summary>Resources taken from storage when the building is placed.</summary>
         public IReadOnlyList<ResourceAmount> BuildCost => _buildCostArray;
 
+        /// <summary>Colonists that must be assigned for the building to work (GDD section 6).</summary>
+        public int CrewRequired => _crewRequired;
+
+        /// <summary>Whole energy units the working building takes from storage each game second.</summary>
+        public int EnergyUsePerSecond => _energyUsePerSecond;
+
+        /// <summary>
+        /// Whole energy units the building adds to storage each game second at full output,
+        /// for example a solar panel in full daylight.
+        /// </summary>
+        public int EnergyProductionPerSecond => _energyProductionPerSecond;
+
+        /// <summary>1 when the building cannot be upgraded, 2 when it can.</summary>
+        public int MaxLevel => _maxLevel;
+
+        /// <summary>Resources taken from storage to upgrade to level 2. Empty at max level 1.</summary>
+        public IReadOnlyList<ResourceAmount> UpgradeCost => _upgradeCostArray;
+
+        /// <summary>The deposit the building must be placed on, or null for none (GDD section 3).</summary>
+        public DepositDefinition RequiredDeposit => _requiredDeposit;
+
+        /// <summary>Whether the building may stand outside the dome, for example a mining drill.</summary>
+        public bool PlaceableOutsideDome => _placeableOutsideDome;
+
         internal static BuildingDefinition CreateForTests(
             string id,
             int footprintColumns,
@@ -48,6 +94,24 @@ namespace Colony.Data
             definition._footprintRows = footprintRows;
             definition._buildCostArray = buildCostArray ?? Array.Empty<ResourceAmount>();
             return definition;
+        }
+
+        internal void SetCrewAndEnergyForTests(int crewRequired, int energyUsePerSecond, int energyProductionPerSecond)
+        {
+            _crewRequired = crewRequired;
+            _energyUsePerSecond = energyUsePerSecond;
+            _energyProductionPerSecond = energyProductionPerSecond;
+        }
+
+        internal void SetUpgradeForTests(int maxLevel, ResourceAmount[] upgradeCostArray)
+        {
+            _maxLevel = maxLevel;
+            _upgradeCostArray = upgradeCostArray ?? Array.Empty<ResourceAmount>();
+        }
+
+        internal void SetRequiredDepositForTests(DepositDefinition requiredDeposit)
+        {
+            _requiredDeposit = requiredDeposit;
         }
     }
 }
