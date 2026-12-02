@@ -33,7 +33,7 @@ Example with costs: at the start storage holds 100 Iron and 20 Steel, and a Resi
 | Class | Job |
 | --- | --- |
 | `BuildGridSettings` (data) | Cell size, number of columns and rows, height of the build level. |
-| `BuildingDefinition` (data) | One building type: id, name, footprint in cells, build cost (see 06). The list of buildings to choose from comes from the game database (`GameDatabase`). |
+| `BuildingDefinition` (data) | One building type: id, name, footprint in cells, build cost and the other building data (see 06). The list of buildings to choose from comes from the game database (`GameDatabase`). |
 | `GridCell` | Address of one cell: column and row. |
 | `GridArea` | A rectangle of cells: the footprint of a building at a given place. |
 | `GroundPoint` | A position on the build level in metres (X and Z only). |

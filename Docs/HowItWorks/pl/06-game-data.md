@@ -1,14 +1,16 @@
-# 06 · Dane gry: surowce, koszty budowy i baza danych gry
+# 06 · Dane gry: surowce, budynki, przepisy, złoża i baza danych gry
 
-**W jednym zdaniu:** każdy surowiec i każdy budynek jest opisany w osobnym pliku danych, budynki mają listę kosztów budowy, a baza danych gry zbiera je wszystkie i przed startem gry sprawdza, czy dane są kompletne i spójne.
+**W jednym zdaniu:** każdy surowiec, budynek, przepis i rodzaj złoża jest opisany w osobnym pliku danych, a baza danych gry zbiera je wszystkie i przed startem gry sprawdza, czy dane są kompletne i spójne.
 
-**Stan:** dane istnieją i są sprawdzane przy każdym starcie gry. Koszt budowy jest pobierany z magazynu (zob. 07) przy stawianiu budynku (zob. 05).
+**Stan:** dane istnieją i są sprawdzane przy każdym starcie gry. Koszt budowy jest pobierany z magazynu (zob. 07) przy stawianiu budynku (zob. 05). Pozostałe dane budynku (załoga, energia, poziom, koszt ulepszenia, wymagane złoże, stawianie poza kopułą), przepisy i złoża są na razie tylko opisane i sprawdzane. Reguły, które ich użyją (energia, produkcja w fabryce, ulepszenia, złoża na mapie, koloniści), powstaną w kolejnych zadaniach.
 
 ## Po co nam to
 
-Gra ekonomiczna to w dużej części liczby: ile kosztuje budynek, ile mieści magazyn, ile trwa produkcja. Te liczby będą się wielokrotnie zmieniać podczas balansowania gry, więc nie mogą być wpisane w kod. Każda zmiana wymagałaby wtedy programisty i nowej kompilacji.
+Gra ekonomiczna to w dużej części liczby: ile kosztuje budynek, ile mieści magazyn, ile trwa produkcja, ile energii zużywa fabryka. Te liczby będą się wielokrotnie zmieniać podczas balansowania gry, więc nie mogą być wpisane w kod. Każda zmiana wymagałaby wtedy programisty i nowej kompilacji.
 
-Gdy danych przybywa, łatwo o pomyłkę: dwa budynki z tym samym identyfikatorem, koszt bez wybranego surowca, pusta pozycja na liście. Taki błąd mógłby wyjść na jaw dopiero po godzinie gry albo przy wczytaniu zapisu. Dlatego wszystkie dane są sprawdzane w jednym miejscu, zanim gra wystartuje.
+Gdy danych przybywa, łatwo o pomyłkę: dwa budynki z tym samym identyfikatorem, koszt bez wybranego surowca, przepis, który trwa 0 sekund, budynek z poziomem 3, choć gra pozwala tylko na 2. Taki błąd mógłby wyjść na jaw dopiero po godzinie gry albo przy wczytaniu zapisu. Dlatego wszystkie dane są sprawdzane w jednym miejscu, zanim gra wystartuje.
+
+Przepisy, złoża i nowe pola budynku opisujemy już teraz, przed regułami, które z nich korzystają. Dzięki temu projektanci mogą wpisywać i poprawiać liczby równolegle z programowaniem, a każda kolejna reguła dostaje gotowe, sprawdzone dane.
 
 ## Jak to działa
 
@@ -16,15 +18,32 @@ Gdy danych przybywa, łatwo o pomyłkę: dwa budynki z tym samym identyfikatorem
 2. **Kategoria surowca.** Jest jedną z czterech: przedmioty (`Item`: materiały, części, narzędzia Tools), żywność (`Food`), woda (`Water`) i energia (`Energy`). Kategoria służy regułom, które dotyczą całego rodzaju surowców, np. silos zwiększy pojemność magazynu dla każdego przedmiotu (GDD, rozdział 7). Pojemność ma każdy surowiec osobno (zob. 07).
 3. **Surowce zastępcze.** Na potrzeby prototypu istnieje pięć: żelazo (Iron) i stal (Steel) jako przedmioty oraz żywność, woda i energia. Pozostałe materiały z GDD (węgiel, miedź, krzem, ropa, elektronika, plastik, Tools) dojdą razem z produkcją i złożami.
 4. **Koszt budowy.** Każdy typ budynku (`BuildingDefinition`) ma, oprócz identyfikatora, nazwy i obrysu (zob. 05), listę kosztów. Jedna pozycja (`ResourceAmount`) to surowiec i liczba całkowita, na przykład „20 żelaza”. Koszty zastępcze: silos 10 żelaza, budynek mieszkalny 20 żelaza i 5 stali, fabryka 30 żelaza i 10 stali.
-5. **Baza danych gry.** Jeden plik, `GameDatabase.asset`, zawiera listę wszystkich surowców i wszystkich budynków. Kolejność budynków na liście to kolejność klawiszy wyboru: 1 to silos, 2 budynek mieszkalny, 3 fabryka. Gdy dodajemy nowy budynek, wystarczy dopisać go do tej listy.
-6. **Sprawdzanie danych.** `GameDatabase.Validate()` przegląda obie listy i zwraca listę problemów, po jednym zdaniu na problem. Pusta lista oznacza poprawne dane. Sprawdza, czy:
-   - na liście nie ma pustej pozycji;
-   - każdy surowiec i budynek ma identyfikator i nazwę wyświetlaną;
-   - żaden identyfikator nie powtarza się wśród surowców ani wśród budynków (surowiec i budynek mogą mieć ten sam, bo są na osobnych listach);
-   - każdy bok obrysu budynku ma co najmniej 1 komórkę;
-   - każda pozycja kosztu ma wybrany surowiec, ten surowiec jest w bazie danych, nie powtarza się w tym samym koszcie, a ilość wynosi co najmniej 1.
-7. **Sprawdzanie przy starcie.** `GameBootstrap` (zob. 04) sprawdza bazę danych, zanim cokolwiek utworzy. Jeśli są problemy, wypisuje jeden błąd z ich pełną listą i nie uruchamia gry. Przykład, gdy silos dostanie identyfikator fabryki: „Building 'Factory': the id 'factory' is used more than once.”
-8. **Identyfikatory.** Identyfikator to krótki, stały tekst, np. `iron` albo `residential-building`. Gracz go nie widzi. Posłuży do zapisu gry: plik zapisu powie „stoi tu `silo`”, a po wczytaniu baza danych znajdzie budynek o tym identyfikatorze.
+5. **Załoga i energia.** Budynek ma też trzy liczby całkowite, każda co najmniej 0:
+   - załoga (`CrewRequired`): ilu kolonistów trzeba przydzielić, żeby budynek działał (GDD, rozdział 6);
+   - zużycie energii na sekundę (`EnergyUsePerSecond`): ile jednostek energii działający budynek bierze z magazynu w każdej sekundzie gry;
+   - produkcja energii na sekundę (`EnergyProductionPerSecond`): ile jednostek energii budynek dodaje do magazynu w każdej sekundzie gry przy pełnej wydajności, np. panel słoneczny w pełnym słońcu.
+   Zużycie i produkcja to dwa osobne pola, a nie jedna liczba ze znakiem, bo niektóre budynki mogą robić jedno i drugie. Wartości zastępcze: silos 0 załogi i 0 energii, budynek mieszkalny 0 załogi i 1 jednostka energii na sekundę, fabryka 2 osoby załogi i 2 jednostki energii na sekundę. Żaden z trzech budynków nie produkuje energii.
+6. **Poziom budynku i koszt ulepszenia.** Każdy budynek po postawieniu ma poziom 1. Pole `MaxLevel` mówi, czy da się go ulepszyć: 1 oznacza „nie”, 2 oznacza „tak, do poziomu 2” (GDD, rozdział 5: ulepszenia tylko do poziomu 2). Budynek z poziomem maksymalnym 2 ma listę kosztów ulepszenia (`UpgradeCost`), zbudowaną tak samo jak koszt budowy. Wartości zastępcze: silos 1 (GDD nie mówi o ulepszaniu silosu), budynek mieszkalny 2 z kosztem 20 żelaza i 10 stali, fabryka 2 z kosztem 30 żelaza i 20 stali.
+7. **Gdzie budynek może stać.** Dwa pola:
+   - wymagane złoże (`RequiredDeposit`): rodzaj złoża, na którym budynek musi stać, np. wiertnica na złożu żelaza (GDD, rozdział 3). Puste pole znaczy „bez złoża”;
+   - stawianie poza kopułą (`PlaceableOutsideDome`): czy budynek może stać poza kopułą. Domyślnie nie, bo większość kolonii stoi pod kopułą (GDD, rozdział 3); wiertnice i wieżyczki będą miały „tak”.
+   Żaden z trzech obecnych budynków nie wymaga złoża i żaden nie może stać poza kopułą.
+8. **Złoże.** Rodzaj złoża (`DepositDefinition`) ma identyfikator, nazwę wyświetlaną i surowiec, który wiertnica z niego wydobywa. Plik danych opisuje rodzaj złoża, a nie konkretne miejsce na mapie: na mapie może być wiele złóż żelaza, a wszystkie wskazują ten sam plik. Złoże zastępcze: złoże żelaza (`iron-deposit`), daje żelazo.
+9. **Przepis.** Przepis (`RecipeDefinition`) opisuje jeden przedmiot, który może zrobić fabryka (GDD, rozdział 9): identyfikator, nazwę, listę wejść (co bierze z magazynu), listę wyjść (co oddaje do magazynu) i czas trwania w sekundach gry. Czas jest liczbą z częścią ułamkową, bo projektant może chcieć np. 2,5 s; reguła produkcji zamieni go na ticki. Przepis zastępczy: stal (`steel`), 2 żelaza na 1 stal w 10 s. Według GDD stal wymaga też węgla, ale węgla jeszcze nie ma wśród surowców.
+10. **Baza danych gry.** Jeden plik, `GameDatabase.asset`, zawiera listy wszystkich surowców, złóż, przepisów i budynków. Kolejność budynków na liście to kolejność klawiszy wyboru: 1 to silos, 2 budynek mieszkalny, 3 fabryka. Gdy dodajemy nowy element, wystarczy dopisać go do właściwej listy.
+11. **Sprawdzanie danych.** `GameDatabase.Validate()` przegląda wszystkie cztery listy i zwraca listę problemów, po jednym zdaniu na problem. Pusta lista oznacza poprawne dane. Sprawdza, czy:
+    - na żadnej liście nie ma pustej pozycji;
+    - każdy surowiec, złoże, przepis i budynek ma identyfikator i nazwę wyświetlaną;
+    - żaden identyfikator nie powtarza się w obrębie jednej listy (elementy z różnych list mogą mieć ten sam, np. surowiec `steel` i przepis `steel`);
+    - każda pozycja na liście ilości (koszt budowy, koszt ulepszenia, wejścia i wyjścia przepisu) ma wybrany surowiec, ten surowiec jest w bazie danych, nie powtarza się na tej samej liście, a ilość wynosi co najmniej 1;
+    - złoże ma wybrany surowiec i ten surowiec jest w bazie danych;
+    - przepis trwa dłużej niż 0 sekund, ma co najmniej jedno wejście i co najmniej jedno wyjście;
+    - każdy bok obrysu budynku ma co najmniej 1 komórkę;
+    - załoga, zużycie i produkcja energii budynku nie są ujemne;
+    - poziom maksymalny to 1 albo 2; przy poziomie 2 koszt ulepszenia nie jest pusty, a przy poziomie 1 jest pusty;
+    - wymagane złoże, jeśli jest wybrane, jest w bazie danych.
+12. **Sprawdzanie przy starcie.** `GameBootstrap` (zob. 04) sprawdza bazę danych, zanim cokolwiek utworzy. Jeśli są problemy, wypisuje jeden błąd z ich pełną listą i nie uruchamia gry. Przykład, gdy silos dostanie identyfikator fabryki: „Building 'Factory': the id 'factory' is used more than once.”
+13. **Identyfikatory.** Identyfikator to krótki, stały tekst, np. `iron` albo `residential-building`. Gracz go nie widzi. Posłuży do zapisu gry: plik zapisu powie „stoi tu `silo`” albo „fabryka robi `steel`”, a po wczytaniu baza danych znajdzie element o tym identyfikatorze.
 
 ### Najważniejsze klasy
 
@@ -32,9 +51,13 @@ Gdy danych przybywa, łatwo o pomyłkę: dwa budynki z tym samym identyfikatorem
 | --- | --- |
 | `ResourceCategory` | Cztery kategorie surowców: `Item`, `Food`, `Water`, `Energy`. |
 | `ResourceDefinition` | Plik danych jednego surowca: identyfikator, nazwa, kategoria, ikona. **Create > Colony > Resource Definition**. |
-| `ResourceAmount` | Jedna pozycja listy: surowiec i liczba całkowita. Używana w kosztach budowy, a także w pojemnościach i zapasie startowym magazynu (zob. 07). |
-| `BuildingDefinition` | Plik danych jednego typu budynku; teraz także `BuildCost`, lista kosztów. |
-| `GameDatabase` | Listy wszystkich surowców i budynków oraz `Validate()`. **Create > Colony > Game Database**. |
+| `ResourceAmount` | Jedna pozycja listy: surowiec i liczba całkowita. Używana w kosztach budowy i ulepszenia, w wejściach i wyjściach przepisów, a także w pojemnościach i zapasie startowym magazynu (zob. 07). |
+| `DepositDefinition` | Plik danych jednego rodzaju złoża: identyfikator, nazwa, wydobywany surowiec. **Create > Colony > Deposit Definition**. |
+| `RecipeDefinition` | Plik danych jednego przepisu: identyfikator, nazwa, wejścia, wyjścia, czas w sekundach. **Create > Colony > Recipe Definition**. |
+| `BuildingDefinition` | Plik danych jednego typu budynku: identyfikator, nazwa, obrys, koszt budowy, załoga, energia, poziom maksymalny, koszt ulepszenia, wymagane złoże, stawianie poza kopułą. |
+| `GameDatabase` | Listy wszystkich surowców, złóż, przepisów i budynków oraz `Validate()`. **Create > Colony > Game Database**. |
+| `BuildingDefinitionCheck` | Sprawdzanie jednego budynku (wszystko oprócz identyfikatora i nazwy). Wydzielone z `GameDatabase`, żeby ta klasa pozostała krótka. |
+| `ResourceAmountListCheck` | Sprawdzanie jednej listy ilości; to samo dla kosztów, przepisów i ustawień magazynu. |
 | `GameBootstrap` | Przy starcie wywołuje `Validate()` i przekazuje listę budynków do stawiania budynków. |
 
 ## Dlaczego takie rozwiązanie
@@ -45,40 +68,55 @@ Gdy danych przybywa, łatwo o pomyłkę: dwa budynki z tym samym identyfikatorem
 | Koszty wpisane w kodzie budynku | Balansowanie wymagałoby programisty. Nasza zasada: liczby do balansowania gry trzymamy w danych. |
 | Zapis gry przez wewnętrzne identyfikatory plików Unity (GUID) | Działają tylko wewnątrz edytora i są nieczytelne (32 znaki szesnastkowe). Nasz identyfikator jest krótki, czytelny i niezależny od nazwy pliku. |
 | Folder `Resources` w Unity | Unity traktuje każdy folder o tej nazwie specjalnie: pakuje całą jego zawartość do gotowej gry i pozwala wczytywać pliki po nazwie. Nie potrzebujemy tego, bo baza danych trzyma bezpośrednie odwołania. Dlatego nasz folder nazywa się `ResourceTypes`. |
-| Sprawdzanie tylko w Inspectorze (np. najmniejsza wartość pola) | Inspector pilnuje pojedynczego pola, ale nie zauważy powtórzonego identyfikatora w dwóch różnych plikach ani pustej pozycji na liście. |
+| Sprawdzanie tylko w Inspectorze (np. najmniejsza wartość pola) | Inspector pilnuje pojedynczego pola, ale nie zauważy powtórzonego identyfikatora w dwóch różnych plikach ani pustej pozycji na liście. Dlatego pola mają ograniczenia w Inspectorze (np. poziom tylko 1 albo 2), a mimo to `Validate()` sprawdza je jeszcze raz: plik mógł zostać zmieniony poza Inspectorem, np. przy łączeniu gałęzi. |
 | Zatrzymanie gry na pierwszym problemie | Poprawianie danych trwałoby dłużej: po każdej poprawce kolejne Play i kolejny błąd. Lista wszystkich problemów naraz jest szybsza. |
+| Energia jako liczba z częścią ułamkową (np. 0,5 na sekundę) | Magazyn przechowuje energię w liczbach całkowitych (zob. 07), więc ułamki trzeba by zaokrąglać i część energii mogłaby ginąć. Liczby całkowite są dokładne; jak rozłożyć np. 3 jednostki na sekundę na 10 ticków, zdecyduje reguła energii. |
+| Jedna liczba energii ze znakiem (ujemna = zużycie) | Łatwo o pomyłkę ze znakiem, a budynek nie mógłby jednocześnie zużywać i produkować. Dwa pola z nazwami mówią same za siebie. |
+| Poziom maksymalny 1 z niepustym kosztem ulepszenia uznany za poprawny | Taki koszt nigdy by się nie przydał, a najpewniej to pomyłka: projektant wpisał koszt i zapomniał zmienić poziom. Lepiej zgłosić to od razu. |
 | **Pliki danych, jedna baza danych, sprawdzanie przy starcie i w testach (wybrane)** | Projektanci zmieniają liczby bez programisty, a błędne dane wychodzą na jaw od razu, z dokładnym opisem. |
 
 ## Gdzie to jest w projekcie
 
-- `Assets/_Project/Scripts/Data/`: `ResourceCategory`, `ResourceDefinition`, `ResourceAmount`, `BuildingDefinition`, `GameDatabase`.
+- `Assets/_Project/Scripts/Data/`: `ResourceCategory`, `ResourceDefinition`, `ResourceAmount`, `DepositDefinition`, `RecipeDefinition`, `BuildingDefinition`, `BuildingDefinitionCheck`, `ResourceAmountListCheck`, `GameDatabase`.
 - `Assets/_Project/Data/ResourceTypes/`: pliki surowców (Iron, Steel, Food, Water, Energy).
-- `Assets/_Project/Data/Buildings/`: pliki budynków, teraz z kosztami.
+- `Assets/_Project/Data/Deposits/`: pliki złóż (IronDeposit).
+- `Assets/_Project/Data/Recipes/`: pliki przepisów (Steel).
+- `Assets/_Project/Data/Buildings/`: pliki budynków z kosztami, załogą, energią i poziomem.
 - `Assets/_Project/Data/GameDatabase.asset`: baza danych gry, przypisana do `Game Bootstrap` w `Main.unity`.
-- `Assets/_Project/Tests/EditMode/Data/GameDatabaseTests.cs` i `Assets/_Project/Tests/EditMode/Project/ProjectSetupTests.cs`: testy.
+- `Assets/_Project/Tests/EditMode/Data/`: `GameDatabaseTests`, `GameDatabaseDepositTests`, `GameDatabaseRecipeTests`, `GameDatabaseBuildingRulesTests` i pomocnicza klasa `DataTestObjects`; do tego `Assets/_Project/Tests/EditMode/Project/ProjectSetupTests.cs`.
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), 23 dla tego dokumentu (161 w całym projekcie):
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 61 dla tego dokumentu (319 w całym projekcie):
 
-- `GameDatabaseTests` (22): poprawne dane i pusta baza nie dają problemów; każdy rodzaj błędu z punktu 6 daje dokładnie jeden problem z właściwym opisem (pusta pozycja, pusty identyfikator, w tym sam odstęp i brak wartości, powtórzony identyfikator surowca i budynku, obrys 0 i mniejszy, koszt bez surowca, ilość 0 i ujemna, surowiec spoza bazy, ten sam surowiec dwa razy w jednym koszcie); ilość 1 jest poprawna; ten sam identyfikator surowca i budynku jest dozwolony; ten sam surowiec w kosztach dwóch budynków jest dozwolony; kilka błędów naraz daje kilka opisów.
-- `ProjectSetupTests.GameDatabaseAsset_ProjectData_IsValidAndHasBuildings`: prawdziwy plik `GameDatabase.asset` z projektu istnieje, nie ma problemów i zawiera co najmniej jeden budynek. Popsute dane wychodzą więc na jaw w testach, nawet bez wciskania Play.
+- `GameDatabaseTests` (22): poprawne dane i pusta baza nie dają problemów; każdy rodzaj błędu surowca i budynku (pusta pozycja, pusty identyfikator, w tym sam odstęp i brak wartości, powtórzony identyfikator surowca i budynku, obrys 0 i mniejszy, koszt bez surowca, ilość 0 i ujemna, surowiec spoza bazy, ten sam surowiec dwa razy w jednym koszcie) daje dokładnie jeden problem z właściwym opisem; ilość 1 jest poprawna; ten sam identyfikator surowca i budynku jest dozwolony; ten sam surowiec w kosztach dwóch budynków jest dozwolony; kilka błędów naraz daje kilka opisów.
+- `GameDatabaseDepositTests` (7): poprawne złoże nie daje problemów; pusta pozycja, pusty i powtórzony identyfikator, złoże bez surowca i złoże z surowcem spoza bazy dają po jednym problemie; dwa złoża tego samego surowca są dozwolone.
+- `GameDatabaseRecipeTests` (17): poprawny przepis nie daje problemów; pusta pozycja, pusty i powtórzony identyfikator, czas 0, ujemny, „nie liczba” i nieskończony, brak wejść, brak wyjść, ilość wejścia 0 i wyjście spoza bazy dają po jednym problemie; bardzo krótki dodatni czas (0,001 s i 0,1 s) jest poprawny; ten sam identyfikator przepisu i surowca jest dozwolony; ten sam surowiec na wejściu i wyjściu jest dozwolony.
+- `GameDatabaseBuildingRulesTests` (13): nowy budynek z wartościami domyślnymi (poziom 1, pod kopułą) jest poprawny; budynek ze wszystkimi polami ustawionymi poprawnie też; ujemna załoga, ujemne zużycie i ujemna produkcja energii, poziom 0, 3 i −1, poziom 2 bez kosztu ulepszenia, poziom 1 z kosztem ulepszenia, ilość 0 w koszcie ulepszenia, surowiec spoza bazy w koszcie ulepszenia i wymagane złoże spoza bazy dają po jednym problemie.
+- `ProjectSetupTests` (2 dla tego dokumentu): prawdziwy plik `GameDatabase.asset` z projektu istnieje, nie ma problemów i zawiera co najmniej jeden budynek, jeden przepis i jedno złoże. Popsute dane wychodzą więc na jaw w testach, nawet bez wciskania Play.
 
 Sprawdzenie ręczne:
 
 1. Otwórz `Main.unity` i wciśnij Play. Konsola jest pusta, a klawisze 1–3 wybierają silos, budynek mieszkalny i fabrykę.
 2. Zaznacz `Assets/_Project/Data/Buildings/Silo.asset` i zmień identyfikator na `factory`. Wciśnij Play: konsola pokaże błąd z opisem problemu, a gra nie wystartuje. Przywróć `silo`.
-3. Zaznacz `GameDatabase.asset` i obejrzyj obie listy w Inspectorze.
+3. Zaznacz `Assets/_Project/Data/Buildings/Factory.asset` i obejrzyj w Inspectorze grupy pól „Crew and energy”, „Upgrade” i „Where it may stand”. Suwak Max Level pozwala wybrać tylko 1 albo 2.
+4. W tym samym pliku ustaw Max Level na 1 (koszt ulepszenia zostaje). Wciśnij Play: konsola pokaże „Building 'Factory': the max level is 1, so it cannot be upgraded, but it has an upgrade cost.” Przywróć 2.
+5. Zaznacz `Assets/_Project/Data/Recipes/Steel.asset` i ustaw Duration Seconds na 0. Wciśnij Play: konsola pokaże problem z czasem trwania. Przywróć 10.
+6. Zaznacz `GameDatabase.asset` i obejrzyj wszystkie cztery listy w Inspectorze.
 
 ## Pytania, które mogą paść
 
-**Gdzie projektant zmieni koszt budynku?** W pliku tego budynku w `Assets/_Project/Data/Buildings/`, w Inspectorze, na liście Build Cost. Kod się nie zmienia.
+**Gdzie projektant zmieni koszt budynku?** W pliku tego budynku w `Assets/_Project/Data/Buildings/`, w Inspectorze, na liście Build Cost. Koszt ulepszenia jest na liście Upgrade Cost w tym samym pliku. Kod się nie zmienia.
 
-**Jak dodać nowy surowiec?** **Create > Colony > Resource Definition** w folderze `ResourceTypes`, uzupełnić identyfikator, nazwę i kategorię, a potem dopisać go do listy surowców w `GameDatabase.asset`. Jeśli zapomnimy o ostatnim kroku, a jakiś budynek go użyje, sprawdzanie danych to wykaże.
+**Jak dodać nowy surowiec?** **Create > Colony > Resource Definition** w folderze `ResourceTypes`, uzupełnić identyfikator, nazwę i kategorię, a potem dopisać go do listy surowców w `GameDatabase.asset`. Jeśli zapomnimy o ostatnim kroku, a jakiś budynek go użyje, sprawdzanie danych to wykaże. Przepis i złoże dodaje się tak samo, z własnym menu i własną listą.
 
-**Po co identyfikator tekstowy, skoro Unity samo łączy pliki?** Odwołania Unity działają wewnątrz edytora i gry. Plik zapisu gry jest jednak zwykłym tekstem poza Unity i musi wskazać budynek czymś trwałym i czytelnym. Identyfikator się nie zmienia, nawet gdy zmienimy nazwę wyświetlaną albo nazwę pliku.
+**Po co identyfikator tekstowy, skoro Unity samo łączy pliki?** Odwołania Unity działają wewnątrz edytora i gry. Plik zapisu gry jest jednak zwykłym tekstem poza Unity i musi wskazać budynek albo przepis czymś trwałym i czytelnym. Identyfikator się nie zmienia, nawet gdy zmienimy nazwę wyświetlaną albo nazwę pliku.
 
 **Dlaczego koszty są liczbami całkowitymi?** Koszt budowy to sztuki materiału, a liczby całkowite są dokładne. Nie ma ryzyka, że po wielu operacjach w magazynie zostanie 9,9999 żelaza.
+
+**Dlaczego energia na sekundę jest liczbą całkowitą, a czas przepisu nie?** Energia trafia do magazynu, który liczy w całych jednostkach, więc ułamki trzeba by gdzieś zaokrąglać. Czas przepisu nie trafia do magazynu; reguła produkcji zamieni go na liczbę ticków (np. 2,5 s to 25 ticków).
+
+**Po co sprawdzać, że czas przepisu jest skończoną liczbą?** Liczba zmiennoprzecinkowa może mieć specjalne wartości „nieskończoność” i „nie liczba”. Przepis z takim czasem nigdy by się nie skończył albo zepsułby obliczenia, więc sprawdzanie je odrzuca.
 
 **Co się stanie, jeśli ktoś popełni błąd w danych?** Gra nie wystartuje, a konsola wypisze każdy problem jednym zdaniem z nazwą pliku albo numerem pozycji na liście. Ten sam błąd zgłosi też test projektu.
 
@@ -86,4 +124,8 @@ Sprawdzenie ręczne:
 
 **Dlaczego `ResourceAmount` jest strukturą, której pola nie są tylko do odczytu?** Unity zapisuje i wczytuje tylko pola, które wolno mu zmieniać. Pola są jednak prywatne, więc reszta kodu może je wyłącznie odczytać.
 
-**Kiedy koszt jest naprawdę pobierany?** W chwili postawienia budynku, dokładnie raz (zob. 05). Budynek staje tylko wtedy, gdy w magazynie (zob. 07) wystarczy wszystkich surowców z listy.
+**Kiedy koszt jest naprawdę pobierany?** W chwili postawienia budynku, dokładnie raz (zob. 05). Budynek staje tylko wtedy, gdy w magazynie (zob. 07) wystarczy wszystkich surowców z listy. Koszt ulepszenia nie jest jeszcze nigdzie pobierany, bo ulepszania jeszcze nie ma.
+
+**Czy złoże w danych to miejsce na mapie?** Nie. Plik złoża opisuje rodzaj złoża (np. „złoże żelaza daje żelazo”). Rozmieszczenie złóż na mapie i sprawdzanie, czy wiertnica na nim stoi, to osobna reguła siatki.
+
+**Czy załoga i energia mogą być inne na poziomie 2?** Na razie nie: budynek ma jedną wartość każdej z tych liczb. GDD mówi, że ulepszenie zwiększa wydajność, ale nie podaje jak. Zdecydujemy to razem z regułą ulepszania.
