@@ -2,7 +2,7 @@
 
 **W jednym zdaniu:** wszystkie surowce kolonii leżą w jednym wspólnym magazynie, w którym każdy surowiec ma własną pojemność; magazyn przyjmuje tylko tyle, ile się zmieści, i wydaje koszt w całości albo wcale.
 
-**Stan:** magazyn powstaje przy starcie gry i dostaje zapas startowy. Stawianie budynków płaci z niego koszt budowy (zob. 05). Pasek z surowcami (HUD) pokaże jego zawartość w zadaniu T10.
+**Stan:** magazyn powstaje przy starcie gry i dostaje zapas startowy. Stawianie budynków płaci z niego koszt budowy (zob. 05). Jego zawartość widać w HUD (zob. 08).
 
 ## Po co nam to
 
@@ -21,7 +21,7 @@ Z magazynu będą korzystać prawie wszystkie systemy: stawianie budynków (kosz
 3. **Dodawanie.** `Add(surowiec, ilość)` wkłada tyle, ile mieści się w wolnym miejscu tego surowca, i zwraca nadmiar, czyli sztuki, które się nie zmieściły. Przykład: w magazynie jest 180 wody na 200 miejsc, dodajemy 25, więc wchodzi 20, a `Add` zwraca 5. Co zrobić z nadmiarem (zmarnować go czy wstrzymać produkcję), zdecyduje produkcja w zadaniu T06.
 4. **Sprawdzanie kosztu.** `CanAfford(koszt)` odpowiada, czy w magazynie jest każdy surowiec z listy w wymaganej ilości. Niczego nie zmienia, więc stawianie budynków pyta o to w każdej klatce, żeby pokolorować podgląd (zob. 05).
 5. **Wydawanie „wszystko albo nic”.** `TryRemove(koszt)` najpierw sprawdza całą listę. Jeśli czegokolwiek brakuje, zwraca `false` i niczego nie zabiera. Jeśli wszystko jest, zabiera każdą pozycję i zwraca `true`. Przykład: fabryka kosztuje 30 żelaza i 10 stali, a mamy 100 żelaza i 4 stali. `TryRemove` zwraca `false`, a w magazynie dalej jest 100 żelaza.
-6. **Zdarzenie po każdej zmianie.** Gdy ilość jakiegoś surowca naprawdę się zmieni, magazyn wysyła przez szynę zdarzeń (zob. 03) komunikat `StoredAmountChanged`: który surowiec i ile go teraz jest. HUD będzie go słuchał i odświeżał tylko zmieniony surowiec, zamiast sprawdzać magazyn w każdej klatce. Gdy nic się nie zmieniło (np. dodano 0 albo surowiec już jest pełny), komunikatu nie ma.
+6. **Zdarzenie po każdej zmianie.** Gdy ilość jakiegoś surowca naprawdę się zmieni, magazyn wysyła przez szynę zdarzeń (zob. 03) komunikat `StoredAmountChanged`: który surowiec i ile go teraz jest. HUD go słucha i odświeża tylko zmieniony surowiec, zamiast sprawdzać magazyn w każdej klatce (zob. 08). Gdy nic się nie zmieniło (np. dodano 0 albo surowiec już jest pełny), komunikatu nie ma.
 7. **Ustawienia i zapas startowy.** Plik `StorageSettings.asset` zawiera dwie listy: pojemność każdego surowca oraz zapas startowy, czyli surowce na początek nowej gry. `GameBootstrap` (zob. 04) tworzy magazyn i wywołuje `AddStartingStock()`. Przy wczytaniu zapisu zapas startowy nie jest dodawany, bo zawartość magazynu przychodzi z zapisu.
 8. **Sprawdzanie ustawień.** `StorageSettings.Validate()` działa jak sprawdzanie bazy danych gry (zob. 06): zwraca listę problemów, po jednym zdaniu na problem. Każdy surowiec z bazy danych musi mieć pojemność co najmniej 1, żadna pozycja nie może się powtarzać, a zapas startowy każdego surowca musi zmieścić się w jego pojemności. `GameBootstrap` sprawdza to razem z bazą danych gry i przy błędach nie uruchamia gry.
 9. **Stan do zapisu gry.** `CaptureState()` zwraca listę surowców, których jest więcej niż zero, z ich ilościami (`GlobalStorageState`). `Restore(stan)` robi odwrotnie: najpierw sprawdza cały stan (nieznany surowiec, ujemna ilość albo ten sam surowiec dwa razy to błąd i nic się nie zmienia), a potem zastępuje całą zawartość magazynu. Zamiana tych danych na plik zapisu powstanie w zadaniu T08.
@@ -75,7 +75,7 @@ Testy Edit Mode (**Window > General > Test Runner > EditMode**), 60 dla tego dok
 
 Sprawdzenie ręczne:
 
-1. Otwórz `Main.unity` i wciśnij Play. Konsola jest pusta. Zawartości magazynu nie widać, dopóki nie powstanie HUD (T10).
+1. Otwórz `Main.unity` i wciśnij Play. Konsola jest pusta. HUD w lewym górnym rogu pokazuje zapas startowy z pojemnościami, np. „Iron 100 / 500” (zob. 08).
 2. Zaznacz `Assets/_Project/Data/StorageSettings.asset` i na liście Capacity Array ustaw wodzie (Water) 10. Wciśnij Play: konsola pokaże błąd „the starting stock holds 50 'Water', more than its capacity of 10”, a gra nie wystartuje. Przywróć 200.
 3. Przeczytaj test `TryRemove_OneResourceShort_ReturnsFalseAndRemovesNothing` w `GlobalStorageTests.cs`: pokazuje zasadę „wszystko albo nic” na liczbach.
 
@@ -89,7 +89,7 @@ Sprawdzenie ręczne:
 
 **Dlaczego budowa nie może zabrać części kosztu?** Bo wtedy przy braku drugiego surowca kolonia straciłaby pierwszy bez budynku. `TryRemove` sprawdza całą listę, zanim cokolwiek zabierze.
 
-**Skąd HUD będzie wiedział, że coś się zmieniło?** Z komunikatu `StoredAmountChanged` na szynie zdarzeń. Magazyn nie wie, że HUD istnieje; to HUD go słucha. Dzięki temu logika gry nie zależy od interfejsu.
+**Skąd HUD wie, że coś się zmieniło?** Z komunikatu `StoredAmountChanged` na szynie zdarzeń. Magazyn nie wie, że HUD istnieje; to HUD go słucha. Dzięki temu logika gry nie zależy od interfejsu.
 
 **Dlaczego magazyn nie jest systemem tickowanym?** Sam z siebie nic nie robi w czasie. Zmieniają go inne systemy: produkcja, energia, koloniści i budowanie. Dlatego to zwykła klasa, którą te systemy dostaną od `GameBootstrap`.
 

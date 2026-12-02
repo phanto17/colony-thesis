@@ -2,7 +2,7 @@
 
 **W jednym zdaniu:** projekt ma jedną scenę główną, `Main.unity`, w której jeden obiekt, `GameBootstrap`, przy starcie tworzy symulację i w każdej klatce przesuwa ją do przodu, a długość dnia w grze odczytuje z pliku danych.
 
-**Stan:** scena główna działa, a symulacja w niej płynie. Na razie nie ma w niej żadnej reguły gry ani niczego, co pokazywałoby czas (dzień i godzinę pokaże HUD w zadaniu T10).
+**Stan:** scena główna działa, a symulacja w niej płynie. Na razie nie ma w niej reguł gry działających w czasie; upływ czasu widać w HUD (dzień i godzina, zob. 08).
 
 ## Po co nam to
 
@@ -20,8 +20,8 @@ Potrzebujemy też jasnego spisu pakietów, czyli gotowych części Unity dołąc
    - **Cinemachine** (`com.unity.cinemachine`, wersja 6.6.0): oficjalny pakiet Unity do prowadzenia kamery; ustawia kamerę gry płynnie za punktem, który przesuwa gracz (zob. 05). Dodany w zadaniu T09 (decyzja z 2026-12-01). Unity samo doinstalowało trzy pakiety, których Cinemachine potrzebuje: Splines, Mathematics i Settings Manager. Autorów i licencje wszystkich czterech zapisujemy w `Docs/ThirdParty.md`.
    - Pozostałe pakiety pochodzą z szablonu projektu Unity (połączenie z edytorami kodu i z Unity Version Control, stary system interfejsu uGUI, wbudowane moduły). Jeden z wbudowanych modułów to UI Toolkit, którego używamy do interfejsu gracza (zob. 08).
 2. **Ustawienie wejścia.** W **Edit > Project Settings > Player > Active Input Handling** wybrane jest **Input System Package**. Stary system wejścia Unity jest wyłączony, więc każdy skrypt musi korzystać z Input System. Dzięki temu w projekcie jest jeden sposób czytania klawiszy, a nie dwa.
-3. **Scena główna.** `Assets/_Project/Scenes/Main.unity` to jedyna scena na liście scen gry (**File > Build Profiles**, numer 0), więc gotowa gra zaczyna się właśnie od niej. Zawiera kamerę, światło, płaski zastępczy teren i trzy obiekty gry: `Game Bootstrap`, `Building Placement`, `Placed Buildings`. Powstała z dawnej sceny prototypu (`Prototype.unity`), przeniesionej i przemianowanej w edytorze, żeby zachować wszystkie połączenia między obiektami.
-4. **Start gry.** Gdy scena się wczytuje, `GameBootstrap` najpierw sprawdza, czy w Inspectorze przypisano mu wszystkie potrzebne pliki i obiekty. Jeśli czegoś brakuje, wypisuje błąd w konsoli i niczego nie uruchamia; kamera i stawianie budynków też wtedy wypisują błąd i same się wyłączają. Jeśli wszystko jest na miejscu, sprawdza dane gry i ustawienia magazynu (zob. 06 i 07); gdy są w nich błędy, wypisuje je i również niczego nie uruchamia. Jeśli dane są poprawne, tworzy symulację, potem magazyn globalny z zapasem startowym (zob. 07), siatkę budowania, sterowanie i elementy do stawiania budynków (zob. 05).
+3. **Scena główna.** `Assets/_Project/Scenes/Main.unity` to jedyna scena na liście scen gry (**File > Build Profiles**, numer 0), więc gotowa gra zaczyna się właśnie od niej. Zawiera kamerę (`Main Camera`, a do jej prowadzenia `Camera Focus` i `Isometric Camera`, zob. 05), światło, płaski zastępczy teren, obiekty gry `Game Bootstrap`, `Building Placement` i `Placed Buildings` oraz dwa obiekty interfejsu: `Game UI` (pasek wyboru budynku) i `HUD` (zob. 08). Powstała z dawnej sceny prototypu (`Prototype.unity`), przeniesionej i przemianowanej w edytorze, żeby zachować wszystkie połączenia między obiektami.
+4. **Start gry.** Gdy scena się wczytuje, `GameBootstrap` najpierw sprawdza, czy w Inspectorze przypisano mu wszystkie potrzebne pliki i obiekty. Jeśli czegoś brakuje, wypisuje błąd w konsoli i niczego nie uruchamia; kamera i stawianie budynków też wtedy wypisują błąd i same się wyłączają. Jeśli wszystko jest na miejscu, sprawdza dane gry i ustawienia magazynu (zob. 06 i 07); gdy są w nich błędy, wypisuje je i również niczego nie uruchamia. Jeśli dane są poprawne, tworzy symulację, potem magazyn globalny z zapasem startowym (zob. 07), siatkę budowania, sterowanie i elementy do stawiania budynków (zob. 05). Na końcu przekazuje paskowi wyboru listę budynków, a HUD-owi kalendarz, magazyn, listę surowców i szynę zdarzeń (zob. 08).
 5. **Długość dnia z danych.** Długość dnia w grze (2880 s, czyli 48 minut; wartość zastępcza, jeszcze niepotwierdzona) jest zapisana w pliku `Assets/_Project/Data/SimulationSettings.asset`. `GameBootstrap` odczytuje ją i przekazuje symulacji. Projektanci mogą ją zmienić w Inspectorze bez ruszania kodu. Długość ticka (0,1 s) zostaje stałą w kodzie, bo to wartość techniczna, a nie liczba do balansowania gry.
 6. **Co klatkę.** W każdej klatce `GameBootstrap` przekazuje symulacji, ile trwała klatka w czasie rzeczywistym, a symulacja wykonuje ticki, które się w nim mieszczą (zob. 03). Używamy czasu nieskalowanego (`Time.unscaledDeltaTime`), czyli czasu klatki, którego Unity nie mnoży przez własną prędkość czasu. Symulacja ma własną pauzę i prędkość, więc czas nie może być zmieniany dwa razy.
 
@@ -67,7 +67,7 @@ Sprawdzenie ręczne:
 3. Stawianie budynków działa jak w dokumencie 05.
 4. Zaznacz `SimulationSettings.asset`, zmień długość dnia na 0 i wciśnij Play: konsola pokaże błąd, że dzień musi trwać co najmniej jeden tick, a po nim komunikaty, że kamera i stawianie budynków nie zostały uruchomione. Przywróć 2880.
 
-Ticki płyną (podczas sprawdzania w trybie Play: około 10 na sekundę, dzień = 28 800 ticków), ale na ekranie jeszcze tego nie widać; pokaże to HUD.
+Ticki płyną (podczas sprawdzania w trybie Play: około 10 na sekundę, dzień = 28 800 ticków). Widać to w HUD: godzina rośnie o minutę co około 2 sekundy (zob. 08).
 
 ## Pytania, które mogą paść
 

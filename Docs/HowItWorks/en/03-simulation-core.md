@@ -61,7 +61,7 @@ Edit Mode tests (**Window > General > Test Runner > EditMode**), 83 for this mod
 - `EventBusTests`: a message reaches every subscriber of its kind, in subscription order, and nobody else; unsubscribing works, even from inside a handler.
 - `SimulationTests`: systems tick in the order they were added; the day is announced before the systems tick; the same total time in 4 long frames or 40 short frames gives the same 10 ticks; loading sets the tick and day without running anything.
 
-To check by hand: run the tests in the Test Runner. In the scene the simulation runs, but nothing shows it until the HUD exists (see 04).
+To check by hand: run the tests in the Test Runner. In the scene you can see the simulation running: the HUD shows the day and an hour that goes up by a minute about every 2 seconds (see 08).
 
 ## Likely questions
 

@@ -1,12 +1,14 @@
 # 08 · Interfejs gracza
 
-**W jednym zdaniu:** wszystko, co gracz widzi na ekranie poza samym światem gry (na razie pasek przycisków wyboru budynku u dołu ekranu), jest zbudowane w UI Toolkit, w którym układ elementów opisuje plik UXML, a wygląd plik USS.
+**W jednym zdaniu:** wszystko, co gracz widzi na ekranie poza samym światem gry (pasek przycisków wyboru budynku u dołu ekranu i HUD z dniem, godziną i surowcami w lewym górnym rogu), jest zbudowane w UI Toolkit, w którym układ elementów opisuje plik UXML, a wygląd plik USS.
 
-**Stan:** prototyp. Jest jeden element: pasek wyboru budynku. Pasek z surowcami, dniem i godziną (HUD) powstanie w zadaniu T10 na tych samych zasadach.
+**Stan:** prototyp. Są dwa elementy: pasek wyboru budynku i HUD. HUD tylko pokazuje stan gry; przyciski pauzy i prędkości gry dojdą w zadaniu T10b.
 
 ## Po co nam to
 
 Same klawisze 1, 2 i 3 nie wystarczą graczowi: nie widać, który klawisz to który budynek, ile budynek kosztuje ani który jest teraz wybrany. Pasek u dołu ekranu pokazuje to wszystko naraz i pozwala wybrać budynek myszą.
+
+Gracz musi też widzieć, ile ma surowców i ile jeszcze zmieści magazyn, zanim postawi budynek, oraz który jest dzień i która godzina, bo od czasu zależą reguły dzienne (utrzymanie, wzrost trawy) i noc bez energii słonecznej. To pokazuje HUD, czyli stały panel z najważniejszymi informacjami, który leży nad obrazem gry.
 
 Interfejs będzie rósł (HUD, okna budynków, menu, samouczek), więc od pierwszego elementu potrzebujemy jednego, spójnego sposobu jego budowania: wspólnego skalowania do rozmiaru ekranu, wspólnego wyglądu i jasnej granicy między interfejsem a regułami gry.
 
@@ -22,6 +24,15 @@ Interfejs będzie rósł (HUD, okna budynków, menu, samouczek), więc od pierws
 8. **Reszta ekranu przepuszcza kliknięcia.** Element `screen` wypełnia cały ekran, ale ma ustawione `picking-mode="Ignore"`, czyli nie łapie kliknięć. Kliknięcia blokuje tylko sam pasek.
 9. **Gdy czegoś brakuje.** Jeśli obiektowi `Game UI` nie przypisano dokumentu albo w UXML nie ma elementu `building-picker`, w konsoli pojawia się błąd z wyjaśnieniem, a gra działa dalej bez paska: budynki nadal wybiera się klawiszami.
 
+Kroki 10–15 opisują HUD.
+
+10. **Osobny dokument, te same ustawienia.** HUD to osobny obiekt sceny `HUD` z własnym `UIDocument`, plikiem układu `Hud.uxml` i wyglądem `Hud.uss`, ale z tym samym `ColonyPanelSettings` co pasek. Dzięki temu oba skalują się z ekranem tak samo, a każdy można zmieniać bez ruszania drugiego. Panel ma te same kolory co pasek: ciemne, lekko przezroczyste tło i jasny tekst.
+11. **Co pokazuje.** U góry panelu jest dzień i godzina, np. „Day 3” i „14:30”. Pod spodem jest po jednym wierszu na każdy surowiec z bazy danych gry, w tej samej kolejności: nazwa po lewej, a po prawej ile go jest i ile się zmieści, np. „Iron 100 / 500”. Wiersze powstają z danych tak jak przyciski paska, więc nowy surowiec dostaje wiersz bez zmiany UXML. Na starcie gry panel pokazuje zapas startowy. Tak jak przyciski paska, wiersze powstają w `Start`, a `Initialize` tylko zapamiętuje, co pokazywać (zob. krok 5).
+12. **Surowce zmieniają się tylko po komunikacie.** HUD nie sprawdza magazynu w każdej klatce. Słucha komunikatu `StoredAmountChanged` na szynie zdarzeń (zob. 03 i 07). Gdy na przykład postawienie silosu zabierze 10 żelaza, magazyn wysyła komunikat „Iron, teraz 90”, a HUD zmienia napis tylko w wierszu żelaza. Pojemność HUD odczytuje z magazynu przy każdej takiej zmianie. Przy zniszczeniu obiektu HUD wypisuje się z szyny, żeby szyna nie wywoływała metody obiektu, którego już nie ma.
+13. **Dzień i godzina: odczyt co klatkę, nowy napis tylko przy zmianie.** Kalendarz (zob. 03) nie wysyła komunikatu co minutę gry, więc HUD w każdej klatce odczytuje z niego numer dnia (`DayIndex`) i postęp dnia (`DayProgress`, od 0 do prawie 1). To tylko odczyt dwóch liczb. Nowy napis powstaje dopiero wtedy, gdy zmieni się dzień albo pełna minuta gry. Tworzenie napisu zajmuje pamięć, więc robimy to rzadko: przy dniu trwającym 2880 sekund jedna minuta gry trwa 2 sekundy czasu rzeczywistego.
+14. **Zegar 24-godzinny.** Postęp dnia jest mnożony przez 24 godziny po 60 minut i zaokrąglany w dół do pełnej minuty: 0 to „00:00”, połowa dnia to „12:00”, ostatnia chwila dnia to „23:59”. Dzień liczymy w kodzie od 0, a gracz od 1, więc HUD dodaje jedynkę: pierwszy dzień to „Day 1”. Te obliczenia są w osobnej klasie `HudText`, która nie potrzebuje sceny, więc sprawdzają je testy Edit Mode.
+15. **HUD nie łapie kliknięć.** Wszystkie elementy HUD ignorują wskaźnik. Kontroler stawiania budynków nie pyta HUD o wskaźnik tak jak paska (krok 7), więc kliknięcie nad panelem HUD stawia albo usuwa budynek pod nim. Na razie to w porządku, bo w panelu nie ma czego kliknąć; gdy w T10b dojdą przyciski pauzy i prędkości, HUD dostanie takie samo pytanie jak pasek.
+
 ### Najważniejsze klasy i pliki
 
 | Klasa lub plik | Zadanie |
@@ -33,8 +44,11 @@ Interfejs będzie rósł (HUD, okna budynków, menu, samouczek), więc od pierws
 | `ColonyRuntimeTheme.tss` | Motyw: dołącza domyślny wygląd kontrolek Unity. |
 | `UIDocument` (komponent Unity) | Na obiekcie `Game UI`: buduje drzewo elementów z UXML i rysuje je na ekranie. |
 | `BuildingPlacementController` (w `Colony.Game`) | Pamięta wybrany budynek; nasłuchuje paska i mówi mu, co podświetlić (zob. 05). |
+| `HudView` (w `Colony.UI`) | HUD: tworzy wiersze surowców, słucha `StoredAmountChanged`, co klatkę odczytuje kalendarz i zmienia napis dnia i godziny tylko przy zmianie. |
+| `HudText` (w `Colony.UI`) | Zamienia liczby na napisy HUD: dzień liczony od 1, godzina z postępu dnia, „ilość / pojemność”. Nie potrzebuje sceny, więc ma testy Edit Mode. |
+| `Hud.uxml`, `Hud.uss` | Układ i wygląd HUD: panel w lewym górnym rogu, w nim dzień i godzina, pod nimi pusta lista na wiersze surowców. |
 
-Assembly `Colony.UI` widzi dane i reguły gry (np. `BuildingDefinition`), ale nie widzi `Colony.Game`. To `Colony.Game` zna pasek i łączy go z resztą, a nie odwrotnie. Dzięki temu interfejs nie może sam zmienić stanu gry: może tylko zgłosić, co kliknął gracz.
+Assembly `Colony.UI` widzi dane i reguły gry (np. `BuildingDefinition`, `GlobalStorage`), ale nie widzi `Colony.Game`. To `Colony.Game` zna pasek i HUD i łączy je z resztą, a nie odwrotnie. Pasek może tylko zgłosić, co kliknął gracz. HUD dostaje magazyn i kalendarz, ale tylko z nich czyta.
 
 ## Dlaczego takie rozwiązanie
 
@@ -47,17 +61,33 @@ Assembly `Colony.UI` widzi dane i reguły gry (np. `BuildingDefinition`), ale ni
 | Pasek pamięta wybrany budynek | Wybór byłby w dwóch miejscach (pasek i kontroler) i mógłby się rozjechać, np. po wciśnięciu klawisza. |
 | **UI Toolkit: układ w UXML, wygląd w USS, przyciski z danych, wybór w kontrolerze (wybrane)** | Układ i wygląd można zmieniać bez kodu, interfejs skaluje się z ekranem, nowy budynek dostaje przycisk sam, a wybór jest w jednym miejscu. |
 
+Dla HUD:
+
+| Możliwość | Dlaczego nie (albo dlaczego tak) |
+| --- | --- |
+| HUD sprawdza magazyn w każdej klatce | Działałoby, ale co klatkę powstawałyby nowe napisy dla wszystkich surowców, choć prawie zawsze nic się nie zmienia. Komunikat przychodzi tylko przy zmianie. |
+| Kalendarz wysyła komunikat co minutę gry | Rdzeń symulacji musiałby wiedzieć o minutach i zegarze, które są tylko sposobem wyświetlania. Odczyt dwóch liczb co klatkę prawie nic nie kosztuje. |
+| Nowy napis dnia i godziny w każdej klatce | Tworzyłby nowy tekst w pamięci około 60 razy na sekundę; reguła projektu zabrania tego w kodzie wykonywanym co klatkę. |
+| Godzina jako procent dnia albo pasek postępu | Gracze myślą o czasie w godzinach, a procent trudniej odczytać. Wybraliśmy zegar 24-godzinny. |
+| HUD w tym samym pliku UXML co pasek | Jeden plik i jeden skrypt rosłyby z każdym elementem interfejsu. Osobne dokumenty na wspólnych ustawieniach można zmieniać niezależnie. |
+| **Osobny dokument, surowce po komunikacie, czas odczytywany co klatkę, nowy napis tylko przy zmianie, napisy w osobnej klasie z testami (wybrane)** | Mało pracy w każdej klatce, brak zbędnych obiektów w pamięci, a sposób wyświetlania jest sprawdzony testami. |
+
 ## Gdzie to jest w projekcie
 
 - `Assets/_Project/Scripts/UI/BuildingPickerView.cs`: pasek wyboru budynku.
 - `Assets/_Project/UI/BuildingPicker.uxml`, `BuildingPicker.uss`: układ i wygląd paska.
 - `Assets/_Project/UI/ColonyPanelSettings.asset`, `ColonyRuntimeTheme.tss`: skalowanie i motyw całego interfejsu.
 - `Assets/_Project/Scripts/Game/BuildingPlacementController.cs`, `GameBootstrap.cs`: kto pasek łączy i kto go słucha.
-- `Assets/_Project/Scenes/Main.unity`: obiekt `Game UI` (komponenty `UIDocument` i `BuildingPickerView`).
+- `Assets/_Project/Scripts/UI/HudView.cs`, `HudText.cs`: HUD i zamiana liczb na jego napisy.
+- `Assets/_Project/UI/Hud.uxml`, `Hud.uss`: układ i wygląd HUD.
+- `Assets/_Project/Tests/EditMode/UI/HudTextTests.cs`: testy napisów HUD.
+- `Assets/_Project/Scenes/Main.unity`: obiekty `Game UI` (komponenty `UIDocument` i `BuildingPickerView`) oraz `HUD` (komponenty `UIDocument` i `HudView`).
 
 ## Skąd wiemy, że działa
 
-Pasek to warstwa prezentacji, więc nie ma testów Edit Mode; wszystkie 263 testy projektu nadal przechodzą. Sprawdza się go ręcznie:
+Pasek i `HudView` to warstwa prezentacji, więc sprawdza się je ręcznie. Napisy HUD (`HudText`) mają 18 testów Edit Mode w `HudTextTests`: pierwszy dzień to „Day 1”, północ, południe i ostatnia minuta dnia, zaokrąglanie w dół, zera z przodu („06:05”), ilość powyżej pojemności po wczytaniu gry oraz błędne wartości (ujemny dzień, postęp spoza dnia, minuta spoza doby). Wszystkie 281 testów projektu przechodzą.
+
+Pasek:
 
 1. Otwórz `Assets/_Project/Scenes/Main.unity` i wciśnij Play. U dołu ekranu jest pasek z trzema przyciskami: „1. Silo / 10 Iron”, „2. Residential Building / 20 Iron · 5 Steel”, „3. Factory / 30 Iron · 10 Steel”. Pierwszy ma zieloną ramkę.
 2. Kliknij „2. Residential Building”: ramka przechodzi na ten przycisk, a podgląd na ziemi ma 2 × 2 komórki. Za paskiem nic nie staje.
@@ -66,6 +96,14 @@ Pasek to warstwa prezentacji, więc nie ma testów Edit Mode; wszystkie 263 test
 5. Najedź na przycisk: jego tło się rozjaśnia.
 6. Zmień rozmiar okna Game (np. wybierz inną rozdzielczość w jego menu): pasek zmienia rozmiar razem z oknem i zostaje na środku u dołu.
 7. W konsoli nie ma błędów ani ostrzeżeń.
+
+HUD:
+
+8. Po wciśnięciu Play w lewym górnym rogu jest panel: „Day 1” i godzina, która zaczyna się od „00:00” i co około 2 sekundy rośnie o minutę. Pod spodem: „Iron 100 / 500”, „Steel 20 / 400”, „Food 50 / 200”, „Water 50 / 200”, „Energy 0 / 1000”.
+9. Postaw silos: wiersz żelaza zmienia się na „90 / 500”, a inne wiersze się nie zmieniają.
+10. Postaw budynek mieszkalny: żelazo spada o 20, stal o 5. Usuń go prawym przyciskiem: liczby się nie zmieniają (koszt nie jest zwracany, zob. 05).
+11. Zmień rozmiar okna Game: panel zmienia rozmiar razem z oknem i zostaje w lewym górnym rogu.
+12. Kliknij lewym przyciskiem nad panelem HUD: budynek staje pod panelem (zob. krok 15 w „Jak to działa”). To znane ograniczenie do zadania T10b.
 
 ## Pytania, które mogą paść
 
@@ -81,4 +119,12 @@ Pasek to warstwa prezentacji, więc nie ma testów Edit Mode; wszystkie 263 test
 
 **Jak interfejs wygląda na innym ekranie?** Panel Settings skaluje go względem ekranu 1920 × 1080, więc zajmuje tę samą część obrazu na każdym ekranie.
 
-**Czy interfejs może zmienić stan gry?** Nie bezpośrednio. `Colony.UI` nie widzi `Colony.Game`, a pasek nigdy nie dostaje rejestru budynków ani magazynu. Zgłasza tylko kliknięcie, a decyzję podejmuje kontroler w `Colony.Game`.
+**Czy interfejs może zmienić stan gry?** Pasek nie: nigdy nie dostaje rejestru budynków ani magazynu, zgłasza tylko kliknięcie, a decyzję podejmuje kontroler w `Colony.Game`. HUD dostaje magazyn, ale tylko z niego czyta (`GetAmount`, `GetCapacity`). Kompilator by tego nie zablokował, bo magazyn ma też metody zmieniające stan; pilnuje tego przegląd kodu. Gdyby to zaczęło przeszkadzać, HUD może dostawać węższy interfejs tylko do odczytu.
+
+**Skąd HUD wie, że zmieniła się ilość surowca?** Z komunikatu `StoredAmountChanged` na szynie zdarzeń. Magazyn nie wie, że HUD istnieje; to HUD go słucha.
+
+**Skąd się bierze godzina, skoro symulacja liczy ticki?** Kalendarz zna postęp dnia od 0 do prawie 1. HUD mnoży go przez 24 · 60 minut i zaokrągla w dół. Godzina istnieje tylko na ekranie; reguły gry jej nie używają.
+
+**Dlaczego HUD odczytuje kalendarz w każdej klatce, skoro surowce dostaje komunikatem?** Bo surowce zmieniają się rzadko, a czas płynie bez przerwy. Odczyt dwóch liczb prawie nic nie kosztuje; kosztuje tylko tworzenie napisu, a to dzieje się raz na minutę gry.
+
+**Co się stanie, gdy zmieni się pojemność magazynu, np. po postawieniu silosu?** Na razie pojemność się nie zmienia. HUD odczytuje ją przy każdej zmianie ilości, ale osobnego komunikatu o zmianie pojemności jeszcze nie ma. Zadanie T03b (bonus silosu) musi go dodać, żeby HUD od razu pokazał nową pojemność.

@@ -26,6 +26,7 @@ namespace Colony.Game
         [SerializeField] private BuildingPlacementController _placementController;
         [SerializeField] private PlacedBuildingsView _placedBuildingsView;
         [SerializeField] private BuildingPickerView _buildingPicker;
+        [SerializeField] private HudView _hud;
 
         private PrototypeControls _controls;
         private Simulation _simulation;
@@ -50,7 +51,6 @@ namespace Colony.Game
 
             _simulation = new Simulation(dayLengthSeconds: _simulationSettings.DayLengthSeconds);
 
-            // Also to be handed to the HUD in T10.
             GlobalStorage storage = new GlobalStorage(_gameDatabase.Resources, _storageSettings, _simulation.EventBus);
             storage.AddStartingStock();
 
@@ -68,6 +68,7 @@ namespace Colony.Game
             _cameraRig.Initialize(_controls, _buildGridSettings.BuildLevelHeightMetres, GetPanLimitMetres());
             _placedBuildingsView.Initialize(registry, site);
             _buildingPicker.Initialize(_gameDatabase.Buildings);
+            _hud.Initialize(_simulation.Calendar, storage, _gameDatabase.Resources, _simulation.EventBus);
             _placementController.Initialize(_controls, site, registry, _buildingPicker, _gameDatabase.Buildings);
         }
 
@@ -94,7 +95,8 @@ namespace Colony.Game
                 && _cameraRig != null
                 && _placementController != null
                 && _placedBuildingsView != null
-                && _buildingPicker != null;
+                && _buildingPicker != null
+                && _hud != null;
         }
 
         private IReadOnlyList<string> FindDataProblems()

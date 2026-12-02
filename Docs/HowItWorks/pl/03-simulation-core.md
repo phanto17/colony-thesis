@@ -61,7 +61,7 @@ Testy Edit Mode (**Window > General > Test Runner > EditMode**), 83 dla tego mod
 - `EventBusTests`: komunikat dociera do każdego subskrybenta swojego rodzaju, w kolejności subskrypcji, i do nikogo więcej; wypisanie się działa, nawet z wnętrza metody obsługującej komunikat.
 - `SimulationTests`: ticki systemów wykonują się w kolejności ich dodania; dzień jest ogłaszany przed tickami systemów; ten sam łączny czas w 4 długich klatkach albo w 40 krótkich daje te same 10 ticków; wczytanie zapisu ustawia tick i dzień, niczego nie uruchamiając.
 
-Sprawdzenie ręczne: uruchom testy w Test Runnerze. W scenie symulacja już działa, ale nic jej nie pokazuje, dopóki nie powstanie HUD (zob. 04).
+Sprawdzenie ręczne: uruchom testy w Test Runnerze. W scenie widać, że symulacja działa: HUD pokazuje dzień i godzinę, która rośnie o minutę co około 2 sekundy (zob. 08).
 
 ## Pytania, które mogą paść
 
