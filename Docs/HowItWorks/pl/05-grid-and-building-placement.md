@@ -33,7 +33,7 @@ Przykład z kosztem: na starcie magazyn ma 100 żelaza i 20 stali, a budynek mie
 | Klasa | Zadanie |
 | --- | --- |
 | `BuildGridSettings` (dane) | Rozmiar komórki, liczba kolumn i wierszy, wysokość poziomu zabudowy. |
-| `BuildingDefinition` (dane) | Jeden typ budynku: identyfikator, nazwa, obrys w komórkach, koszt budowy (zob. 06). Lista budynków do wyboru pochodzi z bazy danych gry (`GameDatabase`). |
+| `BuildingDefinition` (dane) | Jeden typ budynku: identyfikator, nazwa, obrys w komórkach, koszt budowy i pozostałe dane budynku (zob. 06). Lista budynków do wyboru pochodzi z bazy danych gry (`GameDatabase`). |
 | `GridCell` | Adres jednej komórki: kolumna i wiersz. |
 | `GridArea` | Prostokąt komórek: obrys budynku w konkretnym miejscu. |
 | `GroundPoint` | Pozycja na poziomie zabudowy w metrach (tylko X i Z). |

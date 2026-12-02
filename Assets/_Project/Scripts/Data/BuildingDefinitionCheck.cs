@@ -1,0 +1,105 @@
+using System.Collections.Generic;
+
+namespace Colony.Data
+{
+    /// <summary>
+    /// The checks every building definition must pass besides its identity: footprint, costs,
+    /// crew and energy, upgrade level and required deposit. Used by <see cref="GameDatabase"/>.
+    /// </summary>
+    internal static class BuildingDefinitionCheck
+    {
+        /// <summary>Adds one sentence to the problem list for each problem with the building.</summary>
+        /// <param name="buildingLabel">Names the building in the sentences, e.g. "Building 'Silo'".</param>
+        public static void ReportProblems(
+            string buildingLabel,
+            BuildingDefinition building,
+            HashSet<ResourceDefinition> knownResourceSet,
+            HashSet<DepositDefinition> knownDepositSet,
+            List<string> problemList)
+        {
+            ReportFootprint(buildingLabel, building, problemList);
+            ResourceAmountListCheck.ReportProblems(
+                $"{buildingLabel}: build cost", building.BuildCost, knownResourceSet, problemList);
+            ReportNegativeNumber(buildingLabel, "crew required", building.CrewRequired, problemList);
+            ReportNegativeNumber(buildingLabel, "energy use per second", building.EnergyUsePerSecond, problemList);
+            ReportNegativeNumber(
+                buildingLabel, "energy production per second", building.EnergyProductionPerSecond, problemList);
+            ReportUpgrade(buildingLabel, building, knownResourceSet, problemList);
+            ReportRequiredDeposit(buildingLabel, building, knownDepositSet, problemList);
+        }
+
+        private static void ReportFootprint(string buildingLabel, BuildingDefinition building, List<string> problemList)
+        {
+            if (building.FootprintColumns < BuildingDefinition.MIN_FOOTPRINT_CELLS
+                || building.FootprintRows < BuildingDefinition.MIN_FOOTPRINT_CELLS)
+            {
+                problemList.Add(
+                    $"{buildingLabel}: the footprint is {building.FootprintColumns} x " +
+                    $"{building.FootprintRows} cells; each side must be at least " +
+                    $"{BuildingDefinition.MIN_FOOTPRINT_CELLS}.");
+            }
+        }
+
+        private static void ReportNegativeNumber(
+            string buildingLabel,
+            string numberName,
+            int value,
+            List<string> problemList)
+        {
+            if (value < BuildingDefinition.MIN_CREW_OR_ENERGY)
+            {
+                problemList.Add(
+                    $"{buildingLabel}: the {numberName} is {value}; it must be at least " +
+                    $"{BuildingDefinition.MIN_CREW_OR_ENERGY}.");
+            }
+        }
+
+        private static void ReportUpgrade(
+            string buildingLabel,
+            BuildingDefinition building,
+            HashSet<ResourceDefinition> knownResourceSet,
+            List<string> problemList)
+        {
+            int maxLevel = building.MaxLevel;
+            int upgradeCostCount = building.UpgradeCost.Count;
+            if (maxLevel < BuildingDefinition.MIN_LEVEL || maxLevel > BuildingDefinition.MAX_LEVEL)
+            {
+                problemList.Add(
+                    $"{buildingLabel}: the max level is {maxLevel}; it must be " +
+                    $"{BuildingDefinition.MIN_LEVEL} or {BuildingDefinition.MAX_LEVEL}.");
+                return;
+            }
+
+            bool canUpgrade = maxLevel == BuildingDefinition.MAX_LEVEL;
+            if (canUpgrade && upgradeCostCount == 0)
+            {
+                problemList.Add(
+                    $"{buildingLabel}: the max level is {maxLevel}, but there is no upgrade cost.");
+            }
+            else if (!canUpgrade && upgradeCostCount > 0)
+            {
+                problemList.Add(
+                    $"{buildingLabel}: the max level is {maxLevel}, so it cannot be upgraded, " +
+                    "but it has an upgrade cost.");
+            }
+
+            ResourceAmountListCheck.ReportProblems(
+                $"{buildingLabel}: upgrade cost", building.UpgradeCost, knownResourceSet, problemList);
+        }
+
+        private static void ReportRequiredDeposit(
+            string buildingLabel,
+            BuildingDefinition building,
+            HashSet<DepositDefinition> knownDepositSet,
+            List<string> problemList)
+        {
+            DepositDefinition deposit = building.RequiredDeposit;
+            if (deposit != null && !knownDepositSet.Contains(deposit))
+            {
+                problemList.Add(
+                    $"{buildingLabel}: it needs the deposit '{deposit.name}', which is not in the " +
+                    "game database.");
+            }
+        }
+    }
+}

@@ -27,6 +27,16 @@ namespace Colony.Tests.Project
         }
 
         [Test]
+        public void GameDatabaseAsset_ProjectData_HasRecipesAndDeposits()
+        {
+            GameDatabase database = AssetDatabase.LoadAssetAtPath<GameDatabase>(GAME_DATABASE_PATH);
+
+            Assert.That(database, Is.Not.Null, $"Missing asset: {GAME_DATABASE_PATH}");
+            Assert.That(database.Recipes, Is.Not.Empty);
+            Assert.That(database.Deposits, Is.Not.Empty);
+        }
+
+        [Test]
         public void StorageSettingsAsset_ProjectData_IsValidForTheGameDatabase()
         {
             StorageSettings settings = AssetDatabase.LoadAssetAtPath<StorageSettings>(STORAGE_SETTINGS_PATH);

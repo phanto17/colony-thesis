@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1e13e92dc7e9d5439fa7931062eba8d, type: 3}
+  m_Name: Steel
+  m_EditorClassIdentifier: Colony.Data::Colony.Data.RecipeDefinition
+  _id: steel
+  _displayName: Steel
+  _inputArray:
+  - _resource: {fileID: 11400000, guid: 2fe9c5459b59cf047ac548400623ee4b, type: 2}
+    _amount: 2
+  _outputArray:
+  - _resource: {fileID: 11400000, guid: 1385e6d09af51e444911ae5c689f6a7d, type: 2}
+    _amount: 1
+  _durationSeconds: 10
