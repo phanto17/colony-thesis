@@ -25,7 +25,7 @@ Each document answers the same questions, in this order:
 | 05 | [Grid and building placement](05-grid-and-building-placement.md) | Hidden square grid, footprints, snapping, overlap check, one build level for all buildings, taking the build cost, removing buildings, state for saving, Cinemachine camera |
 | 06 | [Game data: resources, build costs and the game database](06-game-data.md) | Resources and their categories, build costs, the game database and checking the data before the start |
 | 07 | [Global storage](07-global-storage.md) | One pool of resources, a separate capacity for every resource, overflow, "all or nothing" spending, starting stock, state for saving |
-| 08 | [Player interface](08-player-interface.md) | UI Toolkit, layout in UXML and look in USS, scaling to the screen, the building picker bar, clicks on the bar that do not reach the world |
+| 08 | [Player interface](08-player-interface.md) | UI Toolkit, layout in UXML and look in USS, scaling to the screen, the building picker bar, clicks on the bar that do not reach the world, the HUD with day, hour and resources |
 
 New documents are added as systems are built (energy, production, colonists, saving, weather, dome, grass, raids, expeditions, tutorial).
 
@@ -44,9 +44,11 @@ New documents are added as systems are built (energy, production, colonists, sav
 | Footprint | The rectangle of grid cells a building covers, for example 2 × 2. |
 | Frame | One picture drawn on the screen. Frames take a varying amount of time; ticks do not. |
 | Game database | One data file listing every resource and building in the game. Before the game starts, it checks that the data is complete and consistent. In code: `GameDatabase`. |
+| Game hour | One twenty-fourth of an in-game day. It exists only on the screen (the clock in the HUD); the game rules count ticks. With the current day length it lasts 2 minutes of real time. |
 | Game speed | How many times faster than normal the rules run. It changes how many ticks run per real second, not what a tick does. |
 | Global storage | One shared pool of all the colony's resources, with no transport between buildings. In code: `GlobalStorage`. |
 | Grid cell | One square of the invisible building grid (10 m × 10 m). |
+| HUD | A fixed panel over the game picture with the most important information: the day, the hour and the resources in storage. For now it only shows them. In code: `HudView`. |
 | Id | A short, fixed piece of text naming a resource or building in the data and in save files, e.g. `iron`. The player never sees it. |
 | In-game day | A fixed number of ticks (28 800, which is 48 minutes of play at normal speed; to be confirmed). Daily rules run when a new one starts. |
 | LFS | Git Large File Storage: keeps big binary files (models, textures, audio) outside normal git history. |

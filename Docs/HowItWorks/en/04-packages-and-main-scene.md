@@ -2,7 +2,7 @@
 
 **In one sentence:** the project has one main scene, `Main.unity`, in which one object, `GameBootstrap`, creates the simulation at start, moves it forward every frame, and reads the length of an in-game day from a data file.
 
-**Status:** the main scene works and the simulation runs in it. It has no game rules yet and nothing that shows the time (the HUD in task T10 will show the day and time of day).
+**Status:** the main scene works and the simulation runs in it. It has no game rules that run over time yet; the passing of time is visible in the HUD (day and hour, see 08).
 
 ## Why we need it
 
@@ -20,8 +20,8 @@ We also need a clear list of packages, the ready-made parts of Unity added to th
    - **Cinemachine** (`com.unity.cinemachine`, version 6.6.0): Unity's official package for driving the camera; it moves the game camera smoothly after a point the player moves (see 05). Added in task T09 (decided 2026-12-01). Unity added three packages that Cinemachine needs by itself: Splines, Mathematics and Settings Manager. The authors and licences of all four are recorded in `Docs/ThirdParty.md`.
    - The other packages come from the Unity project template (links to code editors and to Unity Version Control, the older uGUI interface system, built-in modules). One of the built-in modules is UI Toolkit, which we use for the player interface (see 08).
 2. **Input setting.** In **Edit > Project Settings > Player > Active Input Handling**, **Input System Package** is selected. Unity's old input system is off, so every script must use the Input System. This gives the project one way of reading keys, not two.
-3. **Main scene.** `Assets/_Project/Scenes/Main.unity` is the only scene in the game's scene list (**File > Build Profiles**, number 0), so the finished game starts with it. It holds a camera, a light, a flat placeholder ground and three game objects: `Game Bootstrap`, `Building Placement`, `Placed Buildings`. It is the former prototype scene (`Prototype.unity`), moved and renamed in the Editor so every link between objects was kept.
-4. **Game start.** When the scene loads, `GameBootstrap` first checks that every file and object it needs is assigned in the Inspector. If something is missing, it writes an error to the Console and starts nothing; the camera and building placement then also write an error and switch themselves off. If everything is there, it checks the game data and the storage settings (see 06 and 07); if they have mistakes, it lists them and also starts nothing. If the data is valid, it creates the simulation, then global storage with the starting stock (see 07), the building grid, the controls and the placement parts (see 05).
+3. **Main scene.** `Assets/_Project/Scenes/Main.unity` is the only scene in the game's scene list (**File > Build Profiles**, number 0), so the finished game starts with it. It holds a camera (`Main Camera`, with `Camera Focus` and `Isometric Camera` to drive it, see 05), a light, a flat placeholder ground, the game objects `Game Bootstrap`, `Building Placement` and `Placed Buildings`, and two interface objects: `Game UI` (the building picker bar) and `HUD` (see 08). It is the former prototype scene (`Prototype.unity`), moved and renamed in the Editor so every link between objects was kept.
+4. **Game start.** When the scene loads, `GameBootstrap` first checks that every file and object it needs is assigned in the Inspector. If something is missing, it writes an error to the Console and starts nothing; the camera and building placement then also write an error and switch themselves off. If everything is there, it checks the game data and the storage settings (see 06 and 07); if they have mistakes, it lists them and also starts nothing. If the data is valid, it creates the simulation, then global storage with the starting stock (see 07), the building grid, the controls and the placement parts (see 05). Last, it hands the picker bar the list of buildings, and the HUD the calendar, storage, the list of resources and the event bus (see 08).
 5. **Day length from data.** The length of an in-game day (2880 s, which is 48 minutes; a placeholder, not yet confirmed) is stored in `Assets/_Project/Data/SimulationSettings.asset`. `GameBootstrap` reads it and passes it to the simulation. Designers can change it in the Inspector without touching code. The tick length (0.1 s) stays a constant in code, because it is a technical value, not a number for balancing the game.
 6. **Every frame.** Each frame, `GameBootstrap` tells the simulation how long the frame took in real time, and the simulation runs the ticks that fit into it (see 03). We use unscaled time (`Time.unscaledDeltaTime`): the frame time that Unity does not multiply by its own time scale. The simulation has its own pause and speed, so time must not be changed twice.
 
@@ -67,7 +67,7 @@ To check by hand:
 3. Building placement works as described in document 05.
 4. Select `SimulationSettings.asset`, set the day length to 0 and press Play: the Console shows an error that a day must last at least one tick, followed by messages that the camera and building placement were not started. Set it back to 2880.
 
-Ticks run (checked in Play Mode: about 10 per second, a day = 28 800 ticks), but nothing on screen shows it yet; the HUD will.
+Ticks run (checked in Play Mode: about 10 per second, a day = 28 800 ticks). The HUD shows it: the hour goes up by a minute about every 2 seconds (see 08).
 
 ## Likely questions
 

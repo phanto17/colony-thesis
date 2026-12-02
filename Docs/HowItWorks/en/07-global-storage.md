@@ -2,7 +2,7 @@
 
 **In one sentence:** all of the colony's resources sit in one shared storage in which every resource has its own capacity; storage takes in only what fits and spends a cost in full or not at all.
 
-**Status:** storage is created when the game starts and receives the starting stock. Building placement pays the build cost from it (see 05). The resource bar (HUD) shows its contents in task T10.
+**Status:** storage is created when the game starts and receives the starting stock. Building placement pays the build cost from it (see 05). Its contents are shown in the HUD (see 08).
 
 ## Why we need it
 
@@ -21,7 +21,7 @@ Almost every system will use storage: building placement (costs), production (ma
 3. **Adding.** `Add(resource, amount)` puts in as much as fits into that resource's free space and returns the overflow: the units that did not fit. Example: storage holds 180 water out of 200, we add 25, so 20 go in and `Add` returns 5. What to do with the overflow (waste it or pause production) will be decided by production in task T06.
 4. **Checking a cost.** `CanAfford(cost)` answers whether storage holds every resource on the list in the required amount. It changes nothing, so building placement asks it every frame to colour the preview (see 05).
 5. **Spending "all or nothing".** `TryRemove(cost)` first checks the whole list. If anything is short, it returns `false` and takes nothing. If everything is there, it takes every entry and returns `true`. Example: a factory costs 30 iron and 10 steel, and we have 100 iron and 4 steel. `TryRemove` returns `false`, and storage still holds 100 iron.
-6. **A message after every change.** When the amount of a resource really changes, storage sends a `StoredAmountChanged` message through the event bus (see 03): which resource, and how much of it there is now. The HUD will listen to it and refresh only the changed resource, instead of checking storage every frame. When nothing changed (e.g. 0 was added, or the resource is already full), there is no message.
+6. **A message after every change.** When the amount of a resource really changes, storage sends a `StoredAmountChanged` message through the event bus (see 03): which resource, and how much of it there is now. The HUD listens to it and refreshes only the changed resource, instead of checking storage every frame (see 08). When nothing changed (e.g. 0 was added, or the resource is already full), there is no message.
 7. **Settings and starting stock.** The file `StorageSettings.asset` holds two lists: the capacity of every resource, and the starting stock, the resources a new game begins with. `GameBootstrap` (see 04) creates storage and calls `AddStartingStock()`. When a saved game is loaded, the starting stock is not added, because the storage contents come from the save.
 8. **Checking the settings.** `StorageSettings.Validate()` works like the game database check (see 06): it returns a list of problems, one sentence each. Every resource in the database must have a capacity of at least 1, no entry may repeat, and the starting stock of each resource must fit within its capacity. `GameBootstrap` checks this together with the game database and does not start the game when there are problems.
 9. **State for saving.** `CaptureState()` returns the list of resources with more than zero units, with their amounts (`GlobalStorageState`). `Restore(state)` does the reverse: it first checks the whole state (an unknown resource, a negative amount or the same resource twice is an error and nothing changes), then replaces the entire contents of storage. Turning this data into a save file comes in task T08.
@@ -75,7 +75,7 @@ Edit Mode tests (**Window > General > Test Runner > EditMode**), 60 for this doc
 
 Manual check:
 
-1. Open `Main.unity` and press Play. The Console is empty. The storage contents are not visible until the HUD exists (T10).
+1. Open `Main.unity` and press Play. The Console is empty. The HUD in the top left corner shows the starting stock with capacities, e.g. "Iron 100 / 500" (see 08).
 2. Select `Assets/_Project/Data/StorageSettings.asset` and, in the Capacity Array list, set Water to 10. Press Play: the Console shows the error "the starting stock holds 50 'Water', more than its capacity of 10", and the game does not start. Set it back to 200.
 3. Read the test `TryRemove_OneResourceShort_ReturnsFalseAndRemovesNothing` in `GlobalStorageTests.cs`: it shows the "all or nothing" rule with numbers.
 
@@ -89,7 +89,7 @@ Manual check:
 
 **Why can a construction not take part of the cost?** Because then, if the second resource were short, the colony would lose the first one without getting a building. `TryRemove` checks the whole list before taking anything.
 
-**How will the HUD know that something changed?** From the `StoredAmountChanged` message on the event bus. Storage does not know the HUD exists; the HUD listens to it. This keeps the game logic independent of the interface.
+**How does the HUD know that something changed?** From the `StoredAmountChanged` message on the event bus. Storage does not know the HUD exists; the HUD listens to it. This keeps the game logic independent of the interface.
 
 **Why is storage not a ticked system?** It does nothing over time by itself. Other systems change it: production, energy, colonists and building. So it is a plain class that those systems receive from `GameBootstrap`.
 

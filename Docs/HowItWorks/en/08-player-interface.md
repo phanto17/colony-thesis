@@ -1,12 +1,14 @@
 # 08 · Player interface
 
-**In one sentence:** everything the player sees on the screen apart from the game world itself (for now, the bar of building buttons at the bottom of the screen) is built with UI Toolkit, where a UXML file describes the layout of the elements and a USS file describes their look.
+**In one sentence:** everything the player sees on the screen apart from the game world itself (the bar of building buttons at the bottom of the screen and the HUD with the day, the hour and the resources in the top left corner) is built with UI Toolkit, where a UXML file describes the layout of the elements and a USS file describes their look.
 
-**Status:** prototype. There is one element: the building picker bar. The bar with resources, day and hour (HUD) comes in task T10, built the same way.
+**Status:** prototype. There are two elements: the building picker bar and the HUD. The HUD only shows the game state; pause and game speed buttons come in task T10b.
 
 ## Why we need it
 
 Keys 1, 2 and 3 alone are not enough for the player: they cannot see which key is which building, what a building costs, or which one is chosen now. The bar at the bottom of the screen shows all of this at once and lets the player choose a building with the mouse.
+
+The player also has to see how many resources they have and how much more storage can take before placing a building, and which day and hour it is, because daily rules (upkeep, grass growth) and nights without solar power depend on time. The HUD shows this: a fixed panel with the most important information, lying over the game picture.
 
 The interface will grow (HUD, building windows, menus, tutorial), so from the first element we need one consistent way to build it: shared scaling to the screen size, a shared look, and a clear border between the interface and the game rules.
 
@@ -22,6 +24,15 @@ The interface will grow (HUD, building windows, menus, tutorial), so from the fi
 8. **The rest of the screen lets clicks through.** The `screen` element fills the whole screen but has `picking-mode="Ignore"`, which means it does not catch clicks. Only the bar itself blocks clicks.
 9. **When something is missing.** If the `Game UI` object has no document assigned, or the UXML has no `building-picker` element, the console shows an error with an explanation, and the game keeps running without the bar: buildings can still be chosen with the keys.
 
+Steps 10–15 describe the HUD.
+
+10. **A separate document, the same settings.** The HUD is a separate scene object `HUD` with its own `UIDocument`, layout file `Hud.uxml` and look `Hud.uss`, but with the same `ColonyPanelSettings` as the bar. So both scale with the screen in the same way, and each can be changed without touching the other. The panel has the same colours as the bar: a dark, slightly see-through background and light text.
+11. **What it shows.** At the top of the panel are the day and the hour, e.g. "Day 3" and "14:30". Below them is one row per resource in the game database, in the same order: the name on the left, and on the right how much there is and how much fits, e.g. "Iron 100 / 500". The rows are made from data like the bar's buttons, so a new resource gets a row without changing the UXML. When the game starts, the panel shows the starting stock. As with the bar's buttons, the rows are made in `Start`, and `Initialize` only remembers what to show (see step 5).
+12. **Resources change only after a message.** The HUD does not check storage every frame. It listens for the `StoredAmountChanged` message on the event bus (see 03 and 07). When, for example, placing a silo takes 10 Iron, storage sends the message "Iron, now 90", and the HUD changes the text in the Iron row only. The HUD reads the capacity from storage on every such change. When the object is destroyed, the HUD unsubscribes from the bus, so the bus does not call a method of an object that no longer exists.
+13. **Day and hour: read every frame, new text only on a change.** The calendar (see 03) does not send a message every game minute, so every frame the HUD reads the day number (`DayIndex`) and the day progress (`DayProgress`, from 0 to just below 1) from it. That is only reading two numbers. New text is made only when the day or the whole game minute changes. Making text takes memory, so we do it rarely: with a 2880-second day, one game minute lasts 2 seconds of real time.
+14. **A 24-hour clock.** The day progress is multiplied by 24 hours of 60 minutes and rounded down to a whole minute: 0 is "00:00", half the day is "12:00", the last moment of the day is "23:59". The code counts days from 0 and the player from 1, so the HUD adds one: the first day is "Day 1". These calculations are in a separate class, `HudText`, which needs no scene, so Edit Mode tests check them.
+15. **The HUD does not catch clicks.** Every HUD element ignores the pointer. The building placement controller does not ask the HUD about the pointer the way it asks the bar (step 7), so a click over the HUD panel places or removes a building under it. For now that is fine, because there is nothing to click in the panel; when T10b adds pause and speed buttons, the HUD gets the same question as the bar.
+
 ### Key classes and files
 
 | Class or file | Job |
@@ -33,8 +44,11 @@ The interface will grow (HUD, building windows, menus, tutorial), so from the fi
 | `ColonyRuntimeTheme.tss` | The theme: brings in Unity's default look for controls. |
 | `UIDocument` (Unity component) | On the `Game UI` object: builds the tree of elements from the UXML and draws it on the screen. |
 | `BuildingPlacementController` (in `Colony.Game`) | Remembers the chosen building; listens to the bar and tells it what to highlight (see 05). |
+| `HudView` (in `Colony.UI`) | The HUD: makes the resource rows, listens for `StoredAmountChanged`, reads the calendar every frame and changes the day and hour text only on a change. |
+| `HudText` (in `Colony.UI`) | Turns numbers into HUD text: the day counted from 1, the hour from the day progress, "amount / capacity". It needs no scene, so it has Edit Mode tests. |
+| `Hud.uxml`, `Hud.uss` | Layout and look of the HUD: a panel in the top left corner, with the day and hour in it and an empty list for the resource rows below them. |
 
-The `Colony.UI` assembly can see the game data and rules (e.g. `BuildingDefinition`), but not `Colony.Game`. It is `Colony.Game` that knows the bar and connects it to the rest, not the other way round. Because of this, the interface cannot change the game state by itself: it can only report what the player clicked.
+The `Colony.UI` assembly can see the game data and rules (e.g. `BuildingDefinition`, `GlobalStorage`), but not `Colony.Game`. It is `Colony.Game` that knows the bar and the HUD and connects them to the rest, not the other way round. The bar can only report what the player clicked. The HUD is handed storage and the calendar, but only reads from them.
 
 ## Why this approach
 
@@ -47,17 +61,33 @@ The `Colony.UI` assembly can see the game data and rules (e.g. `BuildingDefiniti
 | The bar remembers the chosen building | The choice would be in two places (bar and controller) and could drift apart, e.g. after a key press. |
 | **UI Toolkit: layout in UXML, look in USS, buttons from data, choice in the controller (chosen)** | Layout and look can change without code, the interface scales with the screen, a new building gets a button by itself, and the choice is in one place. |
 
+For the HUD:
+
+| Option | Why not (or why) |
+| --- | --- |
+| The HUD checks storage every frame | It would work, but every frame would make new text for every resource, although almost always nothing changes. The message arrives only on a change. |
+| The calendar sends a message every game minute | The simulation core would have to know about minutes and a clock, which are only a way of displaying time. Reading two numbers every frame costs almost nothing. |
+| New day and hour text every frame | It would make new text in memory about 60 times a second; the project rule forbids that in code run every frame. |
+| The hour as a percentage of the day or a progress bar | Players think of time in hours, and a percentage is harder to read. We chose a 24-hour clock. |
+| The HUD in the same UXML file as the bar | One file and one script would grow with every interface element. Separate documents on shared settings can change independently. |
+| **A separate document, resources after a message, time read every frame, new text only on a change, text in a separate class with tests (chosen)** | Little work every frame, no needless objects in memory, and the way things are displayed is checked by tests. |
+
 ## Where it lives
 
 - `Assets/_Project/Scripts/UI/BuildingPickerView.cs`: the building picker bar.
 - `Assets/_Project/UI/BuildingPicker.uxml`, `BuildingPicker.uss`: layout and look of the bar.
 - `Assets/_Project/UI/ColonyPanelSettings.asset`, `ColonyRuntimeTheme.tss`: scaling and theme of the whole interface.
 - `Assets/_Project/Scripts/Game/BuildingPlacementController.cs`, `GameBootstrap.cs`: who connects the bar and who listens to it.
-- `Assets/_Project/Scenes/Main.unity`: the `Game UI` object (`UIDocument` and `BuildingPickerView` components).
+- `Assets/_Project/Scripts/UI/HudView.cs`, `HudText.cs`: the HUD and turning numbers into its text.
+- `Assets/_Project/UI/Hud.uxml`, `Hud.uss`: layout and look of the HUD.
+- `Assets/_Project/Tests/EditMode/UI/HudTextTests.cs`: tests of the HUD text.
+- `Assets/_Project/Scenes/Main.unity`: the objects `Game UI` (`UIDocument` and `BuildingPickerView` components) and `HUD` (`UIDocument` and `HudView` components).
 
 ## How we know it works
 
-The bar is presentation, so it has no Edit Mode tests; all 263 tests of the project still pass. It is checked by hand:
+The bar and `HudView` are presentation, so they are checked by hand. The HUD text (`HudText`) has 18 Edit Mode tests in `HudTextTests`: the first day is "Day 1", midnight, noon and the last minute of the day, rounding down, leading zeros ("06:05"), an amount above capacity after loading a game, and invalid values (negative day, progress outside the day, minute outside the day). All 281 tests of the project pass.
+
+The bar:
 
 1. Open `Assets/_Project/Scenes/Main.unity` and press Play. At the bottom of the screen is a bar with three buttons: "1. Silo / 10 Iron", "2. Residential Building / 20 Iron · 5 Steel", "3. Factory / 30 Iron · 10 Steel". The first has a green border.
 2. Click "2. Residential Building": the border moves to that button, and the preview on the ground is 2 × 2 cells. Nothing is placed behind the bar.
@@ -66,6 +96,14 @@ The bar is presentation, so it has no Edit Mode tests; all 263 tests of the proj
 5. Hover over a button: its background gets lighter.
 6. Change the size of the Game window (e.g. pick another resolution in its menu): the bar changes size with the window and stays at the bottom centre.
 7. The console shows no errors or warnings.
+
+The HUD:
+
+8. After pressing Play, a panel is in the top left corner: "Day 1" and an hour that starts at "00:00" and goes up by a minute about every 2 seconds. Below: "Iron 100 / 500", "Steel 20 / 400", "Food 50 / 200", "Water 50 / 200", "Energy 0 / 1000".
+9. Place a silo: the Iron row changes to "90 / 500", and the other rows do not change.
+10. Place a residential building: Iron drops by 20, Steel by 5. Remove it with the right button: the numbers do not change (the cost is not refunded, see 05).
+11. Change the size of the Game window: the panel changes size with the window and stays in the top left corner.
+12. Left-click over the HUD panel: a building is placed under the panel (see step 15 in "How it works"). This is a known limitation until task T10b.
 
 ## Likely questions
 
@@ -81,4 +119,12 @@ The bar is presentation, so it has no Edit Mode tests; all 263 tests of the proj
 
 **How does the interface look on a different screen?** Panel Settings scales it against a 1920 × 1080 screen, so it takes the same part of the picture on every screen.
 
-**Can the interface change the game state?** Not directly. `Colony.UI` cannot see `Colony.Game`, and the bar is never handed the building registry or storage. It only reports a click, and the controller in `Colony.Game` decides.
+**Can the interface change the game state?** The bar cannot: it is never handed the building registry or storage, it only reports a click, and the controller in `Colony.Game` decides. The HUD is handed storage, but only reads from it (`GetAmount`, `GetCapacity`). The compiler would not stop it, because storage also has methods that change its state; code review guards this. If that ever becomes a problem, the HUD can be handed a narrower read-only interface.
+
+**How does the HUD know that a resource amount changed?** From the `StoredAmountChanged` message on the event bus. Storage does not know the HUD exists; the HUD listens to it.
+
+**Where does the hour come from, if the simulation counts ticks?** The calendar knows the day progress from 0 to just below 1. The HUD multiplies it by 24 · 60 minutes and rounds down. The hour exists only on the screen; the game rules do not use it.
+
+**Why does the HUD read the calendar every frame, when it gets resources by message?** Because resources change rarely, while time passes all the time. Reading two numbers costs almost nothing; only making text costs, and that happens once per game minute.
+
+**What happens when storage capacity changes, e.g. after a silo is placed?** For now capacity does not change. The HUD reads it on every amount change, but there is no separate message for a capacity change yet. Task T03b (silo bonus) must add one, so the HUD shows the new capacity at once.
