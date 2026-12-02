@@ -1,0 +1,12 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="Hud.uss" />
+    <ui:VisualElement name="screen" class="hud-screen" picking-mode="Ignore">
+        <ui:VisualElement name="hud-panel" class="hud-panel" picking-mode="Ignore">
+            <ui:VisualElement name="calendar" class="hud-calendar" picking-mode="Ignore">
+                <ui:Label name="day-label" class="hud-day" text="Day 1" picking-mode="Ignore" />
+                <ui:Label name="time-label" class="hud-time" text="00:00" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement name="resource-list" class="resource-list" picking-mode="Ignore" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
