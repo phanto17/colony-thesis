@@ -22,8 +22,8 @@ Each document answers the same questions, in this order:
 | 02 | [Code architecture](02-code-architecture.md) | Simulation separate from presentation, assemblies, data in ScriptableObjects |
 | 03 | [Simulation core](03-simulation-core.md) | Fixed ticks, clock with pause and speed, calendar and days, messages between modules |
 | 04 | [Packages and main scene](04-packages-and-main-scene.md) | Packages in use, input setting, main scene, `GameBootstrap` as the single entry point, day length in data |
-| 05 | [Grid and building placement](05-grid-and-building-placement.md) | Hidden square grid, footprints, snapping, overlap check, one build level for all buildings, taking the build cost, removing buildings, state for saving, Cinemachine camera |
-| 06 | [Game data: resources, buildings, recipes, deposits and the game database](06-game-data.md) | Resources and their categories, build and upgrade costs, building crew and energy, max level, factory recipes, kinds of deposit, the game database and checking the data before the start |
+| 05 | [Grid and building placement](05-grid-and-building-placement.md) | Hidden square grid, footprints, snapping, overlap check, obstacles and deposits under the grid, mining drills only on a deposit, one build level for all buildings, taking the build cost, removing buildings, state for saving, Cinemachine camera |
+| 06 | [Game data: resources, buildings, recipes, deposits and the game database](06-game-data.md) | Resources and their categories, build and upgrade costs, building crew and energy, max level, factory recipes, kinds of deposit, the game database, the map layout with obstacles and deposits, checking the data before the start |
 | 07 | [Global storage](07-global-storage.md) | One pool of resources, a separate capacity for every resource, capacity bonus from silos, overflow, "all or nothing" spending, starting stock, state for saving |
 | 08 | [Player interface](08-player-interface.md) | UI Toolkit, layout in UXML and look in USS, scaling to the screen, the building picker bar, clicks on the bar that do not reach the world, the HUD with day, hour and resources |
 
@@ -57,7 +57,9 @@ New documents are added as systems are built (energy, production, colonists, sav
 | Id | A short, fixed piece of text naming a resource, deposit, recipe or building in the data and in save files, e.g. `iron`. The player never sees it. |
 | In-game day | A fixed number of ticks (28 800, which is 48 minutes of play at normal speed; to be confirmed). Daily rules run when a new one starts. |
 | LFS | Git Large File Storage: keeps big binary files (models, textures, audio) outside normal git history. |
+| Map layout | A data file that says where on the grid obstacles and deposits lie (rectangles of cells). Laid out by hand in the Inspector. In code: `MapLayout`. |
 | Mining drill | A building that extracts a resource from the deposit it stands on (GDD, section 3). |
+| Obstacle | Grid cells no building may stand on, for example a rock. They are in the map layout and show as dark grey boxes in the game. |
 | Overflow | The part of an added amount that did not fit into storage because the resource reached its capacity. Storage does not take it; it only reports how much it was. |
 | Package | A ready-made part of Unity added to the project, for example the Input System for keyboard and mouse. The package list is in `Packages/manifest.json`. |
 | Placeholder | A simple stand-in (a plain box) used until the real model exists. |
