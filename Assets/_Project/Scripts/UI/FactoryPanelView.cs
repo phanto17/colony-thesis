@@ -18,8 +18,8 @@ namespace Colony.UI
     /// </summary>
     public sealed class FactoryPanelView : MonoBehaviour
     {
-        /// <summary>The count stepper goes from 1 to this; a limit of the panel, not of the game.</summary>
-        public const int MAX_ITEMS_PER_ORDER = 99;
+        // The count stepper goes from 1 to this: a limit of the panel, not a rule of the game.
+        private const int MAX_ITEMS_PER_ORDER = 99;
 
         // Names and classes defined in FactoryPanel.uxml and FactoryPanel.uss.
         private const string PANEL_NAME = "factory-panel";
@@ -58,6 +58,7 @@ namespace Colony.UI
         private BuildingRegistry _registry;
         private ProductionSystem _production;
         private IReadOnlyList<RecipeDefinition> _recipeList;
+        // The factory whose panel is open, or null while the panel is closed.
         private PlacedBuilding _shownBuilding;
         private RecipeDefinition _selectedRecipe;
         private int _itemsPerOrder = ProductionQueue.MIN_ORDER_ITEMS;
@@ -74,9 +75,6 @@ namespace Colony.UI
         private Label _warningLabel;
         private VisualElement _slotListElement;
         private VisualElement _orderListElement;
-
-        /// <summary>The factory whose panel is open, or null while the panel is closed.</summary>
-        public PlacedBuilding ShownBuilding => _shownBuilding;
 
         /// <summary>
         /// Remembers what to offer and where to look. The layout is found in <see cref="Start"/>,
