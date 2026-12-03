@@ -2,7 +2,7 @@
 
 **W jednym zdaniu:** wszystkie surowce kolonii leżą w jednym wspólnym magazynie, w którym każdy surowiec ma własną pojemność; magazyn przyjmuje tylko tyle, ile się zmieści, i wydaje koszt w całości albo wcale.
 
-**Stan:** magazyn powstaje przy starcie gry i dostaje zapas startowy. Stawianie budynków płaci z niego koszt budowy (zob. 05). Jego zawartość widać w HUD (zob. 08).
+**Stan:** magazyn powstaje przy starcie gry i dostaje zapas startowy. Stawianie budynków płaci z niego koszt budowy (zob. 05). Jego zawartość widać w HUD (zob. 08). Każdy postawiony silos zwiększa pojemność przedmiotów.
 
 ## Po co nam to
 
@@ -17,7 +17,7 @@ Z magazynu będą korzystać prawie wszystkie systemy: stawianie budynków (kosz
 ## Jak to działa
 
 1. **Jedna pula.** Magazyn zna wszystkie surowce z bazy danych gry (zob. 06) i dla każdego pamięta jedną liczbę całkowitą: ile sztuk leży w magazynie. Na początku wszystkie są zerami.
-2. **Pojemność surowca.** Każdy surowiec ma własną pojemność, niezależną od innych. Przykład: żelazo mieści się do 500 sztuk, a stal do 400. Pełny magazyn żelaza nie zabiera miejsca stali. Silos (zadanie T03b) zwiększy pojemność każdego przedmiotu (kategoria `Item`, zob. 06) o tę samą stałą wartość.
+2. **Pojemność surowca.** Każdy surowiec ma własną pojemność, niezależną od innych. Przykład: żelazo mieści się do 500 sztuk, a stal do 400. Pełny magazyn żelaza nie zabiera miejsca stali. Do tego każdy stojący silos zwiększa pojemność każdego przedmiotu (kategoria `Item`, zob. 06) o tę samą stałą wartość; opisuje to podrozdział „Premia do pojemności (silosy)” poniżej.
 3. **Dodawanie.** `Add(surowiec, ilość)` wkłada tyle, ile mieści się w wolnym miejscu tego surowca, i zwraca nadmiar, czyli sztuki, które się nie zmieściły. Przykład: w magazynie jest 180 wody na 200 miejsc, dodajemy 25, więc wchodzi 20, a `Add` zwraca 5. Co zrobić z nadmiarem (zmarnować go czy wstrzymać produkcję), zdecyduje produkcja w zadaniu T06.
 4. **Sprawdzanie kosztu.** `CanAfford(koszt)` odpowiada, czy w magazynie jest każdy surowiec z listy w wymaganej ilości. Niczego nie zmienia, więc stawianie budynków pyta o to w każdej klatce, żeby pokolorować podgląd (zob. 05).
 5. **Wydawanie „wszystko albo nic”.** `TryRemove(koszt)` najpierw sprawdza całą listę. Jeśli czegokolwiek brakuje, zwraca `false` i niczego nie zabiera. Jeśli wszystko jest, zabiera każdą pozycję i zwraca `true`. Przykład: fabryka kosztuje 30 żelaza i 10 stali, a mamy 100 żelaza i 4 stali. `TryRemove` zwraca `false`, a w magazynie dalej jest 100 żelaza.
@@ -28,16 +28,30 @@ Z magazynu będą korzystać prawie wszystkie systemy: stawianie budynków (kosz
 10. **Więcej niż pojemność po wczytaniu.** Jeśli zapis ma więcej danego surowca, niż obecnie mieści magazyn (np. projektant zmniejszył pojemność), `Restore` zostawia zapisaną ilość. Gracz niczego nie traci, a `Add` po prostu nie przyjmie więcej tego surowca, dopóki jego ilość nie spadnie poniżej pojemności.
 11. **Błędy programisty.** Nieznany surowiec, ujemna ilość albo ten sam surowiec dwa razy w jednym koszcie oznaczają błąd w kodzie, a nie sytuację w grze. Wtedy magazyn rzuca wyjątek z opisem, zamiast po cichu zgadywać, co miało się stać. Natomiast „za mało surowców” to zwykła sytuacja w grze, więc `TryRemove` zwraca wtedy `false`.
 
+### Premia do pojemności (silosy)
+
+GDD (rozdział 7) mówi, że każdy silos zwiększa pojemność magazynu dla przedmiotów o stałą wartość.
+
+- **Skąd się bierze liczba.** Każdy typ budynku ma w danych pole `ItemCapacityBonus`, czyli premię do pojemności (zob. 06). Silos ma 200, pozostałe budynki 0. Kod nigdzie nie sprawdza, czy budynek „jest silosem”; liczy się tylko to pole. Gdyby inny budynek też miał powiększać magazyn, wystarczy wpisać mu liczbę w Inspectorze.
+- **Jak liczy magazyn.** `GlobalStorage` pamięta jedną liczbę: łączną premię dla przedmiotów. Pojemność przedmiotu to wartość z `StorageSettings.asset` plus ta premia. Żywności, wody i energii premia nie dotyczy. Przykład: żelazo mieści 500, a stal 400. Po postawieniu dwóch silosów żelazo mieści 900, a stal 800; woda dalej 200.
+- **Kto zmienia premię.** Rejestr budynków (`BuildingRegistry`, zob. 05). Gdy budynek staje, rejestr wywołuje `AddItemCapacityBonus` z premią tego budynku, a gdy budynek znika, `RemoveItemCapacityBonus`. Stawianie, usuwanie i wczytywanie zapisu przechodzą przez te same dwa miejsca, więc premia zawsze odpowiada budynkom, które naprawdę stoją.
+- **Komunikat o zmianie pojemności.** Po każdej zmianie premii magazyn wysyła przez szynę zdarzeń komunikat `StorageCapacityChanged` (surowiec i jego nowa pojemność), po jednym dla każdego przedmiotu. HUD od razu pokazuje nową pojemność (zob. 08).
+- **Rozebranie silosu przy pełnym magazynie.** Jeśli po usunięciu silosu w magazynie jest więcej, niż mieści nowa pojemność, ilość zostaje (decyzja z 3 grudnia 2026). Przykład: stoją dwa silosy, w magazynie jest 850 żelaza na 900 miejsc. Gracz usuwa jeden silos: pojemność spada do 700, a żelaza dalej jest 850. `Add` nie przyjmie więcej żelaza, dopóki jego ilość nie spadnie poniżej 700. To ta sama zasada co przy wczytaniu zapisu (punkt 10).
+- **Premia nie trafia do zapisu gry.** Wynika z budynków, które stoją, a budynki są w zapisie (zob. 05). Przy wczytaniu rejestr najpierw usuwa stare budynki (premia spada do 0), a potem stawia zapisane (premia rośnie o ich wartości). Gdyby premia była zapisana osobno, mogłaby przestać zgadzać się z budynkami.
+- **Błędy programisty.** Ujemna premia albo zdjęcie większej premii, niż dodano, rzuca wyjątek. W poprawnej grze to się nie zdarza, bo sprawdzanie danych (zob. 06) nie przepuszcza ujemnej wartości.
+
 ### Wartości zastępcze
 
-Pojemność: żelazo 500, stal 400, żywność 200, woda 200, energia 1000. Zapas startowy: 100 żelaza, 20 stali, 50 żywności, 50 wody, 0 energii. Przy obecnych kosztach (zob. 06) wystarcza to na kilka budynków, potem surowców zabraknie; ręczne sprawdzenie w dokumencie 05 korzysta właśnie z tego. Wszystkie liczby są w `StorageSettings.asset` i można je zmienić w Inspectorze bez programisty.
+Pojemność: żelazo 500, stal 400, żywność 200, woda 200, energia 1000. Zapas startowy: 100 żelaza, 20 stali, 50 żywności, 50 wody, 0 energii. Przy obecnych kosztach (zob. 06) wystarcza to na kilka budynków, potem surowców zabraknie; ręczne sprawdzenie w dokumencie 05 korzysta właśnie z tego. Wszystkie liczby są w `StorageSettings.asset` i można je zmienić w Inspectorze bez programisty. Premia silosu: 200 dla każdego przedmiotu, w `Assets/_Project/Data/Buildings/Silo.asset`.
 
 ### Najważniejsze klasy
 
 | Klasa | Zadanie |
 | --- | --- |
-| `GlobalStorage` | Magazyn: `GetAmount`, `GetCapacity`, `GetFreeSpace`, `CanAfford`, `TryRemove`, `Add`, `AddStartingStock`, `CaptureState`, `Restore`. Zwykła klasa C#, bez Unity. |
+| `GlobalStorage` | Magazyn: `GetAmount`, `GetCapacity`, `GetFreeSpace`, `CanAfford`, `TryRemove`, `Add`, `AddItemCapacityBonus`, `RemoveItemCapacityBonus`, `AddStartingStock`, `CaptureState`, `Restore`. Zwykła klasa C#, bez Unity. |
 | `StoredAmountChanged` | Komunikat szyny zdarzeń: surowiec i jego nowa ilość. |
+| `StorageCapacityChanged` | Komunikat szyny zdarzeń: surowiec i jego nowa pojemność. |
+| `BuildingRegistry` (w `Colony.Building`) | Dodaje premię budynku przy stawianiu i wczytywaniu, a zdejmuje ją przy usuwaniu (zob. 05). |
 | `GlobalStorageState` | Zawartość magazynu w jednej chwili, do zapisu gry. |
 | `StorageSettings` | Plik danych: pojemność każdego surowca i zapas startowy, oraz `Validate()`. **Create > Colony > Storage Settings**. |
 | `ResourceAmountListCheck` | Wspólne sprawdzanie list „surowiec i ilość” dla kosztów budowy, pojemności i zapasu startowego. |
@@ -55,21 +69,29 @@ Pojemność: żelazo 500, stal 400, żywność 200, woda 200, energia 1000. Zapa
 | HUD sprawdza magazyn w każdej klatce | Działałoby, ale byłoby niepotrzebną pracą co klatkę. Komunikat przychodzi tylko wtedy, gdy coś się zmieni. |
 | Liczby zmiennoprzecinkowe (np. 9,5 wody) | Liczby całkowite są dokładne, a sztuki materiału i tak są całe. Energia produkowana co tick może później wymagać ułamków; zdecydujemy o tym w zadaniu T05. |
 | Przycinanie do pojemności przy wczytaniu | Gracz po cichu straciłby surowce. Zostawiamy zapisane ilości i po prostu nie przyjmujemy więcej. |
+| Magazyn liczy silosy albo sprawdza identyfikator `silo` | Magazyn musiałby wiedzieć, czym jest silos, a tekst jako warunek w kodzie łatwo zepsuć literówką. Pole w danych budynku działa dla każdego budynku bez zmian w kodzie. |
+| Premia w pliku `StorageSettings` z odwołaniem do pliku silosu | Wszystkie liczby magazynu byłyby w jednym pliku, ale silos stałby się wyjątkiem w kodzie. Zespół wybrał pole na budynku (3 grudnia 2026). |
+| Premia zapisywana w stanie magazynu | Ta sama informacja byłaby w zapisie dwa razy (budynki i premia) i mogłaby się nie zgadzać. Liczymy ją z budynków. |
+| Wyrzucenie nadmiaru albo zakaz rozbiórki silosu przy pełnym magazynie | Wyrzucenie zabrałoby graczowi surowce bez ostrzeżenia. Zakaz wymagałby nowego komunikatu dla gracza. Zostawienie ilości jest najprostsze i zgodne z zasadą wczytywania. |
+| Magazyn sam słucha zdarzeń rejestru budynków | Moduł magazynu (`Colony.Economy`) nie może znać modułu budynków (`Colony.Building`), bo to budynki zależą od magazynu, a nie odwrotnie (zob. 02). Dlatego to rejestr woła magazyn. |
 | **Jedna pula, osobna pojemność każdego surowca, wydawanie „wszystko albo nic”, komunikaty o zmianach (wybrane)** | Proste zasady, zgodne z GDD, łatwe do przetestowania i do wyjaśnienia graczowi. |
 
 ## Gdzie to jest w projekcie
 
-- `Assets/_Project/Scripts/Economy/`: `GlobalStorage`, `StoredAmountChanged`, `GlobalStorageState`.
+- `Assets/_Project/Scripts/Economy/`: `GlobalStorage`, `StoredAmountChanged`, `StorageCapacityChanged`, `GlobalStorageState`.
+- `Assets/_Project/Scripts/Building/BuildingRegistry.cs`: dodaje i zdejmuje premię do pojemności.
+- `Assets/_Project/Data/Buildings/Silo.asset`: premia silosu (pole Item Capacity Bonus).
 - `Assets/_Project/Scripts/Data/`: `StorageSettings`, `ResourceAmountListCheck`.
 - `Assets/_Project/Data/StorageSettings.asset`: pojemności i zapas startowy, przypisane do `Game Bootstrap` w `Main.unity`.
 - `Assets/_Project/Scripts/Game/GameBootstrap.cs`: tworzy magazyn.
-- `Assets/_Project/Tests/EditMode/Economy/GlobalStorageTests.cs`, `Assets/_Project/Tests/EditMode/Data/StorageSettingsTests.cs`, `Assets/_Project/Tests/EditMode/Project/ProjectSetupTests.cs`: testy.
+- `Assets/_Project/Tests/EditMode/Economy/GlobalStorageTests.cs`, `Assets/_Project/Tests/EditMode/Data/StorageSettingsTests.cs`, `Assets/_Project/Tests/EditMode/Project/ProjectSetupTests.cs`, `Assets/_Project/Tests/EditMode/Building/BuildingRegistryTests.cs`: testy.
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), 60 dla tego dokumentu (221 w całym projekcie):
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 80 dla tego dokumentu (340 w całym projekcie):
 
-- `GlobalStorageTests` (42): nowy magazyn jest pusty; magazyn nie powstanie, gdy surowiec nie ma pojemności; dodawanie z wolnym miejscem, dokładnie do pojemności i ponad nią (nadmiar wraca); pełne żelazo nie blokuje stali; wolne miejsce to pojemność minus ilość; `CanAfford` przy nadmiarze, dokładnie wystarczającej ilości, braku jednej sztuki i pustym koszcie; `TryRemove` zabiera wszystko albo nic i wtedy nie wysyła komunikatów; komunikat ma właściwy surowiec i nową ilość, a dodanie 0 lub do pełnego surowca nie wysyła żadnego; zapas startowy; zapis i wczytanie dają te same ilości; wczytanie ponad pojemność zostawia ilość; błędne dane (nieznany surowiec, ujemna ilość, powtórzony surowiec, brak argumentu) rzucają wyjątek i niczego nie zmieniają.
+- `GlobalStorageTests` (54): nowy magazyn jest pusty; magazyn nie powstanie, gdy surowiec nie ma pojemności; dodawanie z wolnym miejscem, dokładnie do pojemności i ponad nią (nadmiar wraca); pełne żelazo nie blokuje stali; wolne miejsce to pojemność minus ilość; `CanAfford` przy nadmiarze, dokładnie wystarczającej ilości, braku jednej sztuki i pustym koszcie; `TryRemove` zabiera wszystko albo nic i wtedy nie wysyła komunikatów; komunikat ma właściwy surowiec i nową ilość, a dodanie 0 lub do pełnego surowca nie wysyła żadnego; zapas startowy; zapis i wczytanie dają te same ilości; wczytanie ponad pojemność zostawia ilość; błędne dane (nieznany surowiec, ujemna ilość, powtórzony surowiec, brak argumentu) rzucają wyjątek i niczego nie zmieniają; premia do pojemności podnosi pojemność każdego przedmiotu i nie zmienia innych kategorii, dwie premie się sumują, po premii do pełnego przedmiotu da się dołożyć, każda zmiana wysyła jeden komunikat na przedmiot (premia 0 żadnego), zdjęcie premii przywraca pojemność bazową i zostawia zapas ponad nową pojemnością, a ujemna premia i zdjęcie większej premii, niż dodano, rzucają wyjątek.
+- `BuildingRegistryTests` (8 dla tego dokumentu): postawienie silosu podnosi pojemność, dwa silosy podnoszą ją dwa razy; budynek bez premii i odrzucone postawienie jej nie zmieniają; usunięcie silosu ją obniża; wczytanie zapisu liczy premię tylko z wczytanych budynków, także gdy wcześniej stały inne, a błędny zapis jej nie zmienia.
 - `StorageSettingsTests` (17): każdy surowiec ma własną pojemność; brak pojemności i brak surowca rzucają wyjątek; poprawne dane nie dają problemów; surowiec bez pojemności, pojemność 0 i ujemna, powtórzona pojemność, pozycja zapasu bez surowca, surowiec spoza bazy, powtórzony surowiec w zapasie, ilość 0 i zapas większy niż pojemność dają po jednym problemie; zapas równy pojemności jest poprawny.
 - `ProjectSetupTests.StorageSettingsAsset_ProjectData_IsValidForTheGameDatabase`: prawdziwy plik `StorageSettings.asset` istnieje i pasuje do bazy danych gry.
 
@@ -77,13 +99,20 @@ Sprawdzenie ręczne:
 
 1. Otwórz `Main.unity` i wciśnij Play. Konsola jest pusta. HUD w lewym górnym rogu pokazuje zapas startowy z pojemnościami, np. „Iron 100 / 500” (zob. 08).
 2. Zaznacz `Assets/_Project/Data/StorageSettings.asset` i na liście Capacity Array ustaw wodzie (Water) 10. Wciśnij Play: konsola pokaże błąd „the starting stock holds 50 'Water', more than its capacity of 10”, a gra nie wystartuje. Przywróć 200.
-3. Przeczytaj test `TryRemove_OneResourceShort_ReturnsFalseAndRemovesNothing` w `GlobalStorageTests.cs`: pokazuje zasadę „wszystko albo nic” na liczbach.
+3. Wciśnij Play i postaw silos (klawisz 1): wiersze żelaza i stali w HUD zmieniają się na „90 / 700” i „20 / 600”, a żywność, woda i energia zostają bez zmian. Usuń silos prawym przyciskiem myszy: pojemności wracają do 500 i 400, a żelaza zostaje 90, bo usunięcie niczego nie zwraca.
+4. Przeczytaj test `TryRemove_OneResourceShort_ReturnsFalseAndRemovesNothing` w `GlobalStorageTests.cs`: pokazuje zasadę „wszystko albo nic” na liczbach.
 
 ## Pytania, które mogą paść
 
 **Dlaczego magazyn jest jeden dla całej kolonii?** Tak zakłada projekt gry (GDD, rozdział 7): nie ma transportu, a gracz zarządza ekonomią, nie logistyką. Jedna pula jest też łatwa do pokazania na pasku surowców.
 
-**Dlaczego każdy surowiec ma osobną pojemność, a nie jedną wspólną na przedmioty?** Taką decyzję podjął zespół (1 grudnia 2026). Gracz widzi przy każdym surowcu jego własny limit, a zapełnienie jednego nie blokuje innych. Silos zwiększy limit każdego przedmiotu.
+**Dlaczego każdy surowiec ma osobną pojemność, a nie jedną wspólną na przedmioty?** Taką decyzję podjął zespół (1 grudnia 2026). Gracz widzi przy każdym surowcu jego własny limit, a zapełnienie jednego nie blokuje innych. Silos zwiększa limit każdego przedmiotu o tyle samo.
+
+**Czy silos zwiększa też miejsce na żywność, wodę albo energię?** Nie. GDD mówi tylko o przedmiotach. Jak rośnie pojemność żywności, wody i energii, to wciąż otwarte pytanie.
+
+**Co się stanie, gdy gracz rozbierze silos, a magazyn jest pełny?** Nic nie znika. Pojemność spada, ale zapas zostaje; magazyn po prostu nie przyjmie więcej tego przedmiotu, dopóki gracz go nie zużyje poniżej nowej pojemności.
+
+**Dlaczego premii silosów nie ma w zapisie gry?** Bo wynika z budynków, które już są w zapisie. Po wczytaniu rejestr stawia budynki od nowa, a każdy silos dodaje swoją premię. Jedno źródło prawdy oznacza, że premia i budynki nie mogą się rozjechać.
 
 **Co się dzieje, gdy surowiec jest pełny?** `Add` przyjmuje tyle, ile się zmieści, i zwraca resztę. Nic nie znika po cichu: ten, kto dodaje, wie, ile się nie zmieściło. Co zrobi z nadmiarem fabryka albo wiertło, zdecydujemy przy produkcji (T06).
 

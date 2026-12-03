@@ -15,7 +15,7 @@ Przepisy, złoża i nowe pola budynku opisujemy już teraz, przed regułami, kt�
 ## Jak to działa
 
 1. **Surowiec.** Wszystko, co kolonia gromadzi w magazynie, to surowiec. Każdy ma swój plik danych (`ResourceDefinition`) z identyfikatorem, nazwą wyświetlaną, kategorią i ikoną (na razie pustą, bo nie ma jeszcze grafik).
-2. **Kategoria surowca.** Jest jedną z czterech: przedmioty (`Item`: materiały, części, narzędzia Tools), żywność (`Food`), woda (`Water`) i energia (`Energy`). Kategoria służy regułom, które dotyczą całego rodzaju surowców, np. silos zwiększy pojemność magazynu dla każdego przedmiotu (GDD, rozdział 7). Pojemność ma każdy surowiec osobno (zob. 07).
+2. **Kategoria surowca.** Jest jedną z czterech: przedmioty (`Item`: materiały, części, narzędzia Tools), żywność (`Food`), woda (`Water`) i energia (`Energy`). Kategoria służy regułom, które dotyczą całego rodzaju surowców, np. silos zwiększa pojemność magazynu dla każdego przedmiotu (GDD, rozdział 7). Pojemność ma każdy surowiec osobno (zob. 07).
 3. **Surowce zastępcze.** Na potrzeby prototypu istnieje pięć: żelazo (Iron) i stal (Steel) jako przedmioty oraz żywność, woda i energia. Pozostałe materiały z GDD (węgiel, miedź, krzem, ropa, elektronika, plastik, Tools) dojdą razem z produkcją i złożami.
 4. **Koszt budowy.** Każdy typ budynku (`BuildingDefinition`) ma, oprócz identyfikatora, nazwy i obrysu (zob. 05), listę kosztów. Jedna pozycja (`ResourceAmount`) to surowiec i liczba całkowita, na przykład „20 żelaza”. Koszty zastępcze: silos 10 żelaza, budynek mieszkalny 20 żelaza i 5 stali, fabryka 30 żelaza i 10 stali.
 5. **Załoga i energia.** Budynek ma też trzy liczby całkowite, każda co najmniej 0:
@@ -23,6 +23,7 @@ Przepisy, złoża i nowe pola budynku opisujemy już teraz, przed regułami, kt�
    - zużycie energii na sekundę (`EnergyUsePerSecond`): ile jednostek energii działający budynek bierze z magazynu w każdej sekundzie gry;
    - produkcja energii na sekundę (`EnergyProductionPerSecond`): ile jednostek energii budynek dodaje do magazynu w każdej sekundzie gry przy pełnej wydajności, np. panel słoneczny w pełnym słońcu.
    Zużycie i produkcja to dwa osobne pola, a nie jedna liczba ze znakiem, bo niektóre budynki mogą robić jedno i drugie. Wartości zastępcze: silos 0 załogi i 0 energii, budynek mieszkalny 0 załogi i 1 jednostka energii na sekundę, fabryka 2 osoby załogi i 2 jednostki energii na sekundę. Żaden z trzech budynków nie produkuje energii.
+   **Premia do pojemności.** Pole `ItemCapacityBonus` (w Inspectorze w grupie Storage, co najmniej 0) mówi, o ile stojący budynek zwiększa pojemność magazynu dla każdego przedmiotu. Silos ma 200 (wartość zastępcza), pozostałe budynki 0. Jak magazyn z tego korzysta, opisuje dokument 07.
 6. **Poziom budynku i koszt ulepszenia.** Każdy budynek po postawieniu ma poziom 1. Pole `MaxLevel` mówi, czy da się go ulepszyć: 1 oznacza „nie”, 2 oznacza „tak, do poziomu 2” (GDD, rozdział 5: ulepszenia tylko do poziomu 2). Budynek z poziomem maksymalnym 2 ma listę kosztów ulepszenia (`UpgradeCost`), zbudowaną tak samo jak koszt budowy. Wartości zastępcze: silos 1 (GDD nie mówi o ulepszaniu silosu), budynek mieszkalny 2 z kosztem 20 żelaza i 10 stali, fabryka 2 z kosztem 30 żelaza i 20 stali.
 7. **Gdzie budynek może stać.** Dwa pola:
    - wymagane złoże (`RequiredDeposit`): rodzaj złoża, na którym budynek musi stać, np. wiertnica na złożu żelaza (GDD, rozdział 3). Puste pole znaczy „bez złoża”;
@@ -54,7 +55,7 @@ Przepisy, złoża i nowe pola budynku opisujemy już teraz, przed regułami, kt�
 | `ResourceAmount` | Jedna pozycja listy: surowiec i liczba całkowita. Używana w kosztach budowy i ulepszenia, w wejściach i wyjściach przepisów, a także w pojemnościach i zapasie startowym magazynu (zob. 07). |
 | `DepositDefinition` | Plik danych jednego rodzaju złoża: identyfikator, nazwa, wydobywany surowiec. **Create > Colony > Deposit Definition**. |
 | `RecipeDefinition` | Plik danych jednego przepisu: identyfikator, nazwa, wejścia, wyjścia, czas w sekundach. **Create > Colony > Recipe Definition**. |
-| `BuildingDefinition` | Plik danych jednego typu budynku: identyfikator, nazwa, obrys, koszt budowy, załoga, energia, poziom maksymalny, koszt ulepszenia, wymagane złoże, stawianie poza kopułą. |
+| `BuildingDefinition` | Plik danych jednego typu budynku: identyfikator, nazwa, obrys, koszt budowy, załoga, energia, premia do pojemności, poziom maksymalny, koszt ulepszenia, wymagane złoże, stawianie poza kopułą. |
 | `GameDatabase` | Listy wszystkich surowców, złóż, przepisów i budynków oraz `Validate()`. **Create > Colony > Game Database**. |
 | `BuildingDefinitionCheck` | Sprawdzanie jednego budynku (wszystko oprócz identyfikatora i nazwy). Wydzielone z `GameDatabase`, żeby ta klasa pozostała krótka. |
 | `ResourceAmountListCheck` | Sprawdzanie jednej listy ilości; to samo dla kosztów, przepisów i ustawień magazynu. |
@@ -87,12 +88,12 @@ Przepisy, złoża i nowe pola budynku opisujemy już teraz, przed regułami, kt�
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), 61 dla tego dokumentu (319 w całym projekcie):
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 62 dla tego dokumentu (340 w całym projekcie):
 
 - `GameDatabaseTests` (22): poprawne dane i pusta baza nie dają problemów; każdy rodzaj błędu surowca i budynku (pusta pozycja, pusty identyfikator, w tym sam odstęp i brak wartości, powtórzony identyfikator surowca i budynku, obrys 0 i mniejszy, koszt bez surowca, ilość 0 i ujemna, surowiec spoza bazy, ten sam surowiec dwa razy w jednym koszcie) daje dokładnie jeden problem z właściwym opisem; ilość 1 jest poprawna; ten sam identyfikator surowca i budynku jest dozwolony; ten sam surowiec w kosztach dwóch budynków jest dozwolony; kilka błędów naraz daje kilka opisów.
 - `GameDatabaseDepositTests` (7): poprawne złoże nie daje problemów; pusta pozycja, pusty i powtórzony identyfikator, złoże bez surowca i złoże z surowcem spoza bazy dają po jednym problemie; dwa złoża tego samego surowca są dozwolone.
 - `GameDatabaseRecipeTests` (17): poprawny przepis nie daje problemów; pusta pozycja, pusty i powtórzony identyfikator, czas 0, ujemny, „nie liczba” i nieskończony, brak wejść, brak wyjść, ilość wejścia 0 i wyjście spoza bazy dają po jednym problemie; bardzo krótki dodatni czas (0,001 s i 0,1 s) jest poprawny; ten sam identyfikator przepisu i surowca jest dozwolony; ten sam surowiec na wejściu i wyjściu jest dozwolony.
-- `GameDatabaseBuildingRulesTests` (13): nowy budynek z wartościami domyślnymi (poziom 1, pod kopułą) jest poprawny; budynek ze wszystkimi polami ustawionymi poprawnie też; ujemna załoga, ujemne zużycie i ujemna produkcja energii, poziom 0, 3 i −1, poziom 2 bez kosztu ulepszenia, poziom 1 z kosztem ulepszenia, ilość 0 w koszcie ulepszenia, surowiec spoza bazy w koszcie ulepszenia i wymagane złoże spoza bazy dają po jednym problemie.
+- `GameDatabaseBuildingRulesTests` (14): nowy budynek z wartościami domyślnymi (poziom 1, pod kopułą) jest poprawny; budynek ze wszystkimi polami ustawionymi poprawnie też; ujemna załoga, ujemne zużycie i ujemna produkcja energii, ujemna premia do pojemności, poziom 0, 3 i −1, poziom 2 bez kosztu ulepszenia, poziom 1 z kosztem ulepszenia, ilość 0 w koszcie ulepszenia, surowiec spoza bazy w koszcie ulepszenia i wymagane złoże spoza bazy dają po jednym problemie.
 - `ProjectSetupTests` (2 dla tego dokumentu): prawdziwy plik `GameDatabase.asset` z projektu istnieje, nie ma problemów i zawiera co najmniej jeden budynek, jeden przepis i jedno złoże. Popsute dane wychodzą więc na jaw w testach, nawet bez wciskania Play.
 
 Sprawdzenie ręczne:

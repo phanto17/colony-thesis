@@ -24,7 +24,7 @@ Each document answers the same questions, in this order:
 | 04 | [Packages and main scene](04-packages-and-main-scene.md) | Packages in use, input setting, main scene, `GameBootstrap` as the single entry point, day length in data |
 | 05 | [Grid and building placement](05-grid-and-building-placement.md) | Hidden square grid, footprints, snapping, overlap check, one build level for all buildings, taking the build cost, removing buildings, state for saving, Cinemachine camera |
 | 06 | [Game data: resources, buildings, recipes, deposits and the game database](06-game-data.md) | Resources and their categories, build and upgrade costs, building crew and energy, max level, factory recipes, kinds of deposit, the game database and checking the data before the start |
-| 07 | [Global storage](07-global-storage.md) | One pool of resources, a separate capacity for every resource, overflow, "all or nothing" spending, starting stock, state for saving |
+| 07 | [Global storage](07-global-storage.md) | One pool of resources, a separate capacity for every resource, capacity bonus from silos, overflow, "all or nothing" spending, starting stock, state for saving |
 | 08 | [Player interface](08-player-interface.md) | UI Toolkit, layout in UXML and look in USS, scaling to the screen, the building picker bar, clicks on the bar that do not reach the world, the HUD with day, hour and resources |
 
 New documents are added as systems are built (energy, production, colonists, saving, weather, dome, grass, raids, expeditions, tutorial).
@@ -37,6 +37,7 @@ New documents are added as systems are built (energy, production, colonists, sav
 | Build cost | The list of resources and amounts that must be spent to place a building, e.g. 20 Iron and 5 Steel. |
 | Build level | The single height at which every building stands, whatever the terrain below looks like. |
 | Building level | How far a building is developed: 1 when placed, 2 after an upgrade. Not every building can be upgraded; its max level (1 or 2) says so. In code: level, `MaxLevel`. |
+| Capacity bonus | The amount by which a standing building raises the storage capacity for every item. The silo has one (200, a placeholder value); other buildings have 0. When the building goes, the bonus goes too. In code: `ItemCapacityBonus`. |
 | Commit | A saved snapshot of changes in git, with a message describing them. |
 | Crew | The number of colonists that must be assigned to a building for it to work (GDD, section 6). In code: `CrewRequired`. |
 | Damping | Smoothing of the camera's movement: instead of jumping to a new place, the camera reaches it smoothly within a fraction of a second. |
@@ -64,7 +65,7 @@ New documents are added as systems are built (energy, production, colonists, sav
 | Ray | An imaginary straight line from the camera through the mouse pointer, used to find what the player points at. |
 | Recipe | A description of one item the factory can make: what it takes from storage (inputs), what it puts into storage (outputs) and how many game seconds it takes. In code: `RecipeDefinition`. |
 | Resource | Anything the colony keeps in storage: items (e.g. Iron, Steel), food, water and energy. |
-| Resource category | The kind of resource: items, food, water or energy. Rules for a whole kind use it, e.g. a silo will raise the capacity of every item. |
+| Resource category | The kind of resource: items, food, water or energy. Rules for a whole kind use it, e.g. a silo raises the capacity of every item. |
 | Save state | A copy of one system's data at one moment, from which the system can be put back when a game is loaded, e.g. the list of placed buildings or the contents of storage. Restoring checks the whole state first and changes nothing on an error. In code: classes ending in `State`, e.g. `BuildingRegistryState`, and the methods `CaptureState` and `Restore`. |
 | Scene | A Unity file holding the objects of one place in the game (camera, light, ground, game objects). Our game has one main scene, `Main.unity`. |
 | ScriptableObject | A Unity asset that stores data (e.g. a building's cost) editable in the Inspector. |

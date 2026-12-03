@@ -40,7 +40,7 @@ Example with costs: at the start storage holds 100 Iron and 20 Steel, and a Resi
 | `BuildGridGeometry` | Converts metres to cells (snapping, the cell under a point) and cells back to metres. |
 | `BuildGrid` | Remembers which building covers each cell; answers allowed / outside the grid / occupied; takes and frees a building's cells. |
 | `PlacementResult` | The answer to "may the building stand here?": allowed, outside the grid, occupied, not enough resources. |
-| `BuildingRegistry` | The list of placed buildings; the only way to add or remove one; takes the cost from storage (`GlobalStorage`) when placing; raises `OnBuildingPlaced` and `OnBuildingRemoved`; copies and restores its state. |
+| `BuildingRegistry` | The list of placed buildings; the only way to add or remove one; takes the cost from storage (`GlobalStorage`) when placing; adds a building's capacity bonus to storage when the building is placed and takes it away when the building goes (a silo, see 07); raises `OnBuildingPlaced` and `OnBuildingRemoved`; copies and restores its state. |
 | `PlacedBuilding` | One building on the grid: its type and its cells. |
 | `BuildingRegistryState`, `PlacedBuildingState` | State for a saved game: the list of buildings, each as a type and a corner cell. |
 
@@ -100,11 +100,11 @@ Why the cell size and the build level are in a data asset and not in the code: t
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 95 in total:
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 103 in total:
 
 - `BuildGridGeometryTests`: snapping for odd and even footprints, a pointer exactly on a cell border, a pointer outside the grid, and that the snapped centre is never more than half a cell from the pointer; the cell under a point, also on a cell border and outside the grid.
 - `BuildGridTests`: a footprint touching the grid edge is allowed, one cell past it is refused; overlapping one taken cell is refused; standing next to a building is allowed; vacating a building frees exactly its cells, and vacating a building that does not stand there is an error; finding the building on a taken cell, a free cell and a cell outside the grid.
-- `BuildingRegistryTests`: placing adds the building, raises the event once and takes the cost exactly once; with a cost equal to what storage holds the building is placed and storage is empty; one unit short and the building is not placed and nothing changes; a second building on the same cells is refused and takes no cost; a spot that is both occupied and too expensive answers "occupied"; a building is found from any of its cells; removing frees the cells, raises the event once and gives nothing back; removing the same building twice, or a building from another registry, is an error; a copied state restored into a new registry gives the same buildings without taking the cost; a state with overlapping buildings, a building outside the grid or an empty entry is rejected and changes nothing.
+- `BuildingRegistryTests`: placing adds the building, raises the event once and takes the cost exactly once; with a cost equal to what storage holds the building is placed and storage is empty; one unit short and the building is not placed and nothing changes; a second building on the same cells is refused and takes no cost; a spot that is both occupied and too expensive answers "occupied"; a building is found from any of its cells; removing frees the cells, raises the event once and gives nothing back; removing the same building twice, or a building from another registry, is an error; a copied state restored into a new registry gives the same buildings without taking the cost; a state with overlapping buildings, a building outside the grid or an empty entry is rejected and changes nothing; placing, removing and loading a silo changes storage capacity by its bonus (details in 07).
 - `GridAreaTests`: a footprint with zero or negative size is rejected.
 
 The scene part (pointer, preview, removing, bar, camera) has no automated tests; it is checked by hand:

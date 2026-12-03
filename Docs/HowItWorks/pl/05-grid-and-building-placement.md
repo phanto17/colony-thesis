@@ -40,7 +40,7 @@ Przykład z kosztem: na starcie magazyn ma 100 żelaza i 20 stali, a budynek mie
 | `BuildGridGeometry` | Przelicza metry na komórki (przyciąganie do siatki, komórka pod punktem) i komórki z powrotem na metry. |
 | `BuildGrid` | Pamięta, który budynek zajmuje każdą komórkę; odpowiada: dozwolone / poza siatką / zajęte; zajmuje i zwalnia komórki budynku. |
 | `PlacementResult` | Odpowiedź na pytanie „czy budynek może tu stanąć?”: dozwolone, poza siatką, zajęte, brak surowców. |
-| `BuildingRegistry` | Lista postawionych budynków; jedyny sposób dodania i usunięcia budynku; przy stawianiu pobiera koszt z magazynu (`GlobalStorage`); wywołuje `OnBuildingPlaced` i `OnBuildingRemoved`; kopiuje i odtwarza stan. |
+| `BuildingRegistry` | Lista postawionych budynków; jedyny sposób dodania i usunięcia budynku; przy stawianiu pobiera koszt z magazynu (`GlobalStorage`); dodaje do magazynu premię do pojemności budynku, gdy budynek staje, i zdejmuje ją, gdy znika (silos, zob. 07); wywołuje `OnBuildingPlaced` i `OnBuildingRemoved`; kopiuje i odtwarza stan. |
 | `PlacedBuilding` | Jeden budynek na siatce: jego typ i jego komórki. |
 | `BuildingRegistryState`, `PlacedBuildingState` | Stan do zapisu gry: lista budynków, każdy jako typ i komórka narożnika. |
 
@@ -100,11 +100,11 @@ Dlaczego rozmiar komórki i poziom zabudowy są w zasobie z danymi, a nie w kodz
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), łącznie 95:
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), łącznie 103:
 
 - `BuildGridGeometryTests`: przyciąganie dla obrysów nieparzystych i parzystych, wskaźnik dokładnie na granicy komórek, wskaźnik poza siatką oraz to, że przyciągnięty środek nigdy nie leży dalej niż pół komórki od wskaźnika; komórka pod punktem, także na granicy komórek i poza siatką.
 - `BuildGridTests`: obrys dotykający krawędzi siatki jest dozwolony, a wysunięty o jedną komórkę dalej jest odrzucany; nachodzenie na jedną zajętą komórkę jest odrzucane; stanie tuż obok budynku jest dozwolone; zwolnienie budynku zwalnia dokładnie jego komórki, a próba zwolnienia budynku, który tam nie stoi, jest błędem; wyszukanie budynku w komórce zajętej, wolnej i poza siatką.
-- `BuildingRegistryTests`: postawienie dodaje budynek, wywołuje zdarzenie jeden raz i pobiera koszt dokładnie raz; przy koszcie równym zawartości magazynu budynek staje, a magazyn jest pusty; gdy brakuje jednej sztuki, budynek nie staje i nic się nie zmienia; drugi budynek na tych samych komórkach jest odrzucany i nie pobiera kosztu; miejsce zajęte i zarazem za drogie daje odpowiedź „zajęte”; budynek da się znaleźć po każdej jego komórce; usunięcie zwalnia komórki, wywołuje zdarzenie jeden raz i niczego nie oddaje; usunięcie tego samego budynku drugi raz albo budynku z innego rejestru jest błędem; skopiowany stan odtworzony w nowym rejestrze daje te same budynki bez pobierania kosztu; stan z nachodzącymi budynkami, z budynkiem poza siatką albo z pustym wpisem jest odrzucany i niczego nie zmienia.
+- `BuildingRegistryTests`: postawienie dodaje budynek, wywołuje zdarzenie jeden raz i pobiera koszt dokładnie raz; przy koszcie równym zawartości magazynu budynek staje, a magazyn jest pusty; gdy brakuje jednej sztuki, budynek nie staje i nic się nie zmienia; drugi budynek na tych samych komórkach jest odrzucany i nie pobiera kosztu; miejsce zajęte i zarazem za drogie daje odpowiedź „zajęte”; budynek da się znaleźć po każdej jego komórce; usunięcie zwalnia komórki, wywołuje zdarzenie jeden raz i niczego nie oddaje; usunięcie tego samego budynku drugi raz albo budynku z innego rejestru jest błędem; skopiowany stan odtworzony w nowym rejestrze daje te same budynki bez pobierania kosztu; stan z nachodzącymi budynkami, z budynkiem poza siatką albo z pustym wpisem jest odrzucany i niczego nie zmienia; postawienie, usunięcie i wczytanie silosu zmienia pojemność magazynu o jego premię (szczegóły w 07).
 - `GridAreaTests`: obrys o rozmiarze zerowym lub ujemnym jest odrzucany.
 
 Część działająca w scenie (wskaźnik, podgląd, usuwanie, pasek, kamera) nie ma testów automatycznych; sprawdza się ją ręcznie:
