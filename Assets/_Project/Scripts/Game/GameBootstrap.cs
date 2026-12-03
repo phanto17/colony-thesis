@@ -30,6 +30,7 @@ namespace Colony.Game
         [SerializeField] private GroundFeaturesView _groundFeaturesView;
         [SerializeField] private BuildingPickerView _buildingPicker;
         [SerializeField] private HudView _hud;
+        [SerializeField] private FactoryPanelView _factoryPanel;
 
         private PrototypeControls _controls;
         private Simulation _simulation;
@@ -88,7 +89,14 @@ namespace Colony.Game
             _placedBuildingsView.Initialize(registry, site);
             _buildingPicker.Initialize(_gameDatabase.Buildings);
             _hud.Initialize(_simulation.Calendar, storage, _gameDatabase.Resources, power, _simulation.EventBus);
-            _placementController.Initialize(_controls, site, registry, _buildingPicker, _gameDatabase.Buildings);
+            _factoryPanel.Initialize(registry, production, _gameDatabase.Recipes);
+            _placementController.Initialize(
+                _controls,
+                site,
+                registry,
+                _buildingPicker,
+                _factoryPanel,
+                _gameDatabase.Buildings);
         }
 
         private void Update()
@@ -118,7 +126,8 @@ namespace Colony.Game
                 && _placedBuildingsView != null
                 && _groundFeaturesView != null
                 && _buildingPicker != null
-                && _hud != null;
+                && _hud != null
+                && _factoryPanel != null;
         }
 
         private IReadOnlyList<string> FindDataProblems()
