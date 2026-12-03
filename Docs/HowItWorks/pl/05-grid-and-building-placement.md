@@ -115,7 +115,7 @@ Dlaczego rozmiar komórki i poziom zabudowy są w zasobie z danymi, a nie w kodz
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), 147 w folderze `Building`:
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 149 w folderze `Building`:
 
 - `BuildGridGeometryTests`: przyciąganie dla obrysów nieparzystych i parzystych, wskaźnik dokładnie na granicy komórek, wskaźnik poza siatką oraz to, że przyciągnięty środek nigdy nie leży dalej niż pół komórki od wskaźnika; komórka pod punktem, także na granicy komórek i poza siatką.
 - `BuildGridTests`: obrys dotykający krawędzi siatki jest dozwolony, a wysunięty o jedną komórkę dalej jest odrzucany; nachodzenie na jedną zajętą komórkę jest odrzucane; stanie tuż obok budynku jest dozwolone; obrys nachodzący na jedną komórkę przeszkody dostaje odpowiedź „przeszkoda”, a stanie tuż obok niej jest dozwolone; obrys poza siatką i zarazem na przeszkodzie dostaje „poza siatką”; zwolnienie budynku zwalnia dokładnie jego komórki, a próba zwolnienia budynku, który tam nie stoi, jest błędem; wyszukanie budynku w komórce zajętej, wolnej i poza siatką.

@@ -115,7 +115,7 @@ Why the cell size and the build level are in a data asset and not in the code: t
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 147 in the `Building` folder:
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 149 in the `Building` folder:
 
 - `BuildGridGeometryTests`: snapping for odd and even footprints, a pointer exactly on a cell border, a pointer outside the grid, and that the snapped centre is never more than half a cell from the pointer; the cell under a point, also on a cell border and outside the grid.
 - `BuildGridTests`: a footprint touching the grid edge is allowed, one cell past it is refused; overlapping one taken cell is refused; standing next to a building is allowed; a footprint over one obstacle cell gets the answer "obstacle", and standing next to it is allowed; a footprint both outside the grid and over an obstacle gets "outside the grid"; vacating a building frees exactly its cells, and vacating a building that does not stand there is an error; finding the building on a taken cell, a free cell and a cell outside the grid.
