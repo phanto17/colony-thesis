@@ -24,6 +24,10 @@ MonoBehaviour:
   _crewRequired: 2
   _energyUsePerSecond: 2
   _energyProductionPerSecond: 0
+  _energySource: 0
+  _itemCapacityBonus: 0
+  _productionSlotsAtLevelOne: 1
+  _productionSlotsAtLevelTwo: 2
   _maxLevel: 2
   _upgradeCostArray:
   - _resource: {fileID: 11400000, guid: 2fe9c5459b59cf047ac548400623ee4b, type: 2}
