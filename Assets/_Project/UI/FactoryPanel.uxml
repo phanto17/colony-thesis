@@ -1,0 +1,24 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="FactoryPanel.uss" />
+    <ui:VisualElement name="screen" class="factory-screen" picking-mode="Ignore">
+        <ui:VisualElement name="factory-panel" class="factory-panel">
+            <ui:VisualElement class="factory-header">
+                <ui:Label name="factory-title" class="factory-title" text="Factory · level 1" />
+                <ui:Button name="close-button" class="factory-small-button" text="×" />
+            </ui:VisualElement>
+            <ui:Label class="factory-section" text="Recipes" />
+            <ui:VisualElement name="recipe-list" class="factory-recipe-list" />
+            <ui:VisualElement class="factory-count-row">
+                <ui:Button name="fewer-button" class="factory-small-button" text="−" />
+                <ui:Label name="count-label" class="factory-count" text="1" />
+                <ui:Button name="more-button" class="factory-small-button" text="+" />
+                <ui:Button name="add-order-button" class="factory-add-button" text="Add order" />
+            </ui:VisualElement>
+            <ui:Label name="warning-label" class="factory-warning" text="" />
+            <ui:Label class="factory-section" text="Making now" />
+            <ui:VisualElement name="slot-list" class="factory-slot-list" />
+            <ui:Label class="factory-section" text="Queue" />
+            <ui:ScrollView name="order-list" class="factory-order-list" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

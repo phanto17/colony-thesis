@@ -1,0 +1,140 @@
+/* Fills the screen without catching clicks, so only the panel itself blocks the world. */
+.factory-screen {
+    flex-grow: 1;
+    align-items: flex-end;
+    justify-content: center;
+}
+
+/* Same colours as the HUD and the building picker bar. FactoryPanelView shows and hides it. */
+.factory-panel {
+    display: none;
+    width: 340px;
+    margin-right: 16px;
+    padding: 10px 14px;
+    border-radius: 6px;
+    background-color: rgba(20, 24, 30, 0.85);
+}
+
+.factory-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 6px;
+    border-bottom-width: 1px;
+    border-bottom-color: rgb(70, 80, 96);
+}
+
+.factory-title {
+    font-size: 18px;
+    -unity-font-style: bold;
+    color: rgb(230, 235, 240);
+}
+
+.factory-section {
+    margin-top: 8px;
+    margin-bottom: 2px;
+    font-size: 14px;
+    color: rgb(150, 160, 175);
+}
+
+.factory-recipe-button {
+    margin: 2px 0;
+    padding: 6px 8px;
+    -unity-text-align: middle-left;
+    font-size: 15px;
+    color: rgb(230, 235, 240);
+    background-color: rgb(50, 58, 70);
+    border-width: 2px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 4px;
+}
+
+.factory-recipe-button:hover {
+    background-color: rgb(70, 80, 96);
+}
+
+.factory-recipe-button--selected {
+    border-color: rgb(110, 200, 120);
+    background-color: rgb(45, 75, 55);
+}
+
+.factory-count-row {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 6px;
+}
+
+.factory-small-button {
+    width: 30px;
+    height: 30px;
+    margin: 0 2px;
+    font-size: 18px;
+    color: rgb(230, 235, 240);
+    background-color: rgb(50, 58, 70);
+    border-width: 0;
+    border-radius: 4px;
+}
+
+.factory-small-button:hover {
+    background-color: rgb(70, 80, 96);
+}
+
+.factory-count {
+    min-width: 36px;
+    -unity-text-align: middle-center;
+    font-size: 16px;
+    color: rgb(230, 235, 240);
+}
+
+.factory-add-button {
+    flex-grow: 1;
+    height: 30px;
+    margin-left: 8px;
+    font-size: 15px;
+    color: rgb(230, 235, 240);
+    background-color: rgb(45, 75, 55);
+    border-width: 0;
+    border-radius: 4px;
+}
+
+.factory-add-button:hover {
+    background-color: rgb(60, 100, 72);
+}
+
+/* Shown only when there is something to warn about; empty text otherwise. */
+.factory-warning {
+    margin-top: 6px;
+    font-size: 15px;
+    -unity-font-style: bold;
+    color: rgb(240, 90, 80);
+}
+
+.factory-slot-text,
+.factory-order-text {
+    font-size: 15px;
+    color: rgb(230, 235, 240);
+}
+
+.factory-order-list {
+    max-height: 180px;
+}
+
+.factory-order-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 2px 0;
+}
+
+.factory-cancel-button {
+    padding: 2px 8px;
+    font-size: 13px;
+    color: rgb(230, 235, 240);
+    background-color: rgb(90, 50, 50);
+    border-width: 0;
+    border-radius: 4px;
+}
+
+.factory-cancel-button:hover {
+    background-color: rgb(120, 60, 60);
+}
