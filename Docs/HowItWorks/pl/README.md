@@ -29,8 +29,9 @@ Nazwy klas, plików, folderów i pozycji menu Unity zostają po angielsku, bo ta
 | 07 | [Magazyn globalny](07-global-storage.md) | Jedna pula surowców, osobna pojemność każdego surowca, premia do pojemności z silosów, nadmiar, wydawanie „wszystko albo nic”, zapas startowy, stan do zapisu gry |
 | 08 | [Interfejs gracza](08-player-interface.md) | UI Toolkit, układ w UXML i wygląd w USS, skalowanie do ekranu, pasek wyboru budynku, kliknięcia w pasek, które nie trafiają w świat, HUD z dniem, godziną, surowcami i zasilaniem |
 | 09 | [Bilans energii](09-energy-balance.md) | Produkcja i zużycie energii co tick, nadwyżka do magazynu i niedobór z magazynu, brak zasilania całej kolonii i próg ponownego włączenia, panele słoneczne za dnia, turbiny według siły wiatru, cząstki energii zamiast ułamków |
+| 10 | [Kolejka produkcji](10-production-queue.md) | Kolejka zleceń każdej fabryki, miejsca produkcji zależne od poziomu, wejścia pobierane przy zaczęciu przedmiotu, czas w tickach, ścisła kolejność, czekanie na miejsce w magazynie, pauza bez zasilania, panel fabryki, stan do zapisu gry |
 
-Kolejne dokumenty powstają razem z kolejnymi systemami (produkcja, koloniści, zapis gry, pogoda, kopuła, trawa, najazdy, ekspedycje, samouczek).
+Kolejne dokumenty powstają razem z kolejnymi systemami (koloniści, zapis gry, pogoda, kopuła, trawa, najazdy, ekspedycje, samouczek).
 
 ## Słowniczek
 
@@ -49,16 +50,19 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (produkcja, koloniści, 
 | Kamera wirtualna | Opis tego, gdzie kamera ma być i jak ma patrzeć, bez rysowania obrazu. Pakiet Cinemachine co klatkę przenosi ten opis na prawdziwą kamerę. W kodzie i w scenie: `CinemachineCamera`, obiekt `Isometric Camera`. |
 | Kategoria surowca | Rodzaj surowca: przedmioty, żywność, woda albo energia. Służy regułom dla całego rodzaju, np. silos zwiększa pojemność każdego przedmiotu. |
 | Klatka | Jeden obraz narysowany na ekranie. Klatki trwają różnie długo, ticki zawsze tyle samo. |
+| Kolejka produkcji | Lista zleceń jednej fabryki, w kolejności dodania, razem z miejscami produkcji, w których powstają przedmioty. Każda fabryka ma własną. W kodzie: `ProductionQueue`. |
 | Komórka siatki | Jeden kwadrat niewidocznej siatki budowania (10 m × 10 m). |
 | Kopuła | Elektromagnetyczna kopuła ochronna nad środkiem kolonii, wytwarzana przez centrum dowodzenia (GDD, rozdział 4). Większość budynków musi stać pod nią; w danych budynku mówi o tym pole `PlaceableOutsideDome`. W kodzie: dome. |
 | Koszt budowy | Lista surowców i ich ilości, które trzeba wydać, żeby postawić budynek, np. 20 żelaza i 5 stali. |
 | Koszt ulepszenia | Lista surowców i ich ilości, które trzeba wydać, żeby ulepszyć budynek do poziomu 2. Mają ją tylko budynki z poziomem maksymalnym 2. W kodzie: upgrade cost. |
 | LFS | Git Large File Storage: przechowuje duże pliki binarne (modele, tekstury, dźwięk) poza zwykłą historią gita. |
 | Magazyn globalny | Jedna wspólna pula wszystkich surowców kolonii, bez transportu między budynkami. W kodzie: `GlobalStorage`. |
+| Miejsce produkcji | Miejsce w fabryce, w którym powstaje jeden przedmiot naraz. Fabryka na poziomie 1 ma jedno, na poziomie 2 dwa. Miejsce jest wolne, robi przedmiot albo trzyma gotowy przedmiot, dla którego brakuje miejsca w magazynie. W kodzie: slot, `ProductionSlot`. |
 | Model zastępczy | Prosta bryła (zwykłe pudełko) używana, dopóki nie ma właściwego modelu. W kodzie: placeholder. |
 | Nadmiar | Część dodawanej ilości, która nie zmieściła się w magazynie, bo surowiec osiągnął pojemność. Magazyn jej nie przyjmuje, tylko zwraca jej wielkość. W kodzie: overflow. |
 | Obrys budynku | Prostokąt komórek siatki, który zajmuje budynek, na przykład 2 × 2. W kodzie: footprint. |
 | Pakiet | Gotowa część Unity dołączona do projektu, na przykład Input System do obsługi klawiatury i myszy. Lista pakietów jest w `Packages/manifest.json`. |
+| Panel fabryki | Okno po prawej stronie ekranu, które otwiera się po kliknięciu fabryki: wybór przepisu i liczby sztuk, dodawanie i anulowanie zleceń, postęp miejsc produkcji. W kodzie: `FactoryPanelView`. |
 | Panel słoneczny | Budynek, który produkuje energię tylko w dzień, od wschodu do zachodu słońca (GDD, rozdział 10). W GDD: Solar Panel. |
 | Pojemność magazynu | Największa ilość jednego surowca, jaką może pomieścić magazyn, np. 500 żelaza. Każdy surowiec ma własną. W kodzie: capacity. |
 | Poziom budynku | Stopień rozbudowy budynku: 1 po postawieniu, 2 po ulepszeniu. Nie każdy budynek da się ulepszyć; mówi o tym jego poziom maksymalny (1 albo 2). W kodzie: level, `MaxLevel`. |
@@ -92,5 +96,6 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (produkcja, koloniści, 
 | Zapas startowy | Surowce, które magazyn dostaje na początku nowej gry, np. 100 żelaza. Przy wczytaniu zapisu nie są dodawane. W kodzie: starting stock. |
 | Zasilanie | Stan całej kolonii: ma zasilanie albo go nie ma. Kolonia traci zasilanie, gdy magazyn nie pokrywa niedoboru energii, i odzyskuje je przy progu ponownego włączenia albo gdy produkcja sama pokrywa zużycie. |
 | Zdarzenie | Komunikat wysyłany przez jedną część gry („aktywowano kopułę”), na który mogą zareagować inne części. |
+| Zlecenie | Polecenie gracza dla fabryki: przepis i liczba sztuk, np. 3 × stal. Wejścia każdej sztuki są pobierane dopiero wtedy, gdy ta sztuka się zaczyna. W kodzie: order, `ProductionOrder`. |
 | Złoże | Miejsce na mapie z jednym surowcem, np. złoże żelaza. Wiertnica postawiona na złożu wydobywa ten surowiec. Plik danych złoża opisuje rodzaj złoża, a nie jedno miejsce. W kodzie: deposit, `DepositDefinition`. |
 | Źródło energii | To, od czego zależy produkcja energii budynku: stała (`Steady`), tylko w dzień (`Solar`) albo według siły wiatru (`Wind`). W kodzie: `EnergySource`. |

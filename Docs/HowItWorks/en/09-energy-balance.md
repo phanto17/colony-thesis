@@ -2,7 +2,7 @@
 
 **In one sentence:** every tick the standing buildings produce and use energy; the surplus goes into storage, a deficit is taken from it, and when storage is empty the whole colony loses power until energy has built up again.
 
-**Status:** prototype. The balance runs in the main scene from the first tick. Solar panels produce only during the day, wind turbines follow a constant wind strength from the data (weather will change it in Phase 2). The game knows whether the colony has power, but nothing depends on it yet: factory production (task T06) and the dome will use it later.
+**Status:** prototype. The balance runs in the main scene from the first tick. Solar panels produce only during the day, wind turbines follow a constant wind strength from the data (weather will change it in Phase 2). Without power, factory production stops (see 10); the dome will use it later.
 
 ## Why we need it
 
@@ -27,7 +27,7 @@ We need one place that, every tick:
    3. moves whole units: puts the surplus into storage and takes the deficit from it. A remainder smaller than one unit waits for the next tick.
 7. **Full storage and no energy.** A surplus that does not fit in storage is lost (task T05: "surplus capped by capacity"). When storage does not hold the whole unit needed, the balance takes nothing, forgives the debt and sets the state "no power" for the whole colony. From then on no building draws energy, and production (if any) fills storage.
 8. **Power coming back.** A colony without power gets it back at the start of a tick when one of two conditions holds: storage holds at least the **restart amount** (placeholder 50 units), or production alone covers use (for example, the player placed a turbine). Without the restart amount the colony would switch on and off every few ticks: the first unit gathered would be used at once and power would be gone again.
-9. **Change message.** Every change of the power state sends a `PowerStateChanged` message on the event bus (see 03) (whether the colony has power now). The HUD then shows or hides a red "No power" line (see 08). Future systems, such as production, can listen to the same message or ask `IsPowered`.
+9. **Change message.** Every change of the power state sends a `PowerStateChanged` message on the event bus (see 03) (whether the colony has power now). The HUD then shows or hides a red "No power" line (see 08). The production system (see 10) asks `IsPowered` every tick. It is added to the simulation after the energy balance, so it sees the power state of the same tick. Future systems can listen to the message or ask the same way.
 10. **A colony with no consumers.** When nothing uses energy, production always covers use (0), so the colony has power.
 11. **Save state.** `CaptureState()` returns two things: whether the colony has power, and the waiting pieces (less than one unit either way). `Restore(state)` puts them back and rejects a remainder of one unit or more as an error. The totals of use and production are not saved, because they follow from the buildings, which are in the save (see 05). The energy itself is saved with storage (see 07).
 
@@ -92,7 +92,7 @@ All of these numbers are in data files and can be changed in the Inspector witho
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 75 for this document (495 in the whole project). The balance tests move time with `Simulation.Step` on a 240 s day, so sunrise is tick 600 and sunset tick 1800.
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 75 for this document (596 in the whole project). The balance tests move time with `Simulation.Step` on a 240 s day, so sunrise is tick 600 and sunset tick 1800.
 
 - `PowerSystemTests` (47): a steady surplus for one second stores exactly the output in units; half a unit does not reach storage yet; the surplus stops at capacity; use for half a second takes nothing yet, and for one second takes one unit; equal production and use leave storage unchanged; a panel gives nothing at night, nothing just before sunrise, full output at sunrise and just before sunset, nothing at sunset, and 10 units over one second of daylight; a turbine at 50% wind has an output of 1.5 and gives 3 units in two seconds, and nothing without wind; a night with no wind drains storage, and the colony has power while the reserve lasts; a deficit with no reserve switches power off; without power nothing is drawn and production fills storage; below the restart amount power does not return, at it it does, and when production covers use it returns at once; a colony with no buildings has power; losing and regaining power each send one message; the totals grow when a building is added and shrink when it is removed, and removing a building that was not added throws; splitting a unit into pieces at 10 and 4 ticks per second; wrong constructor arguments and a tick length at which one second is not a whole number of ticks throw; saving and loading keep the remaining pieces; loading an unpowered state sends a message, and a remainder of one unit or more is rejected and changes nothing.
 - `EnergySettingsTests` (22): valid settings give no problems; no resource, a resource missing from the database and a resource of another category; sunrise and sunset in the wrong order, equal, outside the day or not a number; wind of 0 and 100% is valid, −1 and 101% is not; a restart amount of 1 and equal to capacity is valid, 0, negative and above capacity is not; every number wrong at once gives three problems; a missing argument throws.
@@ -110,7 +110,7 @@ Manual check:
 
 ## Likely questions
 
-**What does "no power" mean?** That storage had no energy for the buildings' use. Then the whole colony is without power at once: no building draws energy, and production builds up in storage. For now no system stops because of it; the factory (T06) and the dome will check `IsPowered`.
+**What does "no power" mean?** That storage had no energy for the buildings' use. Then the whole colony is without power at once: no building draws energy, and production builds up in storage. Factories then stand still: they start nothing, make no progress and hand over no products, but keep their progress (see 10). The dome will check `IsPowered` too.
 
 **Why the whole colony at once, and not building by building?** It is the simplest rule to explain and to check. The team considered a power ratio and a priority order (table above) and chose it deliberately (3 December 2026).
 

@@ -1,8 +1,8 @@
 # 08 · Interfejs gracza
 
-**W jednym zdaniu:** wszystko, co gracz widzi na ekranie poza samym światem gry (pasek przycisków wyboru budynku u dołu ekranu i HUD z dniem, godziną, surowcami i energią w lewym górnym rogu), jest zbudowane w UI Toolkit, w którym układ elementów opisuje plik UXML, a wygląd plik USS.
+**W jednym zdaniu:** wszystko, co gracz widzi na ekranie poza samym światem gry (pasek przycisków wyboru budynku u dołu ekranu HUD z dniem, godziną, surowcami i energią w lewym górnym rogu oraz panel fabryki po prawej), jest zbudowane w UI Toolkit, w którym układ elementów opisuje plik UXML, a wygląd plik USS.
 
-**Stan:** prototyp. Są dwa elementy: pasek wyboru budynku i HUD. HUD tylko pokazuje stan gry; przyciski pauzy i prędkości gry dojdą w zadaniu T10b.
+**Stan:** prototyp. Są trzy elementy: pasek wyboru budynku, HUD i panel fabryki. HUD tylko pokazuje stan gry; przyciski pauzy i prędkości gry dojdą w zadaniu T10b.
 
 ## Po co nam to
 
@@ -34,6 +34,13 @@ Kroki 10–16 opisują HUD.
 15. **HUD nie łapie kliknięć.** Wszystkie elementy HUD ignorują wskaźnik. Kontroler stawiania budynków nie pyta HUD o wskaźnik tak jak paska (krok 7), więc kliknięcie nad panelem HUD stawia albo usuwa budynek pod nim. Na razie to w porządku, bo w panelu nie ma czego kliknąć; gdy w T10b dojdą przyciski pauzy i prędkości, HUD dostanie takie samo pytanie jak pasek.
 16. **Energia.** Pod surowcami jest wiersz bilansu energii (zob. 09), np. „Power +1.5/s · use 1/s”: ile energii wszystkie budynki produkują na sekundę (z jedną cyfrą po przecinku, bo wiatr daje ułamki) i ile zużywają. Produkcja zmienia się o wschodzie i zachodzie słońca, a na to nie ma komunikatu, więc HUD odczytuje obie liczby w każdej klatce i tworzy nowy napis tylko wtedy, gdy któraś się zmieni, tak jak przy godzinie (krok 13). Pod tym wierszem jest czerwony napis „No power”, widoczny tylko wtedy, gdy kolonia nie ma zasilania. HUD włącza go i wyłącza po komunikacie `PowerStateChanged`.
 
+Kroki 17–20 opisują panel fabryki. Co panel pokazuje i jak działa sama kolejka, opisuje dokument 10.
+
+17. **Trzeci dokument.** Panel to osobny obiekt sceny `Factory Panel` z własnym `UIDocument`, układem `FactoryPanel.uxml` i wyglądem `FactoryPanel.uss`, na tych samych `ColonyPanelSettings` co pasek i HUD. Jego kolejność rysowania (Sort Order) wynosi 1, więc leży nad pozostałymi dokumentami. Na starcie gry jest ukryty (`display: none`).
+18. **Otwieranie i zamykanie.** Kontroler stawiania budynków (zob. 05) po kliknięciu lewym przyciskiem w fabrykę wywołuje `Open` z tą fabryką, a panel się pokazuje. Przycisk „×” albo usunięcie tej fabryki (komunikat `OnBuildingRemoved` z rejestru budynków) go zamyka. Przyciski przepisów powstają z bazy danych gry w `Start`, tak jak przyciski paska (krok 5).
+19. **Odczyt co klatkę, nowy napis tylko przy zmianie.** Kolejka nie wysyła komunikatów, więc otwarty panel w każdej klatce odczytuje stan każdego miejsca produkcji, procent i listę zleceń. Zapamiętuje, co ostatnio pokazał, i zmienia napis tylko wtedy, gdy coś się zmieniło, a wiersze zleceń buduje od nowa tylko wtedy, gdy zmieniła się lista albo liczba sztuk. Napisy tworzy osobna klasa `FactoryPanelText`, która nie potrzebuje sceny, więc ma testy Edit Mode (tak jak `HudText`).
+20. **Kliknięcie w panel nie trafia w świat.** Panel odpowiada na to samo pytanie co pasek (krok 7): `IsPointerOverPanel`, z tym samym odwróceniem wysokości. Ukryty panel zawsze odpowiada „nie”.
+
 ### Najważniejsze klasy i pliki
 
 | Klasa lub plik | Zadanie |
@@ -47,9 +54,12 @@ Kroki 10–16 opisują HUD.
 | `BuildingPlacementController` (w `Colony.Game`) | Pamięta wybrany budynek; nasłuchuje paska i mówi mu, co podświetlić (zob. 05). |
 | `HudView` (w `Colony.UI`) | HUD: tworzy wiersze surowców, słucha `StoredAmountChanged`, `StorageCapacityChanged` i `PowerStateChanged`, co klatkę odczytuje kalendarz i bilans energii i zmienia napisy tylko przy zmianie. |
 | `HudText` (w `Colony.UI`) | Zamienia liczby na napisy HUD: dzień liczony od 1, godzina z postępu dnia, „ilość / pojemność”, produkcja i zużycie energii. Nie potrzebuje sceny, więc ma testy Edit Mode. |
+| `FactoryPanelView` (w `Colony.UI`) | Panel fabryki: tworzy przyciski przepisów, otwiera się dla jednej fabryki (`Open`), zamyka (`Close`), dodaje i anuluje zlecenia przez publiczne metody kolejki, co klatkę odczytuje kolejkę i zmienia napisy tylko przy zmianie, odpowiada, czy wskaźnik jest nad panelem (`IsPointerOverPanel`). |
+| `FactoryPanelText` (w `Colony.UI`) | Zamienia stan kolejki na napisy panelu: tytuł z poziomem, przepis („2 Iron → 1 Steel · 10 s”), miejsce produkcji, zlecenie, ostrzeżenie. Ma testy Edit Mode. |
+| `FactoryPanel.uxml`, `FactoryPanel.uss` | Układ i wygląd panelu fabryki po prawej stronie ekranu. |
 | `Hud.uxml`, `Hud.uss` | Układ i wygląd HUD: panel w lewym górnym rogu, w nim dzień i godzina, pod nimi pusta lista na wiersze surowców, a na dole wiersz energii i ukryty napis „No power”. |
 
-Assembly `Colony.UI` widzi dane i reguły gry (np. `BuildingDefinition`, `GlobalStorage`), ale nie widzi `Colony.Game`. To `Colony.Game` zna pasek i HUD i łączy je z resztą, a nie odwrotnie. Pasek może tylko zgłosić, co kliknął gracz. HUD dostaje magazyn i kalendarz, ale tylko z nich czyta.
+Assembly `Colony.UI` widzi dane i reguły gry (np. `BuildingDefinition`, `GlobalStorage`), ale nie widzi `Colony.Game`. To `Colony.Game` zna pasek, HUD i panel fabryki i łączy je z resztą, a nie odwrotnie. Pasek może tylko zgłosić, co kliknął gracz. HUD dostaje magazyn i kalendarz, ale tylko z nich czyta. Panel fabryki zmienia kolejkę, ale tylko przez jej publiczne metody, które same pilnują reguł.
 
 ## Dlaczego takie rozwiązanie
 
@@ -82,11 +92,14 @@ Dla HUD:
 - `Assets/_Project/Scripts/UI/HudView.cs`, `HudText.cs`: HUD i zamiana liczb na jego napisy.
 - `Assets/_Project/UI/Hud.uxml`, `Hud.uss`: układ i wygląd HUD.
 - `Assets/_Project/Tests/EditMode/UI/HudTextTests.cs`: testy napisów HUD.
-- `Assets/_Project/Scenes/Main.unity`: obiekty `Game UI` (komponenty `UIDocument` i `BuildingPickerView`) oraz `HUD` (komponenty `UIDocument` i `HudView`).
+- `Assets/_Project/Scripts/UI/FactoryPanelView.cs`, `FactoryPanelText.cs`: panel fabryki i jego napisy.
+- `Assets/_Project/UI/FactoryPanel.uxml`, `FactoryPanel.uss`: układ i wygląd panelu fabryki.
+- `Assets/_Project/Tests/EditMode/UI/FactoryPanelTextTests.cs`: testy napisów panelu fabryki.
+- `Assets/_Project/Scenes/Main.unity`: obiekty `Game UI` (komponenty `UIDocument` i `BuildingPickerView`), `HUD` (komponenty `UIDocument` i `HudView`) oraz `Factory Panel` (komponenty `UIDocument` i `FactoryPanelView`).
 
 ## Skąd wiemy, że działa
 
-Pasek i `HudView` to warstwa prezentacji, więc sprawdza się je ręcznie. Napisy HUD (`HudText`) mają 25 testów Edit Mode w `HudTextTests`: pierwszy dzień to „Day 1”, północ, południe i ostatnia minuta dnia, zaokrąglanie w dół, zera z przodu („06:05”), ilość powyżej pojemności po wczytaniu gry, wiersz energii z całą i ułamkową produkcją oraz zerami, a także błędne wartości (ujemny dzień, postęp spoza dnia, minuta spoza doby, ujemna produkcja albo niebędąca liczbą, ujemne zużycie). Wszystkie 495 testów projektu przechodzą.
+Pasek i `HudView` to warstwa prezentacji, więc sprawdza się je ręcznie. Napisy HUD (`HudText`) mają 25 testów Edit Mode w `HudTextTests`: pierwszy dzień to „Day 1”, północ, południe i ostatnia minuta dnia, zaokrąglanie w dół, zera z przodu („06:05”), ilość powyżej pojemności po wczytaniu gry, wiersz energii z całą i ułamkową produkcją oraz zerami, a także błędne wartości (ujemny dzień, postęp spoza dnia, minuta spoza doby, ujemna produkcja albo niebędąca liczbą, ujemne zużycie). Napisy panelu fabryki (`FactoryPanelText`) mają 18 testów w `FactoryPanelTextTests`: tytuł z poziomem, przepis z jednym i z kilkoma wejściami, czas z ułamkiem sekundy, brak przepisu, każdy stan miejsca produkcji, procent zaokrąglany w dół (także przy 0 potrzebnych ticków), zlecenie oraz ostrzeżenie, w którym brak zasilania ma pierwszeństwo przed brakiem materiałów. Wszystkie 596 testów projektu przechodzą.
 
 Pasek:
 
@@ -107,6 +120,10 @@ HUD:
 12. Kliknij lewym przyciskiem nad panelem HUD: budynek staje pod panelem (zob. krok 15 w „Jak to działa”). To znane ograniczenie do zadania T10b.
 13. Postaw budynek mieszkalny, a potem turbinę wiatrową: wiersz energii zmienia się na „use 1/s”, po około sekundzie pojawia się „No power”, a po postawieniu turbiny wiersz pokazuje „+1.5/s” i napis znika (szczegóły w 09).
 
+Panel fabryki:
+
+14. Postaw fabrykę (klawisz 3) i kliknij lewym przyciskiem jej podstawę: po prawej otwiera się panel „Factory · level 1”. Kliknięcie w panel nie stawia budynku za nim. Przycisk „×” zamyka panel. Pełne kroki sprawdzenia kolejki są w 10.
+
 ## Pytania, które mogą paść
 
 **Czym różni się UXML od USS?** UXML opisuje, jakie elementy są na ekranie i co w czym leży. USS opisuje, jak wyglądają: kolory, rozmiary, odstępy. To ten sam podział co HTML i CSS na stronach internetowych.
@@ -121,7 +138,7 @@ HUD:
 
 **Jak interfejs wygląda na innym ekranie?** Panel Settings skaluje go względem ekranu 1920 × 1080, więc zajmuje tę samą część obrazu na każdym ekranie.
 
-**Czy interfejs może zmienić stan gry?** Pasek nie: nigdy nie dostaje rejestru budynków ani magazynu, zgłasza tylko kliknięcie, a decyzję podejmuje kontroler w `Colony.Game`. HUD dostaje magazyn, ale tylko z niego czyta (`GetAmount`, `GetCapacity`). Kompilator by tego nie zablokował, bo magazyn ma też metody zmieniające stan; pilnuje tego przegląd kodu. Gdyby to zaczęło przeszkadzać, HUD może dostawać węższy interfejs tylko do odczytu.
+**Czy interfejs może zmienić stan gry?** Panel fabryki tak, ale tylko tak, jak mógłby gracz: dodaje i anuluje zlecenia przez publiczne metody kolejki, które same sprawdzają reguły. Pasek nie: nigdy nie dostaje rejestru budynków ani magazynu, zgłasza tylko kliknięcie, a decyzję podejmuje kontroler w `Colony.Game`. HUD dostaje magazyn, ale tylko z niego czyta (`GetAmount`, `GetCapacity`). Kompilator by tego nie zablokował, bo magazyn ma też metody zmieniające stan; pilnuje tego przegląd kodu. Gdyby to zaczęło przeszkadzać, HUD może dostawać węższy interfejs tylko do odczytu.
 
 **Skąd HUD wie, że zmieniła się ilość surowca?** Z komunikatu `StoredAmountChanged` na szynie zdarzeń. Magazyn nie wie, że HUD istnieje; to HUD go słucha.
 
