@@ -4,7 +4,7 @@ namespace Colony.Data
 {
     /// <summary>
     /// The checks every building definition must pass besides its identity: footprint, costs,
-    /// crew and energy, upgrade level and required deposit. Used by <see cref="GameDatabase"/>.
+    /// crew and energy, item capacity bonus, upgrade level and required deposit. Used by <see cref="GameDatabase"/>.
     /// </summary>
     internal static class BuildingDefinitionCheck
     {
@@ -20,10 +20,18 @@ namespace Colony.Data
             ReportFootprint(buildingLabel, building, problemList);
             ResourceAmountListCheck.ReportProblems(
                 $"{buildingLabel}: build cost", building.BuildCost, knownResourceSet, problemList);
-            ReportNegativeNumber(buildingLabel, "crew required", building.CrewRequired, problemList);
-            ReportNegativeNumber(buildingLabel, "energy use per second", building.EnergyUsePerSecond, problemList);
-            ReportNegativeNumber(
-                buildingLabel, "energy production per second", building.EnergyProductionPerSecond, problemList);
+            ReportNumberBelowMinimum(
+                buildingLabel, "crew required", building.CrewRequired,
+                BuildingDefinition.MIN_CREW_OR_ENERGY, problemList);
+            ReportNumberBelowMinimum(
+                buildingLabel, "energy use per second", building.EnergyUsePerSecond,
+                BuildingDefinition.MIN_CREW_OR_ENERGY, problemList);
+            ReportNumberBelowMinimum(
+                buildingLabel, "energy production per second", building.EnergyProductionPerSecond,
+                BuildingDefinition.MIN_CREW_OR_ENERGY, problemList);
+            ReportNumberBelowMinimum(
+                buildingLabel, "item capacity bonus", building.ItemCapacityBonus,
+                BuildingDefinition.MIN_ITEM_CAPACITY_BONUS, problemList);
             ReportUpgrade(buildingLabel, building, knownResourceSet, problemList);
             ReportRequiredDeposit(buildingLabel, building, knownDepositSet, problemList);
         }
@@ -40,17 +48,16 @@ namespace Colony.Data
             }
         }
 
-        private static void ReportNegativeNumber(
+        private static void ReportNumberBelowMinimum(
             string buildingLabel,
             string numberName,
             int value,
+            int minimum,
             List<string> problemList)
         {
-            if (value < BuildingDefinition.MIN_CREW_OR_ENERGY)
+            if (value < minimum)
             {
-                problemList.Add(
-                    $"{buildingLabel}: the {numberName} is {value}; it must be at least " +
-                    $"{BuildingDefinition.MIN_CREW_OR_ENERGY}.");
+                problemList.Add($"{buildingLabel}: the {numberName} is {value}; it must be at least {minimum}.");
             }
         }
 

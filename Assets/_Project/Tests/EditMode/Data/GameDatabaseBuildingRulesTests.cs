@@ -5,7 +5,8 @@ using NUnit.Framework;
 namespace Colony.Tests.Data
 {
     /// <summary>
-    /// Covers the building checks for crew, energy, upgrade level and required deposit.
+    /// Covers the building checks for crew, energy, item capacity bonus, upgrade level and
+    /// required deposit.
     /// Identity, footprint and build cost checks are in <see cref="GameDatabaseTests"/>.
     /// </summary>
     public sealed class GameDatabaseBuildingRulesTests
@@ -38,6 +39,7 @@ namespace Colony.Tests.Data
         [Test]
         public void Validate_WithDefaultBuildingRules_ReturnsNoProblems()
         {
+            Assert.That(_factory.ItemCapacityBonus, Is.EqualTo(0));
             Assert.That(_factory.MaxLevel, Is.EqualTo(BuildingDefinition.MIN_LEVEL));
             Assert.That(_factory.PlaceableOutsideDome, Is.False);
             Assert.That(CreateDatabase().Validate(), Is.Empty);
@@ -47,6 +49,7 @@ namespace Colony.Tests.Data
         public void Validate_WithAllRulesSetAndValid_ReturnsNoProblems()
         {
             _factory.SetCrewAndEnergyForTests(crewRequired: 2, energyUsePerSecond: 3, energyProductionPerSecond: 1);
+            _factory.SetItemCapacityBonusForTests(VALID_AMOUNT);
             _factory.SetUpgradeForTests(BuildingDefinition.MAX_LEVEL, new[] { new ResourceAmount(_iron, VALID_AMOUNT) });
             _factory.SetRequiredDepositForTests(_ironDeposit);
 
@@ -68,6 +71,17 @@ namespace Colony.Tests.Data
 
             Assert.That(problemList, Has.Count.EqualTo(1));
             Assert.That(problemList[0], Does.Contain(expectedText));
+        }
+
+        [Test]
+        public void Validate_WithNegativeItemCapacityBonus_ReportsIt()
+        {
+            _factory.SetItemCapacityBonusForTests(-1);
+
+            IReadOnlyList<string> problemList = CreateDatabase().Validate();
+
+            Assert.That(problemList, Has.Count.EqualTo(1));
+            Assert.That(problemList[0], Does.Contain("the item capacity bonus is -1; it must be at least 0"));
         }
 
         [TestCase(0)]

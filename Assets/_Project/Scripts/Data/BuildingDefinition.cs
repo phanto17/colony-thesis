@@ -6,7 +6,8 @@ namespace Colony.Data
 {
     /// <summary>
     /// Describes one type of building: its identity, how many grid cells it covers, what it
-    /// costs, the crew and energy it needs, whether it can be upgraded and where it may stand.
+    /// costs, the crew and energy it needs, the storage it adds, whether it can be upgraded
+    /// and where it may stand.
     /// </summary>
     [CreateAssetMenu(fileName = "BuildingDefinition", menuName = "Colony/Building Definition")]
     public sealed class BuildingDefinition : ScriptableObject
@@ -23,6 +24,9 @@ namespace Colony.Data
         /// <summary>Smallest crew, energy use or energy production valid data may hold.</summary>
         public const int MIN_CREW_OR_ENERGY = 0;
 
+        /// <summary>Smallest item capacity bonus valid data may hold.</summary>
+        public const int MIN_ITEM_CAPACITY_BONUS = 0;
+
         [SerializeField] private string _id;
         [SerializeField] private string _displayName;
         [SerializeField, Min(MIN_FOOTPRINT_CELLS)] private int _footprintColumns = MIN_FOOTPRINT_CELLS;
@@ -33,6 +37,9 @@ namespace Colony.Data
         [SerializeField, Min(MIN_CREW_OR_ENERGY)] private int _crewRequired;
         [SerializeField, Min(MIN_CREW_OR_ENERGY)] private int _energyUsePerSecond;
         [SerializeField, Min(MIN_CREW_OR_ENERGY)] private int _energyProductionPerSecond;
+
+        [Header("Storage")]
+        [SerializeField, Min(MIN_ITEM_CAPACITY_BONUS)] private int _itemCapacityBonus;
 
         [Header("Upgrade")]
         [SerializeField, Range(MIN_LEVEL, MAX_LEVEL)] private int _maxLevel = MIN_LEVEL;
@@ -68,6 +75,12 @@ namespace Colony.Data
         /// </summary>
         public int EnergyProductionPerSecond => _energyProductionPerSecond;
 
+        /// <summary>
+        /// Whole units the standing building adds to the storage capacity of every item
+        /// resource (category Item), for example a silo (GDD section 7). 0 for most buildings.
+        /// </summary>
+        public int ItemCapacityBonus => _itemCapacityBonus;
+
         /// <summary>1 when the building cannot be upgraded, 2 when it can.</summary>
         public int MaxLevel => _maxLevel;
 
@@ -101,6 +114,11 @@ namespace Colony.Data
             _crewRequired = crewRequired;
             _energyUsePerSecond = energyUsePerSecond;
             _energyProductionPerSecond = energyProductionPerSecond;
+        }
+
+        internal void SetItemCapacityBonusForTests(int itemCapacityBonus)
+        {
+            _itemCapacityBonus = itemCapacityBonus;
         }
 
         internal void SetUpgradeForTests(int maxLevel, ResourceAmount[] upgradeCostArray)
