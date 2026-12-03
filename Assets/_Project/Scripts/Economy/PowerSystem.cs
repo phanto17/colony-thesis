@@ -104,9 +104,9 @@ namespace Colony.Economy
         public void RemoveBuilding(BuildingDefinition building)
         {
             RequireBuilding(building);
-            bool wasAdded = building.EnergyUsePerSecond <= _usePerSecond
+            bool isWithinTotals = building.EnergyUsePerSecond <= _usePerSecond
                 && building.EnergyProductionPerSecond <= _productionPerSecondBySource[(int)building.EnergySource];
-            if (!wasAdded)
+            if (!isWithinTotals)
             {
                 throw new ArgumentException(
                     $"'{building.name}' uses or produces more energy than the totals hold; it was not added.",
