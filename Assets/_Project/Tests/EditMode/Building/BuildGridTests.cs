@@ -222,6 +222,64 @@ namespace Colony.Tests.Building
             Assert.That(foundBuilding, Is.Null);
         }
 
+        [Test]
+        public void Constructor_WithoutGround_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => new BuildGrid(null));
+        }
+
+        [Test]
+        public void Constructor_OnGround_TakesTheGroundSize()
+        {
+            BuildGrid grid = new BuildGrid(new GroundMap(COLUMN_COUNT, ROW_COUNT));
+
+            Assert.That(grid.ColumnCount, Is.EqualTo(COLUMN_COUNT));
+            Assert.That(grid.RowCount, Is.EqualTo(ROW_COUNT));
+        }
+
+        [Test]
+        public void CheckPlacement_OverOneObstacleCell_ReturnsObstacle()
+        {
+            BuildGrid grid = CreateGridWithObstacleAt(new GridCell(5, 5));
+            GridArea area = new GridArea(new GridCell(4, 4), columnCount: 2, rowCount: 2);
+
+            Assert.That(grid.CheckPlacement(area), Is.EqualTo(PlacementResult.Obstacle));
+        }
+
+        [Test]
+        public void CheckPlacement_NextToAnObstacle_ReturnsAllowed()
+        {
+            BuildGrid grid = CreateGridWithObstacleAt(new GridCell(5, 5));
+            GridArea area = new GridArea(new GridCell(3, 4), columnCount: 2, rowCount: 2);
+
+            Assert.That(grid.CheckPlacement(area), Is.EqualTo(PlacementResult.Allowed));
+        }
+
+        [Test]
+        public void CheckPlacement_PartlyOutsideTheGridAndOverAnObstacle_ReturnsOutsideGrid()
+        {
+            BuildGrid grid = CreateGridWithObstacleAt(new GridCell(0, 0));
+            GridArea area = new GridArea(new GridCell(-1, 0), columnCount: 2, rowCount: 1);
+
+            Assert.That(grid.CheckPlacement(area), Is.EqualTo(PlacementResult.OutsideGrid));
+        }
+
+        [Test]
+        public void Occupy_OverAnObstacle_Throws()
+        {
+            BuildGrid grid = CreateGridWithObstacleAt(new GridCell(5, 5));
+            PlacedBuilding building = CreateBuilding(new GridArea(new GridCell(5, 5), columnCount: 1, rowCount: 1));
+
+            Assert.Throws<InvalidOperationException>(() => grid.Occupy(building));
+        }
+
+        private static BuildGrid CreateGridWithObstacleAt(GridCell obstacleCell)
+        {
+            GroundMap ground = new GroundMap(COLUMN_COUNT, ROW_COUNT);
+            ground.AddObstacle(new GridArea(obstacleCell, columnCount: 1, rowCount: 1));
+            return new BuildGrid(ground);
+        }
+
         private PlacedBuilding CreateBuilding(GridArea area)
         {
             return new PlacedBuilding(_definition, area);
