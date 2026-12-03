@@ -3,7 +3,8 @@ using UnityEngine;
 namespace Colony.Game
 {
     /// <summary>
-    /// A plain box that stands in for a building model until the real models arrive.
+    /// A plain box that stands in for a model until the real models arrive: a building, or an
+    /// obstacle or deposit on the ground.
     /// </summary>
     public sealed class BuildingPlaceholder : MonoBehaviour
     {
@@ -35,16 +36,26 @@ namespace Colony.Game
         }
 
         /// <summary>
-        /// Stands the box on the footprint: its floor at the height of the footprint centre.
+        /// Stands a building-high box on the footprint: its floor at the height of the
+        /// footprint centre.
         /// </summary>
         public void StandOn(Vector3 footprintCenter, Vector2 footprintSizeMetres)
+        {
+            StandOn(footprintCenter, footprintSizeMetres, HEIGHT_METRES);
+        }
+
+        /// <summary>
+        /// Stands a box of the given height on the footprint: its floor at the height of the
+        /// footprint centre.
+        /// </summary>
+        public void StandOn(Vector3 footprintCenter, Vector2 footprintSizeMetres, float heightMetres)
         {
             float doubleMargin = SIDE_MARGIN_METRES + SIDE_MARGIN_METRES;
             transform.localScale = new Vector3(
                 footprintSizeMetres.x - doubleMargin,
-                HEIGHT_METRES,
+                heightMetres,
                 footprintSizeMetres.y - doubleMargin);
-            transform.position = footprintCenter + (Vector3.up * (HEIGHT_METRES * HALF));
+            transform.position = footprintCenter + (Vector3.up * (heightMetres * HALF));
         }
 
         public void SetColor(Color color)

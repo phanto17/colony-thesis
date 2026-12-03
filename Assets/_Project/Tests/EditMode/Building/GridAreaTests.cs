@@ -1,6 +1,7 @@
 using System;
 using Colony.Building;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Colony.Tests.Building
 {
@@ -39,6 +40,22 @@ namespace Colony.Tests.Building
         {
             Assert.Throws<ArgumentOutOfRangeException>(
                 () => new GridArea(new GridCell(0, 0), columnCount: 1, rowCount));
+        }
+
+        [Test]
+        public void FromRect_ReadsColumnRowWidthAndHeight()
+        {
+            GridArea area = GridArea.FromRect(new RectInt(4, 7, 3, 2));
+
+            Assert.That(area.Origin, Is.EqualTo(new GridCell(4, 7)));
+            Assert.That(area.ColumnCount, Is.EqualTo(3));
+            Assert.That(area.RowCount, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void FromRect_WithZeroWidth_Throws()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => GridArea.FromRect(new RectInt(0, 0, 0, 1)));
         }
     }
 }

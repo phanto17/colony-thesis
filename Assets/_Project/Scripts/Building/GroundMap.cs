@@ -62,14 +62,14 @@ namespace Colony.Building
             IReadOnlyList<RectInt> obstacleAreaList = layout.ObstacleAreas;
             for (int i = 0; i < obstacleAreaList.Count; i++)
             {
-                ground.AddObstacle(ToGridArea(obstacleAreaList[i]));
+                ground.AddObstacle(GridArea.FromRect(obstacleAreaList[i]));
             }
 
             IReadOnlyList<DepositPlacement> depositPlacementList = layout.DepositPlacements;
             for (int i = 0; i < depositPlacementList.Count; i++)
             {
                 DepositPlacement placement = depositPlacementList[i];
-                ground.AddDeposit(ToGridArea(placement.Cells), placement.Deposit);
+                ground.AddDeposit(GridArea.FromRect(placement.Cells), placement.Deposit);
             }
 
             return ground;
@@ -190,11 +190,6 @@ namespace Colony.Building
             }
 
             return true;
-        }
-
-        private static GridArea ToGridArea(RectInt cells)
-        {
-            return new GridArea(new GridCell(cells.x, cells.y), cells.width, cells.height);
         }
 
         private void CheckCellIsInside(GridCell cell)

@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace Colony.Building
 {
@@ -30,6 +31,15 @@ namespace Colony.Building
             Origin = origin;
             ColumnCount = columnCount;
             RowCount = rowCount;
+        }
+
+        /// <summary>
+        /// The area of a rectangle from data, where x is the first column, y the first row,
+        /// width the number of columns and height the number of rows.
+        /// </summary>
+        public static GridArea FromRect(RectInt cells)
+        {
+            return new GridArea(new GridCell(cells.x, cells.y), cells.width, cells.height);
         }
 
         /// <summary>The covered cell with the lowest column and row.</summary>
