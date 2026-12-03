@@ -46,3 +46,24 @@
     margin-left: 16px;
     -unity-text-align: middle-right;
 }
+
+.hud-power {
+    padding-top: 6px;
+    margin-top: 6px;
+    border-top-width: 1px;
+    border-top-color: rgb(70, 80, 96);
+}
+
+.hud-power-balance {
+    font-size: 16px;
+    color: rgb(230, 235, 240);
+}
+
+/* Shown only while the colony has no power; HudView switches it on and off. */
+.hud-no-power {
+    display: none;
+    margin-top: 4px;
+    font-size: 16px;
+    -unity-font-style: bold;
+    color: rgb(240, 90, 80);
+}

@@ -106,5 +106,37 @@ namespace Colony.Tests.UI
         {
             Assert.That(HudText.FormatStoredAmount(600, 500), Is.EqualTo("600 / 500"));
         }
+
+        [Test]
+        public void FormatPowerBalance_WholeProduction_ShowsOneDecimalAndTheUse()
+        {
+            Assert.That(HudText.FormatPowerBalance(5f, 3), Is.EqualTo("Power +5.0/s · use 3/s"));
+        }
+
+        [Test]
+        public void FormatPowerBalance_HalfUnitFromWind_ShowsTheFraction()
+        {
+            Assert.That(HudText.FormatPowerBalance(1.5f, 0), Is.EqualTo("Power +1.5/s · use 0/s"));
+        }
+
+        [Test]
+        public void FormatPowerBalance_NothingProducedOrUsed_ShowsZeros()
+        {
+            Assert.That(HudText.FormatPowerBalance(0f, 0), Is.EqualTo("Power +0.0/s · use 0/s"));
+        }
+
+        [TestCase(-0.5f)]
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        public void FormatPowerBalance_ProductionNotAPositiveNumber_Throws(float productionPerSecond)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => HudText.FormatPowerBalance(productionPerSecond, 0));
+        }
+
+        [Test]
+        public void FormatPowerBalance_NegativeUse_Throws()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => HudText.FormatPowerBalance(0f, -1));
+        }
     }
 }

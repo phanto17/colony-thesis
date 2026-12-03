@@ -9,8 +9,9 @@ using UnityEngine.UIElements;
 namespace Colony.UI
 {
     /// <summary>
-    /// The panel in the top left corner: the day, the time of day, and every resource with how
-    /// much is stored out of how much fits. It only reads the game's state; nothing on it can
+    /// The panel in the top left corner: the day, the time of day, every resource with how
+    /// much is stored out of how much fits, the energy produced and used each second, and a
+    /// warning while the colony has no power. It only reads the game's state; nothing on it can
     /// be clicked yet.
     /// </summary>
     public sealed class HudView : MonoBehaviour
@@ -22,8 +23,11 @@ namespace Colony.UI
         private const string RESOURCE_ROW_CLASS = "resource-row";
         private const string RESOURCE_NAME_CLASS = "resource-name";
         private const string RESOURCE_AMOUNT_CLASS = "resource-amount";
+        private const string POWER_LABEL_NAME = "power-label";
+        private const string NO_POWER_LABEL_NAME = "no-power-label";
 
         private const int NOTHING_SHOWN_YET = -1;
+        private const float NO_PRODUCTION_SHOWN_YET = -1f;
 
         [SerializeField] private UIDocument _document;
 
@@ -33,14 +37,20 @@ namespace Colony.UI
         private GameCalendar _calendar;
         private GlobalStorage _storage;
         private IReadOnlyList<ResourceDefinition> _resourceList;
+        private PowerSystem _power;
         private EventBus _eventBus;
         private Action<StoredAmountChanged> _storedAmountChangedHandler;
         private Action<StorageCapacityChanged> _storageCapacityChangedHandler;
+        private Action<PowerStateChanged> _powerStateChangedHandler;
 
         private Label _dayLabel;
         private Label _timeLabel;
+        private Label _powerLabel;
+        private Label _noPowerLabel;
         private int _shownDayIndex = NOTHING_SHOWN_YET;
         private int _shownMinuteOfDay = NOTHING_SHOWN_YET;
+        private float _shownProductionPerSecond = NO_PRODUCTION_SHOWN_YET;
+        private int _shownUsePerSecond = NOTHING_SHOWN_YET;
 
         /// <summary>
         /// Remembers what to show. The labels are found in <see cref="Start"/>, once the
@@ -51,11 +61,13 @@ namespace Colony.UI
             GameCalendar calendar,
             GlobalStorage storage,
             IReadOnlyList<ResourceDefinition> resources,
+            PowerSystem power,
             EventBus eventBus)
         {
             _calendar = calendar ?? throw new ArgumentNullException(nameof(calendar));
             _storage = storage ?? throw new ArgumentNullException(nameof(storage));
             _resourceList = resources ?? throw new ArgumentNullException(nameof(resources));
+            _power = power ?? throw new ArgumentNullException(nameof(power));
             _eventBus = eventBus ?? throw new ArgumentNullException(nameof(eventBus));
         }
 
@@ -71,7 +83,8 @@ namespace Colony.UI
             {
                 Debug.LogError(
                     $"{nameof(HudView)}: assign a UI Document whose layout has the elements " +
-                    $"'{DAY_LABEL_NAME}', '{TIME_LABEL_NAME}' and '{RESOURCE_LIST_NAME}'.",
+                    $"'{DAY_LABEL_NAME}', '{TIME_LABEL_NAME}', '{RESOURCE_LIST_NAME}', " +
+                    $"'{POWER_LABEL_NAME}' and '{NO_POWER_LABEL_NAME}'.",
                     this);
                 return;
             }
@@ -86,6 +99,9 @@ namespace Colony.UI
             _eventBus.Subscribe(_storedAmountChangedHandler);
             _storageCapacityChangedHandler = ShowCapacity;
             _eventBus.Subscribe(_storageCapacityChangedHandler);
+            _powerStateChangedHandler = ShowPowerState;
+            _eventBus.Subscribe(_powerStateChangedHandler);
+            ShowPowerState(new PowerStateChanged(_power.IsPowered));
         }
 
         private void Update()
@@ -110,6 +126,16 @@ namespace Colony.UI
                 _shownMinuteOfDay = minuteOfDay;
                 _timeLabel.text = HudText.FormatTimeOfDay(minuteOfDay);
             }
+
+            // Production changes at sunrise and sunset, which have no event of their own.
+            float productionPerSecond = _power.ProductionPerSecond;
+            int usePerSecond = _power.UsePerSecond;
+            if (productionPerSecond != _shownProductionPerSecond || usePerSecond != _shownUsePerSecond)
+            {
+                _shownProductionPerSecond = productionPerSecond;
+                _shownUsePerSecond = usePerSecond;
+                _powerLabel.text = HudText.FormatPowerBalance(productionPerSecond, usePerSecond);
+            }
         }
 
         private void OnDestroy()
@@ -122,6 +148,11 @@ namespace Colony.UI
             if (_storageCapacityChangedHandler != null)
             {
                 _eventBus.Unsubscribe(_storageCapacityChangedHandler);
+            }
+
+            if (_powerStateChangedHandler != null)
+            {
+                _eventBus.Unsubscribe(_powerStateChangedHandler);
             }
         }
 
@@ -137,7 +168,13 @@ namespace Colony.UI
             _dayLabel = root.Q<Label>(DAY_LABEL_NAME);
             _timeLabel = root.Q<Label>(TIME_LABEL_NAME);
             resourceListElement = root.Q<VisualElement>(RESOURCE_LIST_NAME);
-            return _dayLabel != null && _timeLabel != null && resourceListElement != null;
+            _powerLabel = root.Q<Label>(POWER_LABEL_NAME);
+            _noPowerLabel = root.Q<Label>(NO_POWER_LABEL_NAME);
+            return _dayLabel != null
+                && _timeLabel != null
+                && resourceListElement != null
+                && _powerLabel != null
+                && _noPowerLabel != null;
         }
 
         private void AddResourceRow(VisualElement resourceListElement, ResourceDefinition resource)
@@ -167,6 +204,11 @@ namespace Colony.UI
             {
                 amountLabel.text = HudText.FormatStoredAmount(change.Amount, _storage.GetCapacity(change.Resource));
             }
+        }
+
+        private void ShowPowerState(PowerStateChanged change)
+        {
+            _noPowerLabel.style.display = change.IsPowered ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         private void ShowCapacity(StorageCapacityChanged change)

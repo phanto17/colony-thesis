@@ -83,7 +83,7 @@ namespace Colony.Game
             _groundFeaturesView.Initialize(_mapLayout, site);
             _placedBuildingsView.Initialize(registry, site);
             _buildingPicker.Initialize(_gameDatabase.Buildings);
-            _hud.Initialize(_simulation.Calendar, storage, _gameDatabase.Resources, _simulation.EventBus);
+            _hud.Initialize(_simulation.Calendar, storage, _gameDatabase.Resources, power, _simulation.EventBus);
             _placementController.Initialize(_controls, site, registry, _buildingPicker, _gameDatabase.Buildings);
         }
 

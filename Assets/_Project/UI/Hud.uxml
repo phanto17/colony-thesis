@@ -7,6 +7,10 @@
                 <ui:Label name="time-label" class="hud-time" text="00:00" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:VisualElement name="resource-list" class="resource-list" picking-mode="Ignore" />
+            <ui:VisualElement name="power" class="hud-power" picking-mode="Ignore">
+                <ui:Label name="power-label" class="hud-power-balance" text="Power +0.0/s · use 0/s" picking-mode="Ignore" />
+                <ui:Label name="no-power-label" class="hud-no-power" text="No power" picking-mode="Ignore" />
+            </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>
