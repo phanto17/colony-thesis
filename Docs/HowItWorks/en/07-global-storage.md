@@ -12,7 +12,7 @@ Our game has no transport between buildings (GDD, section 7). A drill extracts i
 - it cannot spend what it does not have;
 - a construction cannot take half the cost and get stuck because the second resource ran out.
 
-Almost every system will use storage: building placement (costs), production (materials and products), energy (reserves for the night) and colonists (daily food and water). So it must be reliable and well tested.
+Almost every system will use storage: building placement (costs), production (materials and products), energy (reserves for the night, see 09) and colonists (daily food and water). So it must be reliable and well tested.
 
 ## How it works
 
@@ -21,6 +21,7 @@ Almost every system will use storage: building placement (costs), production (ma
 3. **Adding.** `Add(resource, amount)` puts in as much as fits into that resource's free space and returns the overflow: the units that did not fit. Example: storage holds 180 water out of 200, we add 25, so 20 go in and `Add` returns 5. What to do with the overflow (waste it or pause production) will be decided by production in task T06.
 4. **Checking a cost.** `CanAfford(cost)` answers whether storage holds every resource on the list in the required amount. It changes nothing, so building placement asks it every frame to colour the preview (see 05).
 5. **Spending "all or nothing".** `TryRemove(cost)` first checks the whole list. If anything is short, it returns `false` and takes nothing. If everything is there, it takes every entry and returns `true`. Example: a factory costs 30 iron and 10 steel, and we have 100 iron and 4 steel. `TryRemove` returns `false`, and storage still holds 100 iron.
+   The energy balance (see 09) needs simpler spending: every tick it takes at most a few units of one resource. That is what `Remove(resource, amount)` is for. It does not return `false`: the balance checks beforehand whether there is enough energy, so trying to take more than is there is a mistake in the code and ends with an exception. `Remove` builds no list, so it takes no memory every tick.
 6. **A message after every change.** When the amount of a resource really changes, storage sends a `StoredAmountChanged` message through the event bus (see 03): which resource, and how much of it there is now. The HUD listens to it and refreshes only the changed resource, instead of checking storage every frame (see 08). When nothing changed (e.g. 0 was added, or the resource is already full), there is no message.
 7. **Settings and starting stock.** The file `StorageSettings.asset` holds two lists: the capacity of every resource, and the starting stock, the resources a new game begins with. `GameBootstrap` (see 04) creates storage and calls `AddStartingStock()`. When a saved game is loaded, the starting stock is not added, because the storage contents come from the save.
 8. **Checking the settings.** `StorageSettings.Validate()` works like the game database check (see 06): it returns a list of problems, one sentence each. Every resource in the database must have a capacity of at least 1, no entry may repeat, and the starting stock of each resource must fit within its capacity. `GameBootstrap` checks this together with the game database and does not start the game when there are problems.
@@ -48,7 +49,7 @@ Capacity: iron 500, steel 400, food 200, water 200, energy 1000. Starting stock:
 
 | Class | Job |
 | --- | --- |
-| `GlobalStorage` | The storage: `GetAmount`, `GetCapacity`, `GetFreeSpace`, `CanAfford`, `TryRemove`, `Add`, `AddItemCapacityBonus`, `RemoveItemCapacityBonus`, `AddStartingStock`, `CaptureState`, `Restore`. A plain C# class, without Unity. |
+| `GlobalStorage` | The storage: `GetAmount`, `GetCapacity`, `GetFreeSpace`, `CanAfford`, `TryRemove`, `Remove`, `Add`, `AddItemCapacityBonus`, `RemoveItemCapacityBonus`, `AddStartingStock`, `CaptureState`, `Restore`. A plain C# class, without Unity. |
 | `StoredAmountChanged` | Event bus message: a resource and its new amount. |
 | `StorageCapacityChanged` | Event bus message: a resource and its new capacity. |
 | `BuildingRegistry` (in `Colony.Building`) | Adds a building's bonus when it is placed or loaded, and takes it away when it is removed (see 05). |
@@ -67,7 +68,7 @@ Capacity: iron 500, steel 400, food 200, water 200, energy 1000. Starting stock:
 | Spending a cost entry by entry, without checking the whole list | If the second resource were short, the first would already be taken. It would have to be given back, which is easy to get wrong. "All or nothing" rules this problem out. |
 | An exception when resources are short | Running short is a normal game situation, not an error. We keep exceptions for mistakes in the code; game situations get a result (`false`). |
 | The HUD checks storage every frame | It would work, but it is needless work every frame. The message arrives only when something changes. |
-| Fractional numbers (e.g. 9.5 water) | Whole numbers are exact, and units of material are whole anyway. Energy produced every tick may later need fractions; we decide that in task T05. |
+| Fractional numbers (e.g. 9.5 water) | Whole numbers are exact, and units of material are whole anyway. Energy produced every tick does need fractions, but the energy balance counts them itself in pieces and hands storage only whole units (see 09). |
 | Cutting down to capacity when loading | The player would silently lose resources. We keep the saved amounts and simply take in nothing more. |
 | Storage counts silos, or checks for the id `silo` | Storage would have to know what a silo is, and text used as a condition in code is easily broken by a typo. A field in the building's data works for every building with no code change. |
 | The bonus in `StorageSettings`, with a reference to the silo file | All the storage numbers would be in one file, but the silo would become a special case in the code. The team chose the field on the building (3 December 2026). |
@@ -88,9 +89,9 @@ Capacity: iron 500, steel 400, food 200, water 200, energy 1000. Starting stock:
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 80 for this document (401 in the whole project):
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 86 for this document (495 in the whole project):
 
-- `GlobalStorageTests` (54): new storage is empty; storage is not created when a resource has no capacity; adding with free space, exactly up to capacity and beyond it (the overflow comes back); full iron does not block steel; free space is capacity minus amount; `CanAfford` with plenty, with exactly enough, one unit short and with an empty cost; `TryRemove` takes everything or nothing, and in the second case sends no messages; the message carries the right resource and the new amount, and adding 0 or to a full resource sends none; starting stock; saving and loading give the same amounts; loading above capacity keeps the amount; wrong data (unknown resource, negative amount, repeated resource, missing argument) throws an exception and changes nothing; the capacity bonus raises the capacity of every item and leaves other categories unchanged, two bonuses add up, after a bonus a full item takes more, every change sends one message per item (a bonus of 0 sends none), removing the bonus restores the base capacity and keeps stock above the new capacity, and a negative bonus or removing more bonus than was added throws an exception.
+- `GlobalStorageTests` (60): new storage is empty; storage is not created when a resource has no capacity; adding with free space, exactly up to capacity and beyond it (the overflow comes back); full iron does not block steel; free space is capacity minus amount; `CanAfford` with plenty, with exactly enough, one unit short and with an empty cost; `TryRemove` takes everything or nothing, and in the second case sends no messages; the message carries the right resource and the new amount, and adding 0 or to a full resource sends none; starting stock; saving and loading give the same amounts; loading above capacity keeps the amount; wrong data (unknown resource, negative amount, repeated resource, missing argument) throws an exception and changes nothing; the capacity bonus raises the capacity of every item and leaves other categories unchanged, two bonuses add up, after a bonus a full item takes more, every change sends one message per item (a bonus of 0 sends none), removing the bonus restores the base capacity and keeps stock above the new capacity, and a negative bonus or removing more bonus than was added throws an exception; `Remove` leaves the rest, taking everything leaves 0 and sends one message, taking 0 sends no message, and taking more than is there, a negative amount and an unknown resource throw an exception.
 - `BuildingRegistryTests` (8 for this document): placing a silo raises capacity, two silos raise it twice; a building without a bonus and a refused placement leave it unchanged; removing the silo lowers it; loading a save counts the bonus only from the loaded buildings, also when others stood before, and an invalid save leaves it unchanged.
 - `StorageSettingsTests` (17): every resource has its own capacity; a missing capacity and a missing resource throw an exception; valid data gives no problems; a resource without a capacity, capacity 0 and negative, a repeated capacity, a starting stock entry without a resource, a resource missing from the database, a repeated resource in the starting stock, amount 0 and starting stock larger than the capacity each give one problem; starting stock equal to the capacity is valid.
 - `ProjectSetupTests.StorageSettingsAsset_ProjectData_IsValidForTheGameDatabase`: the real `StorageSettings.asset` exists and matches the game database.
@@ -120,7 +121,7 @@ Manual check:
 
 **How does the HUD know that something changed?** From the `StoredAmountChanged` message on the event bus. Storage does not know the HUD exists; the HUD listens to it. This keeps the game logic independent of the interface.
 
-**Why is storage not a ticked system?** It does nothing over time by itself. Other systems change it: production, energy, colonists and building. So it is a plain class that those systems receive from `GameBootstrap`.
+**Why is storage not a ticked system?** It does nothing over time by itself. Other systems change it: production, the energy balance (which is itself ticked, see 09), colonists and building. So it is a plain class that those systems receive from `GameBootstrap`.
 
 **Where does a designer change a capacity or the starting stock?** In `Assets/_Project/Data/StorageSettings.asset`, in the Inspector, in the Capacity Array and Starting Stock Array lists. A new resource must be added there with a capacity; if someone forgets, the game writes an error and does not start, and a project test reports it too.
 

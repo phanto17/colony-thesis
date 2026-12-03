@@ -1,6 +1,6 @@
 # 08 · Player interface
 
-**In one sentence:** everything the player sees on the screen apart from the game world itself (the bar of building buttons at the bottom of the screen and the HUD with the day, the hour and the resources in the top left corner) is built with UI Toolkit, where a UXML file describes the layout of the elements and a USS file describes their look.
+**In one sentence:** everything the player sees on the screen apart from the game world itself (the bar of building buttons at the bottom of the screen and the HUD with the day, the hour, the resources and energy in the top left corner) is built with UI Toolkit, where a UXML file describes the layout of the elements and a USS file describes their look.
 
 **Status:** prototype. There are two elements: the building picker bar and the HUD. The HUD only shows the game state; pause and game speed buttons come in task T10b.
 
@@ -24,7 +24,7 @@ The interface will grow (HUD, building windows, menus, tutorial), so from the fi
 8. **The rest of the screen lets clicks through.** The `screen` element fills the whole screen but has `picking-mode="Ignore"`, which means it does not catch clicks. Only the bar itself blocks clicks.
 9. **When something is missing.** If the `Game UI` object has no document assigned, or the UXML has no `building-picker` element, the console shows an error with an explanation, and the game keeps running without the bar: buildings can still be chosen with the keys.
 
-Steps 10–15 describe the HUD.
+Steps 10–16 describe the HUD.
 
 10. **A separate document, the same settings.** The HUD is a separate scene object `HUD` with its own `UIDocument`, layout file `Hud.uxml` and look `Hud.uss`, but with the same `ColonyPanelSettings` as the bar. So both scale with the screen in the same way, and each can be changed without touching the other. The panel has the same colours as the bar: a dark, slightly see-through background and light text.
 11. **What it shows.** At the top of the panel are the day and the hour, e.g. "Day 3" and "14:30". Below them is one row per resource in the game database, in the same order: the name on the left, and on the right how much there is and how much fits, e.g. "Iron 100 / 500". The rows are made from data like the bar's buttons, so a new resource gets a row without changing the UXML. When the game starts, the panel shows the starting stock. As with the bar's buttons, the rows are made in `Start`, and `Initialize` only remembers what to show (see step 5).
@@ -32,6 +32,7 @@ Steps 10–15 describe the HUD.
 13. **Day and hour: read every frame, new text only on a change.** The calendar (see 03) does not send a message every game minute, so every frame the HUD reads the day number (`DayIndex`) and the day progress (`DayProgress`, from 0 to just below 1) from it. That is only reading two numbers. New text is made only when the day or the whole game minute changes. Making text takes memory, so we do it rarely: with a 2880-second day, one game minute lasts 2 seconds of real time.
 14. **A 24-hour clock.** The day progress is multiplied by 24 hours of 60 minutes and rounded down to a whole minute: 0 is "00:00", half the day is "12:00", the last moment of the day is "23:59". The code counts days from 0 and the player from 1, so the HUD adds one: the first day is "Day 1". These calculations are in a separate class, `HudText`, which needs no scene, so Edit Mode tests check them.
 15. **The HUD does not catch clicks.** Every HUD element ignores the pointer. The building placement controller does not ask the HUD about the pointer the way it asks the bar (step 7), so a click over the HUD panel places or removes a building under it. For now that is fine, because there is nothing to click in the panel; when T10b adds pause and speed buttons, the HUD gets the same question as the bar.
+16. **Energy.** Below the resources is the energy balance line (see 09), e.g. "Power +1.5/s · use 1/s": how much energy all buildings produce per second (with one decimal, because wind gives fractions) and how much they use. Production changes at sunrise and sunset, and there is no message for that, so the HUD reads both numbers every frame and makes new text only when one of them changes, as with the hour (step 13). Below this line is a red "No power" line, visible only while the colony has no power. The HUD switches it on and off on the `PowerStateChanged` message.
 
 ### Key classes and files
 
@@ -44,9 +45,9 @@ Steps 10–15 describe the HUD.
 | `ColonyRuntimeTheme.tss` | The theme: brings in Unity's default look for controls. |
 | `UIDocument` (Unity component) | On the `Game UI` object: builds the tree of elements from the UXML and draws it on the screen. |
 | `BuildingPlacementController` (in `Colony.Game`) | Remembers the chosen building; listens to the bar and tells it what to highlight (see 05). |
-| `HudView` (in `Colony.UI`) | The HUD: makes the resource rows, listens for `StoredAmountChanged` and `StorageCapacityChanged`, reads the calendar every frame and changes the day and hour text only on a change. |
-| `HudText` (in `Colony.UI`) | Turns numbers into HUD text: the day counted from 1, the hour from the day progress, "amount / capacity". It needs no scene, so it has Edit Mode tests. |
-| `Hud.uxml`, `Hud.uss` | Layout and look of the HUD: a panel in the top left corner, with the day and hour in it and an empty list for the resource rows below them. |
+| `HudView` (in `Colony.UI`) | The HUD: makes the resource rows, listens for `StoredAmountChanged`, `StorageCapacityChanged` and `PowerStateChanged`, reads the calendar and the energy balance every frame and changes the text only on a change. |
+| `HudText` (in `Colony.UI`) | Turns numbers into HUD text: the day counted from 1, the hour from the day progress, "amount / capacity", energy production and use. It needs no scene, so it has Edit Mode tests. |
+| `Hud.uxml`, `Hud.uss` | Layout and look of the HUD: a panel in the top left corner, with the day and hour in it, an empty list for the resource rows below them, and at the bottom the energy line and a hidden "No power" line. |
 
 The `Colony.UI` assembly can see the game data and rules (e.g. `BuildingDefinition`, `GlobalStorage`), but not `Colony.Game`. It is `Colony.Game` that knows the bar and the HUD and connects them to the rest, not the other way round. The bar can only report what the player clicked. The HUD is handed storage and the calendar, but only reads from them.
 
@@ -85,11 +86,11 @@ For the HUD:
 
 ## How we know it works
 
-The bar and `HudView` are presentation, so they are checked by hand. The HUD text (`HudText`) has 18 Edit Mode tests in `HudTextTests`: the first day is "Day 1", midnight, noon and the last minute of the day, rounding down, leading zeros ("06:05"), an amount above capacity after loading a game, and invalid values (negative day, progress outside the day, minute outside the day). All 281 tests of the project pass.
+The bar and `HudView` are presentation, so they are checked by hand. The HUD text (`HudText`) has 25 Edit Mode tests in `HudTextTests`: the first day is "Day 1", midnight, noon and the last minute of the day, rounding down, leading zeros ("06:05"), an amount above capacity after loading a game, the energy line with whole and fractional production and with zeros, and invalid values (negative day, progress outside the day, minute outside the day, negative or not-a-number production, negative use). All 495 tests of the project pass.
 
 The bar:
 
-1. Open `Assets/_Project/Scenes/Main.unity` and press Play. At the bottom of the screen is a bar with four buttons: "1. Silo / 10 Iron", "2. Residential Building / 20 Iron · 5 Steel", "3. Factory / 30 Iron · 10 Steel", "4. Mining Drill / 15 Iron". The first has a green border.
+1. Open `Assets/_Project/Scenes/Main.unity` and press Play. At the bottom of the screen is a bar with six buttons: "1. Silo / 10 Iron", "2. Residential Building / 20 Iron · 5 Steel", "3. Factory / 30 Iron · 10 Steel", "4. Mining Drill / 15 Iron", "5. Solar Panel / 10 Iron", "6. Wind Turbine / 15 Iron · 5 Steel". The first has a green border.
 2. Click "2. Residential Building": the border moves to that button, and the preview on the ground is 2 × 2 cells. Nothing is placed behind the bar.
 3. Press 3: the border moves to "3. Factory".
 4. Move the pointer over the bar: the preview disappears. Left and right click over the bar: nothing is placed and nothing disappears.
@@ -99,11 +100,12 @@ The bar:
 
 The HUD:
 
-8. After pressing Play, a panel is in the top left corner: "Day 1" and an hour that starts at "00:00" and goes up by a minute about every 2 seconds. Below: "Iron 100 / 500", "Steel 20 / 400", "Food 50 / 200", "Water 50 / 200", "Energy 0 / 1000".
+8. After pressing Play, a panel is in the top left corner: "Day 1" and an hour that starts at "00:00" and goes up by a minute about every 2 seconds. Below: "Iron 100 / 500", "Steel 20 / 400", "Food 50 / 200", "Water 50 / 200", "Energy 0 / 1000", and at the bottom "Power +0.0/s · use 0/s".
 9. Place a silo: the Iron row changes to "90 / 700" and the Steel row to "20 / 600" (the silo took 10 Iron and added 200 room for every item). The Food, Water and Energy rows do not change.
 10. Place a residential building: Iron drops by 20, Steel by 5. Remove it with the right button: the numbers do not change (the cost is not refunded, see 05).
 11. Change the size of the Game window: the panel changes size with the window and stays in the top left corner.
 12. Left-click over the HUD panel: a building is placed under the panel (see step 15 in "How it works"). This is a known limitation until task T10b.
+13. Place a residential building, then a wind turbine: the energy line changes to "use 1/s", after about a second "No power" appears, and after the turbine is placed the line shows "+1.5/s" and the warning disappears (details in 09).
 
 ## Likely questions
 

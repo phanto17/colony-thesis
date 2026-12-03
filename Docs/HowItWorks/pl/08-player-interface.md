@@ -1,6 +1,6 @@
 # 08 · Interfejs gracza
 
-**W jednym zdaniu:** wszystko, co gracz widzi na ekranie poza samym światem gry (pasek przycisków wyboru budynku u dołu ekranu i HUD z dniem, godziną i surowcami w lewym górnym rogu), jest zbudowane w UI Toolkit, w którym układ elementów opisuje plik UXML, a wygląd plik USS.
+**W jednym zdaniu:** wszystko, co gracz widzi na ekranie poza samym światem gry (pasek przycisków wyboru budynku u dołu ekranu i HUD z dniem, godziną, surowcami i energią w lewym górnym rogu), jest zbudowane w UI Toolkit, w którym układ elementów opisuje plik UXML, a wygląd plik USS.
 
 **Stan:** prototyp. Są dwa elementy: pasek wyboru budynku i HUD. HUD tylko pokazuje stan gry; przyciski pauzy i prędkości gry dojdą w zadaniu T10b.
 
@@ -24,7 +24,7 @@ Interfejs będzie rósł (HUD, okna budynków, menu, samouczek), więc od pierws
 8. **Reszta ekranu przepuszcza kliknięcia.** Element `screen` wypełnia cały ekran, ale ma ustawione `picking-mode="Ignore"`, czyli nie łapie kliknięć. Kliknięcia blokuje tylko sam pasek.
 9. **Gdy czegoś brakuje.** Jeśli obiektowi `Game UI` nie przypisano dokumentu albo w UXML nie ma elementu `building-picker`, w konsoli pojawia się błąd z wyjaśnieniem, a gra działa dalej bez paska: budynki nadal wybiera się klawiszami.
 
-Kroki 10–15 opisują HUD.
+Kroki 10–16 opisują HUD.
 
 10. **Osobny dokument, te same ustawienia.** HUD to osobny obiekt sceny `HUD` z własnym `UIDocument`, plikiem układu `Hud.uxml` i wyglądem `Hud.uss`, ale z tym samym `ColonyPanelSettings` co pasek. Dzięki temu oba skalują się z ekranem tak samo, a każdy można zmieniać bez ruszania drugiego. Panel ma te same kolory co pasek: ciemne, lekko przezroczyste tło i jasny tekst.
 11. **Co pokazuje.** U góry panelu jest dzień i godzina, np. „Day 3” i „14:30”. Pod spodem jest po jednym wierszu na każdy surowiec z bazy danych gry, w tej samej kolejności: nazwa po lewej, a po prawej ile go jest i ile się zmieści, np. „Iron 100 / 500”. Wiersze powstają z danych tak jak przyciski paska, więc nowy surowiec dostaje wiersz bez zmiany UXML. Na starcie gry panel pokazuje zapas startowy. Tak jak przyciski paska, wiersze powstają w `Start`, a `Initialize` tylko zapamiętuje, co pokazywać (zob. krok 5).
@@ -32,6 +32,7 @@ Kroki 10–15 opisują HUD.
 13. **Dzień i godzina: odczyt co klatkę, nowy napis tylko przy zmianie.** Kalendarz (zob. 03) nie wysyła komunikatu co minutę gry, więc HUD w każdej klatce odczytuje z niego numer dnia (`DayIndex`) i postęp dnia (`DayProgress`, od 0 do prawie 1). To tylko odczyt dwóch liczb. Nowy napis powstaje dopiero wtedy, gdy zmieni się dzień albo pełna minuta gry. Tworzenie napisu zajmuje pamięć, więc robimy to rzadko: przy dniu trwającym 2880 sekund jedna minuta gry trwa 2 sekundy czasu rzeczywistego.
 14. **Zegar 24-godzinny.** Postęp dnia jest mnożony przez 24 godziny po 60 minut i zaokrąglany w dół do pełnej minuty: 0 to „00:00”, połowa dnia to „12:00”, ostatnia chwila dnia to „23:59”. Dzień liczymy w kodzie od 0, a gracz od 1, więc HUD dodaje jedynkę: pierwszy dzień to „Day 1”. Te obliczenia są w osobnej klasie `HudText`, która nie potrzebuje sceny, więc sprawdzają je testy Edit Mode.
 15. **HUD nie łapie kliknięć.** Wszystkie elementy HUD ignorują wskaźnik. Kontroler stawiania budynków nie pyta HUD o wskaźnik tak jak paska (krok 7), więc kliknięcie nad panelem HUD stawia albo usuwa budynek pod nim. Na razie to w porządku, bo w panelu nie ma czego kliknąć; gdy w T10b dojdą przyciski pauzy i prędkości, HUD dostanie takie samo pytanie jak pasek.
+16. **Energia.** Pod surowcami jest wiersz bilansu energii (zob. 09), np. „Power +1.5/s · use 1/s”: ile energii wszystkie budynki produkują na sekundę (z jedną cyfrą po przecinku, bo wiatr daje ułamki) i ile zużywają. Produkcja zmienia się o wschodzie i zachodzie słońca, a na to nie ma komunikatu, więc HUD odczytuje obie liczby w każdej klatce i tworzy nowy napis tylko wtedy, gdy któraś się zmieni, tak jak przy godzinie (krok 13). Pod tym wierszem jest czerwony napis „No power”, widoczny tylko wtedy, gdy kolonia nie ma zasilania. HUD włącza go i wyłącza po komunikacie `PowerStateChanged`.
 
 ### Najważniejsze klasy i pliki
 
@@ -44,9 +45,9 @@ Kroki 10–15 opisują HUD.
 | `ColonyRuntimeTheme.tss` | Motyw: dołącza domyślny wygląd kontrolek Unity. |
 | `UIDocument` (komponent Unity) | Na obiekcie `Game UI`: buduje drzewo elementów z UXML i rysuje je na ekranie. |
 | `BuildingPlacementController` (w `Colony.Game`) | Pamięta wybrany budynek; nasłuchuje paska i mówi mu, co podświetlić (zob. 05). |
-| `HudView` (w `Colony.UI`) | HUD: tworzy wiersze surowców, słucha `StoredAmountChanged` i `StorageCapacityChanged`, co klatkę odczytuje kalendarz i zmienia napis dnia i godziny tylko przy zmianie. |
-| `HudText` (w `Colony.UI`) | Zamienia liczby na napisy HUD: dzień liczony od 1, godzina z postępu dnia, „ilość / pojemność”. Nie potrzebuje sceny, więc ma testy Edit Mode. |
-| `Hud.uxml`, `Hud.uss` | Układ i wygląd HUD: panel w lewym górnym rogu, w nim dzień i godzina, pod nimi pusta lista na wiersze surowców. |
+| `HudView` (w `Colony.UI`) | HUD: tworzy wiersze surowców, słucha `StoredAmountChanged`, `StorageCapacityChanged` i `PowerStateChanged`, co klatkę odczytuje kalendarz i bilans energii i zmienia napisy tylko przy zmianie. |
+| `HudText` (w `Colony.UI`) | Zamienia liczby na napisy HUD: dzień liczony od 1, godzina z postępu dnia, „ilość / pojemność”, produkcja i zużycie energii. Nie potrzebuje sceny, więc ma testy Edit Mode. |
+| `Hud.uxml`, `Hud.uss` | Układ i wygląd HUD: panel w lewym górnym rogu, w nim dzień i godzina, pod nimi pusta lista na wiersze surowców, a na dole wiersz energii i ukryty napis „No power”. |
 
 Assembly `Colony.UI` widzi dane i reguły gry (np. `BuildingDefinition`, `GlobalStorage`), ale nie widzi `Colony.Game`. To `Colony.Game` zna pasek i HUD i łączy je z resztą, a nie odwrotnie. Pasek może tylko zgłosić, co kliknął gracz. HUD dostaje magazyn i kalendarz, ale tylko z nich czyta.
 
@@ -85,11 +86,11 @@ Dla HUD:
 
 ## Skąd wiemy, że działa
 
-Pasek i `HudView` to warstwa prezentacji, więc sprawdza się je ręcznie. Napisy HUD (`HudText`) mają 18 testów Edit Mode w `HudTextTests`: pierwszy dzień to „Day 1”, północ, południe i ostatnia minuta dnia, zaokrąglanie w dół, zera z przodu („06:05”), ilość powyżej pojemności po wczytaniu gry oraz błędne wartości (ujemny dzień, postęp spoza dnia, minuta spoza doby). Wszystkie 281 testów projektu przechodzą.
+Pasek i `HudView` to warstwa prezentacji, więc sprawdza się je ręcznie. Napisy HUD (`HudText`) mają 25 testów Edit Mode w `HudTextTests`: pierwszy dzień to „Day 1”, północ, południe i ostatnia minuta dnia, zaokrąglanie w dół, zera z przodu („06:05”), ilość powyżej pojemności po wczytaniu gry, wiersz energii z całą i ułamkową produkcją oraz zerami, a także błędne wartości (ujemny dzień, postęp spoza dnia, minuta spoza doby, ujemna produkcja albo niebędąca liczbą, ujemne zużycie). Wszystkie 495 testów projektu przechodzą.
 
 Pasek:
 
-1. Otwórz `Assets/_Project/Scenes/Main.unity` i wciśnij Play. U dołu ekranu jest pasek z czterema przyciskami: „1. Silo / 10 Iron”, „2. Residential Building / 20 Iron · 5 Steel”, „3. Factory / 30 Iron · 10 Steel”, „4. Mining Drill / 15 Iron”. Pierwszy ma zieloną ramkę.
+1. Otwórz `Assets/_Project/Scenes/Main.unity` i wciśnij Play. U dołu ekranu jest pasek z sześcioma przyciskami: „1. Silo / 10 Iron”, „2. Residential Building / 20 Iron · 5 Steel”, „3. Factory / 30 Iron · 10 Steel”, „4. Mining Drill / 15 Iron”, „5. Solar Panel / 10 Iron”, „6. Wind Turbine / 15 Iron · 5 Steel”. Pierwszy ma zieloną ramkę.
 2. Kliknij „2. Residential Building”: ramka przechodzi na ten przycisk, a podgląd na ziemi ma 2 × 2 komórki. Za paskiem nic nie staje.
 3. Wciśnij 3: ramka przechodzi na „3. Factory”.
 4. Przesuń wskaźnik nad pasek: podgląd znika. Kliknij lewym i prawym przyciskiem nad paskiem: nic nie staje i nic nie znika.
@@ -99,11 +100,12 @@ Pasek:
 
 HUD:
 
-8. Po wciśnięciu Play w lewym górnym rogu jest panel: „Day 1” i godzina, która zaczyna się od „00:00” i co około 2 sekundy rośnie o minutę. Pod spodem: „Iron 100 / 500”, „Steel 20 / 400”, „Food 50 / 200”, „Water 50 / 200”, „Energy 0 / 1000”.
+8. Po wciśnięciu Play w lewym górnym rogu jest panel: „Day 1” i godzina, która zaczyna się od „00:00” i co około 2 sekundy rośnie o minutę. Pod spodem: „Iron 100 / 500”, „Steel 20 / 400”, „Food 50 / 200”, „Water 50 / 200”, „Energy 0 / 1000”, a na dole „Power +0.0/s · use 0/s”.
 9. Postaw silos: wiersz żelaza zmienia się na „90 / 700”, a stali na „20 / 600” (silos zabrał 10 żelaza i dodał 200 miejsca każdemu przedmiotowi). Wiersze żywności, wody i energii się nie zmieniają.
 10. Postaw budynek mieszkalny: żelazo spada o 20, stal o 5. Usuń go prawym przyciskiem: liczby się nie zmieniają (koszt nie jest zwracany, zob. 05).
 11. Zmień rozmiar okna Game: panel zmienia rozmiar razem z oknem i zostaje w lewym górnym rogu.
 12. Kliknij lewym przyciskiem nad panelem HUD: budynek staje pod panelem (zob. krok 15 w „Jak to działa”). To znane ograniczenie do zadania T10b.
+13. Postaw budynek mieszkalny, a potem turbinę wiatrową: wiersz energii zmienia się na „use 1/s”, po około sekundzie pojawia się „No power”, a po postawieniu turbiny wiersz pokazuje „+1.5/s” i napis znika (szczegóły w 09).
 
 ## Pytania, które mogą paść
 

@@ -2,7 +2,7 @@
 
 **W jednym zdaniu:** każdy surowiec, budynek, przepis i rodzaj złoża jest opisany w osobnym pliku danych, baza danych gry zbiera je wszystkie, układ mapy mówi, gdzie leżą przeszkody i złoża, a przed startem gry wszystko to jest sprawdzane.
 
-**Stan:** dane istnieją i są sprawdzane przy każdym starcie gry. Koszt budowy jest pobierany z magazynu (zob. 07) przy stawianiu budynku (zob. 05), a wymagane złoże sprawdza stawianie wiertnicy (zob. 05). Pozostałe dane budynku (załoga, energia, poziom, koszt ulepszenia, stawianie poza kopułą) i przepisy są na razie tylko opisane i sprawdzane. Reguły, które ich użyją (energia, produkcja w fabryce, ulepszenia, kopuła, koloniści), powstaną w kolejnych zadaniach.
+**Stan:** dane istnieją i są sprawdzane przy każdym starcie gry. Koszt budowy jest pobierany z magazynu (zob. 07) przy stawianiu budynku (zob. 05), a wymagane złoże sprawdza stawianie wiertnicy (zob. 05). Pozostałe dane budynku (załoga, energia, poziom, koszt ulepszenia, stawianie poza kopułą) i przepisy są na razie tylko opisane i sprawdzane, z wyjątkiem energii, której używa już bilans energii (zob. 09). Reguły, które użyją reszty (produkcja w fabryce, ulepszenia, kopuła, koloniści), powstaną w kolejnych zadaniach.
 
 ## Po co nam to
 
@@ -22,7 +22,8 @@ Przepisy, złoża i nowe pola budynku opisujemy już teraz, przed regułami, kt�
    - załoga (`CrewRequired`): ilu kolonistów trzeba przydzielić, żeby budynek działał (GDD, rozdział 6);
    - zużycie energii na sekundę (`EnergyUsePerSecond`): ile jednostek energii działający budynek bierze z magazynu w każdej sekundzie gry;
    - produkcja energii na sekundę (`EnergyProductionPerSecond`): ile jednostek energii budynek dodaje do magazynu w każdej sekundzie gry przy pełnej wydajności, np. panel słoneczny w pełnym słońcu.
-   Zużycie i produkcja to dwa osobne pola, a nie jedna liczba ze znakiem, bo niektóre budynki mogą robić jedno i drugie. Wartości zastępcze: silos 0 załogi i 0 energii, budynek mieszkalny 0 załogi i 1 jednostka energii na sekundę, fabryka 2 osoby załogi i 2 jednostki energii na sekundę, wiertnica 1 osoba załogi i 0 energii. Żaden z czterech budynków nie produkuje energii.
+   Zużycie i produkcja to dwa osobne pola, a nie jedna liczba ze znakiem, bo niektóre budynki mogą robić jedno i drugie. Wartości zastępcze: silos 0 załogi i 0 energii, budynek mieszkalny 0 załogi i 1 jednostka energii na sekundę, fabryka 2 osoby załogi i 2 jednostki energii na sekundę, wiertnica 1 osoba załogi i 0 energii. Energię produkują dwa budynki zastępcze: panel słoneczny (5 jednostek na sekundę) i turbina wiatrowa (3 jednostki na sekundę).
+   Czwarte pole, źródło energii (`EnergySource`), mówi, od czego zależy produkcja: `Steady` (stała, domyślnie), `Solar` (tylko w dzień) albo `Wind` (zależy od siły wiatru). Panel słoneczny ma źródło `Solar`, turbina wiatrowa `Wind`. Godziny wschodu i zachodu słońca, siłę wiatru i próg ponownego włączenia zasilania trzyma osobny plik `EnergySettings.asset`; opisuje go dokument 09.
    **Premia do pojemności.** Pole `ItemCapacityBonus` (w Inspectorze w grupie Storage, co najmniej 0) mówi, o ile stojący budynek zwiększa pojemność magazynu dla każdego przedmiotu. Silos ma 200 (wartość zastępcza), pozostałe budynki 0. Jak magazyn z tego korzysta, opisuje dokument 07.
 6. **Poziom budynku i koszt ulepszenia.** Każdy budynek po postawieniu ma poziom 1. Pole `MaxLevel` mówi, czy da się go ulepszyć: 1 oznacza „nie”, 2 oznacza „tak, do poziomu 2” (GDD, rozdział 5: ulepszenia tylko do poziomu 2). Budynek z poziomem maksymalnym 2 ma listę kosztów ulepszenia (`UpgradeCost`), zbudowaną tak samo jak koszt budowy. Wartości zastępcze: silos 1 (GDD nie mówi o ulepszaniu silosu), budynek mieszkalny 2 z kosztem 20 żelaza i 10 stali, fabryka 2 z kosztem 30 żelaza i 20 stali, wiertnica 1.
 7. **Gdzie budynek może stać.** Dwa pola:
@@ -31,7 +32,7 @@ Przepisy, złoża i nowe pola budynku opisujemy już teraz, przed regułami, kt�
    Silos, budynek mieszkalny i fabryka nie wymagają złoża i nie mogą stać poza kopułą. Wiertnica (wartości zastępcze: obrys 2 × 2) wymaga złoża żelaza i może stać poza kopułą. Regułę złoża sprawdza stawianie budynków (zob. 05). Kopuły jeszcze nie ma, więc pole „poza kopułą” na razie niczego nie zmienia.
 8. **Złoże.** Rodzaj złoża (`DepositDefinition`) ma identyfikator, nazwę wyświetlaną i surowiec, który wiertnica z niego wydobywa. Plik danych opisuje rodzaj złoża, a nie konkretne miejsce na mapie: na mapie może być wiele złóż żelaza, a wszystkie wskazują ten sam plik. Złoże zastępcze: złoże żelaza (`iron-deposit`), daje żelazo.
 9. **Przepis.** Przepis (`RecipeDefinition`) opisuje jeden przedmiot, który może zrobić fabryka (GDD, rozdział 9): identyfikator, nazwę, listę wejść (co bierze z magazynu), listę wyjść (co oddaje do magazynu) i czas trwania w sekundach gry. Czas jest liczbą z częścią ułamkową, bo projektant może chcieć np. 2,5 s; reguła produkcji zamieni go na ticki. Przepis zastępczy: stal (`steel`), 2 żelaza na 1 stal w 10 s. Według GDD stal wymaga też węgla, ale węgla jeszcze nie ma wśród surowców.
-10. **Baza danych gry.** Jeden plik, `GameDatabase.asset`, zawiera listy wszystkich surowców, złóż, przepisów i budynków. Kolejność budynków na liście to kolejność klawiszy wyboru: 1 to silos, 2 budynek mieszkalny, 3 fabryka, 4 wiertnica. Gdy dodajemy nowy element, wystarczy dopisać go do właściwej listy.
+10. **Baza danych gry.** Jeden plik, `GameDatabase.asset`, zawiera listy wszystkich surowców, złóż, przepisów i budynków. Kolejność budynków na liście to kolejność klawiszy wyboru: 1 to silos, 2 budynek mieszkalny, 3 fabryka, 4 wiertnica, 5 panel słoneczny, 6 turbina wiatrowa. Gdy dodajemy nowy element, wystarczy dopisać go do właściwej listy.
 11. **Sprawdzanie danych.** `GameDatabase.Validate()` przegląda wszystkie cztery listy i zwraca listę problemów, po jednym zdaniu na problem. Pusta lista oznacza poprawne dane. Sprawdza, czy:
     - na żadnej liście nie ma pustej pozycji;
     - każdy surowiec, złoże, przepis i budynek ma identyfikator i nazwę wyświetlaną;
@@ -41,6 +42,7 @@ Przepisy, złoża i nowe pola budynku opisujemy już teraz, przed regułami, kt�
     - przepis trwa dłużej niż 0 sekund, ma co najmniej jedno wejście i co najmniej jedno wyjście;
     - każdy bok obrysu budynku ma co najmniej 1 komórkę;
     - załoga, zużycie i produkcja energii budynku nie są ujemne;
+    - budynek ze źródłem energii `Solar` albo `Wind` produkuje więcej niż 0 energii na sekundę (inaczej źródło nie miałoby znaczenia, a zero to najpewniej zapomniana liczba);
     - poziom maksymalny to 1 albo 2; przy poziomie 2 koszt ulepszenia nie jest pusty, a przy poziomie 1 jest pusty;
     - wymagane złoże, jeśli jest wybrane, jest w bazie danych.
 12. **Sprawdzanie przy starcie.** `GameBootstrap` (zob. 04) sprawdza bazę danych, zanim cokolwiek utworzy. Jeśli są problemy, wypisuje jeden błąd z ich pełną listą i nie uruchamia gry. Przykład, gdy silos dostanie identyfikator fabryki: „Building 'Factory': the id 'factory' is used more than once.”
@@ -56,7 +58,7 @@ Przepisy, złoża i nowe pola budynku opisujemy już teraz, przed regułami, kt�
 | `ResourceAmount` | Jedna pozycja listy: surowiec i liczba całkowita. Używana w kosztach budowy i ulepszenia, w wejściach i wyjściach przepisów, a także w pojemnościach i zapasie startowym magazynu (zob. 07). |
 | `DepositDefinition` | Plik danych jednego rodzaju złoża: identyfikator, nazwa, wydobywany surowiec. **Create > Colony > Deposit Definition**. |
 | `RecipeDefinition` | Plik danych jednego przepisu: identyfikator, nazwa, wejścia, wyjścia, czas w sekundach. **Create > Colony > Recipe Definition**. |
-| `BuildingDefinition` | Plik danych jednego typu budynku: identyfikator, nazwa, obrys, koszt budowy, załoga, energia, premia do pojemności, poziom maksymalny, koszt ulepszenia, wymagane złoże, stawianie poza kopułą. |
+| `BuildingDefinition` | Plik danych jednego typu budynku: identyfikator, nazwa, obrys, koszt budowy, załoga, energia i jej źródło, premia do pojemności, poziom maksymalny, koszt ulepszenia, wymagane złoże, stawianie poza kopułą. |
 | `GameDatabase` | Listy wszystkich surowców, złóż, przepisów i budynków oraz `Validate()`. **Create > Colony > Game Database**. |
 | `MapLayout` | Układ mapy: prostokąty przeszkód i pozycje złóż na siatce oraz `Validate()`. **Create > Colony > Map Layout**. |
 | `DepositPlacement` | Jedna pozycja złoża w układzie mapy: rodzaj złoża i prostokąt komórek. |
@@ -74,7 +76,7 @@ Przepisy, złoża i nowe pola budynku opisujemy już teraz, przed regułami, kt�
 | Folder `Resources` w Unity | Unity traktuje każdy folder o tej nazwie specjalnie: pakuje całą jego zawartość do gotowej gry i pozwala wczytywać pliki po nazwie. Nie potrzebujemy tego, bo baza danych trzyma bezpośrednie odwołania. Dlatego nasz folder nazywa się `ResourceTypes`. |
 | Sprawdzanie tylko w Inspectorze (np. najmniejsza wartość pola) | Inspector pilnuje pojedynczego pola, ale nie zauważy powtórzonego identyfikatora w dwóch różnych plikach ani pustej pozycji na liście. Dlatego pola mają ograniczenia w Inspectorze (np. poziom tylko 1 albo 2), a mimo to `Validate()` sprawdza je jeszcze raz: plik mógł zostać zmieniony poza Inspectorem, np. przy łączeniu gałęzi. |
 | Zatrzymanie gry na pierwszym problemie | Poprawianie danych trwałoby dłużej: po każdej poprawce kolejne Play i kolejny błąd. Lista wszystkich problemów naraz jest szybsza. |
-| Energia jako liczba z częścią ułamkową (np. 0,5 na sekundę) | Magazyn przechowuje energię w liczbach całkowitych (zob. 07), więc ułamki trzeba by zaokrąglać i część energii mogłaby ginąć. Liczby całkowite są dokładne; jak rozłożyć np. 3 jednostki na sekundę na 10 ticków, zdecyduje reguła energii. |
+| Energia jako liczba z częścią ułamkową (np. 0,5 na sekundę) | Magazyn przechowuje energię w liczbach całkowitych (zob. 07), więc ułamki trzeba by zaokrąglać i część energii mogłaby ginąć. Liczby całkowite są dokładne. Jak bilans energii rozkłada np. 3 jednostki na sekundę na 10 ticków, opisuje dokument 09 (cząstki energii). |
 | Jedna liczba energii ze znakiem (ujemna = zużycie) | Łatwo o pomyłkę ze znakiem, a budynek nie mógłby jednocześnie zużywać i produkować. Dwa pola z nazwami mówią same za siebie. |
 | Poziom maksymalny 1 z niepustym kosztem ulepszenia uznany za poprawny | Taki koszt nigdy by się nie przydał, a najpewniej to pomyłka: projektant wpisał koszt i zapomniał zmienić poziom. Lepiej zgłosić to od razu. |
 | Własny typ prostokąta w danych układu mapy | Typ `RectInt` z Unity robi to samo, a Inspector umie go pokazać (x, y, szerokość, wysokość). Kod gry zamienia go na swój obszar komórek w jednym miejscu (`GridArea.FromRect`, zob. 05). |
@@ -94,18 +96,18 @@ Przepisy, złoża i nowe pola budynku opisujemy już teraz, przed regułami, kt�
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), 77 dla tego dokumentu (401 w całym projekcie):
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 82 dla tego dokumentu (495 w całym projekcie):
 
 - `GameDatabaseTests` (22): poprawne dane i pusta baza nie dają problemów; każdy rodzaj błędu surowca i budynku (pusta pozycja, pusty identyfikator, w tym sam odstęp i brak wartości, powtórzony identyfikator surowca i budynku, obrys 0 i mniejszy, koszt bez surowca, ilość 0 i ujemna, surowiec spoza bazy, ten sam surowiec dwa razy w jednym koszcie) daje dokładnie jeden problem z właściwym opisem; ilość 1 jest poprawna; ten sam identyfikator surowca i budynku jest dozwolony; ten sam surowiec w kosztach dwóch budynków jest dozwolony; kilka błędów naraz daje kilka opisów.
 - `GameDatabaseDepositTests` (7): poprawne złoże nie daje problemów; pusta pozycja, pusty i powtórzony identyfikator, złoże bez surowca i złoże z surowcem spoza bazy dają po jednym problemie; dwa złoża tego samego surowca są dozwolone.
 - `GameDatabaseRecipeTests` (17): poprawny przepis nie daje problemów; pusta pozycja, pusty i powtórzony identyfikator, czas 0, ujemny, „nie liczba” i nieskończony, brak wejść, brak wyjść, ilość wejścia 0 i wyjście spoza bazy dają po jednym problemie; bardzo krótki dodatni czas (0,001 s i 0,1 s) jest poprawny; ten sam identyfikator przepisu i surowca jest dozwolony; ten sam surowiec na wejściu i wyjściu jest dozwolony.
-- `GameDatabaseBuildingRulesTests` (14): nowy budynek z wartościami domyślnymi (poziom 1, pod kopułą) jest poprawny; budynek ze wszystkimi polami ustawionymi poprawnie też; ujemna załoga, ujemne zużycie i ujemna produkcja energii, ujemna premia do pojemności, poziom 0, 3 i −1, poziom 2 bez kosztu ulepszenia, poziom 1 z kosztem ulepszenia, ilość 0 w koszcie ulepszenia, surowiec spoza bazy w koszcie ulepszenia i wymagane złoże spoza bazy dają po jednym problemie.
+- `GameDatabaseBuildingRulesTests` (19): nowy budynek z wartościami domyślnymi (poziom 1, pod kopułą, źródło energii `Steady`) jest poprawny; budynek ze wszystkimi polami ustawionymi poprawnie też; ujemna załoga, ujemne zużycie i ujemna produkcja energii, ujemna premia do pojemności, poziom 0, 3 i −1, poziom 2 bez kosztu ulepszenia, poziom 1 z kosztem ulepszenia, ilość 0 w koszcie ulepszenia, surowiec spoza bazy w koszcie ulepszenia i wymagane złoże spoza bazy dają po jednym problemie; źródło `Solar` albo `Wind` przy produkcji 0 daje problem, a przy produkcji większej od 0 nie.
 - `MapLayoutTests` (14): pusty układ, poprawny układ i prostokąt dotykający dalekiego narożnika siatki nie dają problemów; prostokąt o szerokości albo wysokości 0, wystający poza dalszą krawędź, zaczynający się w ujemnym wierszu, złoże bez rodzaju, złoże spoza bazy danych, przeszkoda na złożu i dwa nachodzące na siebie złoża dają po jednym problemie; prostokąt poza siatką nie jest dodatkowo zgłaszany jako nachodzący; brak bazy danych albo ustawień siatki jest błędem programisty.
 - `ProjectSetupTests` (3 dla tego dokumentu): prawdziwy plik `GameDatabase.asset` z projektu istnieje, nie ma problemów i zawiera co najmniej jeden budynek, jeden przepis i jedno złoże; prawdziwy `MapLayout.asset` nie ma problemów dla tej bazy danych i siatki. Popsute dane wychodzą więc na jaw w testach, nawet bez wciskania Play.
 
 Sprawdzenie ręczne:
 
-1. Otwórz `Main.unity` i wciśnij Play. Konsola jest pusta, a klawisze 1–4 wybierają silos, budynek mieszkalny, fabrykę i wiertnicę.
+1. Otwórz `Main.unity` i wciśnij Play. Konsola jest pusta, a klawisze 1–6 wybierają silos, budynek mieszkalny, fabrykę, wiertnicę, panel słoneczny i turbinę wiatrową.
 2. Zaznacz `Assets/_Project/Data/Buildings/Silo.asset` i zmień identyfikator na `factory`. Wciśnij Play: konsola pokaże błąd z opisem problemu, a gra nie wystartuje. Przywróć `silo`.
 3. Zaznacz `Assets/_Project/Data/Buildings/Factory.asset` i obejrzyj w Inspectorze grupy pól „Crew and energy”, „Upgrade” i „Where it may stand”. Suwak Max Level pozwala wybrać tylko 1 albo 2.
 4. W tym samym pliku ustaw Max Level na 1 (koszt ulepszenia zostaje). Wciśnij Play: konsola pokaże „Building 'Factory': the max level is 1, so it cannot be upgraded, but it has an upgrade cost.” Przywróć 2.
@@ -123,7 +125,7 @@ Sprawdzenie ręczne:
 
 **Dlaczego koszty są liczbami całkowitymi?** Koszt budowy to sztuki materiału, a liczby całkowite są dokładne. Nie ma ryzyka, że po wielu operacjach w magazynie zostanie 9,9999 żelaza.
 
-**Dlaczego energia na sekundę jest liczbą całkowitą, a czas przepisu nie?** Energia trafia do magazynu, który liczy w całych jednostkach, więc ułamki trzeba by gdzieś zaokrąglać. Czas przepisu nie trafia do magazynu; reguła produkcji zamieni go na liczbę ticków (np. 2,5 s to 25 ticków).
+**Dlaczego energia na sekundę jest liczbą całkowitą, a czas przepisu nie?** Energia trafia do magazynu, który liczy w całych jednostkach, więc ułamki trzeba by gdzieś zaokrąglać. Ułamki i tak się pojawiają (turbina przy połowie siły wiatru daje 1,5 jednostki na sekundę), ale bilans energii liczy je dokładnie w cząstkach (zob. 09), a dane zostają w liczbach całkowitych. Czas przepisu nie trafia do magazynu; reguła produkcji zamieni go na liczbę ticków (np. 2,5 s to 25 ticków).
 
 **Po co sprawdzać, że czas przepisu jest skończoną liczbą?** Liczba zmiennoprzecinkowa może mieć specjalne wartości „nieskończoność” i „nie liczba”. Przepis z takim czasem nigdy by się nie skończył albo zepsułby obliczenia, więc sprawdzanie je odrzuca.
 

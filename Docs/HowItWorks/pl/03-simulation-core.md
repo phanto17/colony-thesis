@@ -2,7 +2,7 @@
 
 **W jednym zdaniu:** reguły gry posuwają się naprzód równymi, małymi krokami zwanymi tickami (dziesięć na sekundę czasu gry); steruje nimi jeden zegar, kalendarz liczy dni w grze, a tablica ogłoszeń pozwala modułom reagować na siebie nawzajem.
 
-**Stan:** pętla istnieje i jest przetestowana. Działa w scenie głównej (zob. 04), ale nie działają na niej jeszcze żadne reguły gry (energia, produkcja, utrzymanie); dodadzą je kolejne zadania.
+**Stan:** pętla istnieje i jest przetestowana. Działa w scenie głównej (zob. 04). Pierwsza reguła gry, która na niej działa, to bilans energii (zob. 09); kolejne (produkcja, utrzymanie) dodadzą następne zadania.
 
 ## Po co nam to
 

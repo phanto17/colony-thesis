@@ -25,9 +25,10 @@ Each document answers the same questions, in this order:
 | 05 | [Grid and building placement](05-grid-and-building-placement.md) | Hidden square grid, footprints, snapping, overlap check, obstacles and deposits under the grid, mining drills only on a deposit, one build level for all buildings, taking the build cost, removing buildings, state for saving, Cinemachine camera |
 | 06 | [Game data: resources, buildings, recipes, deposits and the game database](06-game-data.md) | Resources and their categories, build and upgrade costs, building crew and energy, max level, factory recipes, kinds of deposit, the game database, the map layout with obstacles and deposits, checking the data before the start |
 | 07 | [Global storage](07-global-storage.md) | One pool of resources, a separate capacity for every resource, capacity bonus from silos, overflow, "all or nothing" spending, starting stock, state for saving |
-| 08 | [Player interface](08-player-interface.md) | UI Toolkit, layout in UXML and look in USS, scaling to the screen, the building picker bar, clicks on the bar that do not reach the world, the HUD with day, hour and resources |
+| 08 | [Player interface](08-player-interface.md) | UI Toolkit, layout in UXML and look in USS, scaling to the screen, the building picker bar, clicks on the bar that do not reach the world, the HUD with day, hour, resources and power |
+| 09 | [Energy balance](09-energy-balance.md) | Energy production and use every tick, surplus into storage and deficit from storage, colony-wide loss of power and the restart amount, solar panels by day, turbines by wind strength, energy pieces instead of fractions |
 
-New documents are added as systems are built (energy, production, colonists, saving, weather, dome, grass, raids, expeditions, tutorial).
+New documents are added as systems are built (production, colonists, saving, weather, dome, grass, raids, expeditions, tutorial).
 
 ## Glossary
 
@@ -44,6 +45,9 @@ New documents are added as systems are built (energy, production, colonists, sav
 | Deposit | A place on the map with one resource, e.g. an iron deposit. A mining drill placed on it extracts that resource. A deposit data file describes a kind of deposit, not one place. In code: `DepositDefinition`. |
 | Dome | The electromagnetic protective dome over the centre of the colony, produced by the Command Center (GDD, section 4). Most buildings must stand under it; the `PlaceableOutsideDome` field of a building's data says so. |
 | Edit Mode test | An automated test that runs inside the Unity Editor without pressing Play. |
+| Energy balance | The rule that, every tick, sets the energy produced by standing buildings against the energy they use: it puts the surplus into storage and takes the deficit from it. In code: `PowerSystem`. |
+| Energy piece | A thousandth of an energy unit (with 0.1 s ticks). The energy balance counts in pieces so that fractions, e.g. 1.5 units per second from a turbine, are not lost to rounding; only whole units go into storage. |
+| Energy source | What a building's energy production depends on: constant (`Steady`), daytime only (`Solar`) or the wind strength (`Wind`). In code: `EnergySource`. |
 | Event | A message one part of the game sends ("the dome was activated") that other parts can react to. |
 | Focus point | An invisible point on the build level that the camera looks at. The player moves it with W, A, S, D, and the camera follows it. In the scene: the `Camera Focus` object. |
 | Footprint | The rectangle of grid cells a building covers, for example 2 × 2. |
@@ -53,7 +57,7 @@ New documents are added as systems are built (energy, production, colonists, sav
 | Game speed | How many times faster than normal the rules run. It changes how many ticks run per real second, not what a tick does. |
 | Global storage | One shared pool of all the colony's resources, with no transport between buildings. In code: `GlobalStorage`. |
 | Grid cell | One square of the invisible building grid (10 m × 10 m). |
-| HUD | A fixed panel over the game picture with the most important information: the day, the hour and the resources in storage. For now it only shows them. In code: `HudView`. |
+| HUD | A fixed panel over the game picture with the most important information: the day, the hour, the resources in storage and the energy balance (with a "No power" label while the colony has no power). For now it only shows them. In code: `HudView`. |
 | Id | A short, fixed piece of text naming a resource, deposit, recipe or building in the data and in save files, e.g. `iron`. The player never sees it. |
 | In-game day | A fixed number of ticks (28 800, which is 48 minutes of play at normal speed; to be confirmed). Daily rules run when a new one starts. |
 | LFS | Git Large File Storage: keeps big binary files (models, textures, audio) outside normal git history. |
@@ -63,18 +67,22 @@ New documents are added as systems are built (energy, production, colonists, sav
 | Overflow | The part of an added amount that did not fit into storage because the resource reached its capacity. Storage does not take it; it only reports how much it was. |
 | Package | A ready-made part of Unity added to the project, for example the Input System for keyboard and mouse. The package list is in `Packages/manifest.json`. |
 | Placeholder | A simple stand-in (a plain box) used until the real model exists. |
+| Power | The state of the whole colony: it has power or it does not. The colony loses power when storage cannot cover an energy deficit, and gets it back at the restart amount or when production alone covers use. |
 | Pull request | A request to merge a branch into `main`, where changes are reviewed first. |
 | Ray | An imaginary straight line from the camera through the mouse pointer, used to find what the player points at. |
 | Recipe | A description of one item the factory can make: what it takes from storage (inputs), what it puts into storage (outputs) and how many game seconds it takes. In code: `RecipeDefinition`. |
 | Resource | Anything the colony keeps in storage: items (e.g. Iron, Steel), food, water and energy. |
 | Resource category | The kind of resource: items, food, water or energy. Rules for a whole kind use it, e.g. a silo raises the capacity of every item. |
+| Restart amount | The amount of energy in storage at which a colony without power gets it back (placeholder 50). It keeps power from flickering on and off. In code: `RestartEnergyAmount`. |
 | Save state | A copy of one system's data at one moment, from which the system can be put back when a game is loaded, e.g. the list of placed buildings or the contents of storage. Restoring checks the whole state first and changes nothing on an error. In code: classes ending in `State`, e.g. `BuildingRegistryState`, and the methods `CaptureState` and `Restore`. |
 | Scene | A Unity file holding the objects of one place in the game (camera, light, ground, game objects). Our game has one main scene, `Main.unity`. |
 | ScriptableObject | A Unity asset that stores data (e.g. a building's cost) editable in the Inspector. |
 | Simulation | The part of the code that holds the game rules and state, independent of what is drawn on screen. |
 | Snapping | Moving a pointed position to the nearest allowed one, here to whole grid cells. |
+| Solar panel | A building that produces energy only in daytime, from sunrise to sunset (GDD, section 10). |
 | Starting stock | The resources storage receives when a new game starts, e.g. 100 Iron. They are not added when a saved game is loaded. |
 | Storage capacity | The largest amount of one resource storage can hold, e.g. 500 Iron. Every resource has its own. |
+| Sunrise and sunset | The hours between which solar panels produce energy (placeholders 6:00 and 18:00). Set in `EnergySettings.asset`. |
 | Tick | One fixed step of the simulation (0.1 s of game time). |
 | UI Toolkit | Unity's system for building the player interface (buttons, bars, windows). The layout is described in UXML files and the look in USS files. |
 | Unscaled time | Frame time that Unity does not multiply by its own time scale. The simulation receives this time because it has its own pause and speed. In code: `Time.unscaledDeltaTime`. |
@@ -82,3 +90,5 @@ New documents are added as systems are built (energy, production, colonists, sav
 | USS | A file with the look of an interface in UI Toolkit: colours, sizes, spacing. It works like CSS on web pages. |
 | UXML | A file with the layout of an interface in UI Toolkit: which elements are on the screen and what sits inside what. It works like HTML on web pages. |
 | Virtual camera | A description of where the camera should be and how it should look, without drawing a picture. The Cinemachine package applies this description to the real camera every frame. In code and in the scene: `CinemachineCamera`, the `Isometric Camera` object. |
+| Wind strength | The share of full output that wind turbines give, in percent from 0 to 100 (placeholder 50). Fixed in the data for now; weather will change it in phase 2. |
+| Wind turbine | A building that produces energy depending on the wind strength, by day and by night (GDD, section 10). |
