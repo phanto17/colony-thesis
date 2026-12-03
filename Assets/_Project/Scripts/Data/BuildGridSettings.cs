@@ -27,5 +27,13 @@ namespace Colony.Data
         /// slabs and piles that are part of the building models.
         /// </summary>
         public float BuildLevelHeightMetres => _buildLevelHeightMetres;
+
+        internal static BuildGridSettings CreateForTests(int columnCount, int rowCount)
+        {
+            BuildGridSettings settings = CreateInstance<BuildGridSettings>();
+            settings._columnCount = columnCount;
+            settings._rowCount = rowCount;
+            return settings;
+        }
     }
 }
