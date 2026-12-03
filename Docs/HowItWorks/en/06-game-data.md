@@ -15,7 +15,7 @@ We describe recipes, deposits and the new building fields now, before the rules 
 ## How it works
 
 1. **Resource.** Everything the colony keeps in storage is a resource. Each has its own data file (`ResourceDefinition`) with an id, a display name, a category and an icon (empty for now, because there is no art yet).
-2. **Resource category.** One of four: items (`Item`: materials, components, Tools), food (`Food`), water (`Water`) and energy (`Energy`). The category serves rules that apply to a whole kind of resource, e.g. a silo will raise the storage capacity of every item (GDD, section 7). Each resource has its own capacity (see 07).
+2. **Resource category.** One of four: items (`Item`: materials, components, Tools), food (`Food`), water (`Water`) and energy (`Energy`). The category serves rules that apply to a whole kind of resource, e.g. a silo raises the storage capacity of every item (GDD, section 7). Each resource has its own capacity (see 07).
 3. **Placeholder resources.** The prototype has five: Iron and Steel as items, plus Food, Water and Energy. The other materials in the GDD (coal, copper, silicon, oil, electronics, plastics, Tools) come with production and deposits.
 4. **Build cost.** Each building type (`BuildingDefinition`) has, besides its id, name and footprint (see 05), a list of costs. One entry (`ResourceAmount`) is a resource and a whole number, for example "20 Iron". Placeholder costs: Silo 10 Iron, Residential Building 20 Iron and 5 Steel, Factory 30 Iron and 10 Steel.
 5. **Crew and energy.** A building also has three whole numbers, each at least 0:
@@ -23,6 +23,7 @@ We describe recipes, deposits and the new building fields now, before the rules 
    - energy use per second (`EnergyUsePerSecond`): how many energy units the working building takes from storage every game second;
    - energy production per second (`EnergyProductionPerSecond`): how many energy units the building adds to storage every game second at full output, e.g. a solar panel in full sunlight.
    Use and production are two separate fields, not one signed number, because some buildings may do both. Placeholder values: Silo 0 crew and 0 energy, Residential Building 0 crew and 1 energy unit per second, Factory a crew of 2 and 2 energy units per second. None of the three buildings produces energy.
+   **Capacity bonus.** The `ItemCapacityBonus` field (in the Inspector under Storage, at least 0) says by how much the standing building raises the storage capacity for every item. The Silo has 200 (a placeholder), the other buildings 0. Document 07 describes how storage uses it.
 6. **Building level and upgrade cost.** Every building has level 1 when placed. The `MaxLevel` field says whether it can be upgraded: 1 means "no", 2 means "yes, to level 2" (GDD, section 5: upgrades only up to level 2). A building with max level 2 has a list of upgrade costs (`UpgradeCost`), built like the build cost. Placeholder values: Silo 1 (the GDD does not mention upgrading the silo), Residential Building 2 with a cost of 20 Iron and 10 Steel, Factory 2 with a cost of 30 Iron and 20 Steel.
 7. **Where a building may stand.** Two fields:
    - required deposit (`RequiredDeposit`): the kind of deposit the building must stand on, e.g. a mining drill on an iron deposit (GDD, section 3). An empty field means "no deposit";
@@ -54,7 +55,7 @@ We describe recipes, deposits and the new building fields now, before the rules 
 | `ResourceAmount` | One list entry: a resource and a whole number. Used in build and upgrade costs, in recipe inputs and outputs, and also in the storage capacities and starting stock (see 07). |
 | `DepositDefinition` | Data file of one kind of deposit: id, name, extracted resource. **Create > Colony > Deposit Definition**. |
 | `RecipeDefinition` | Data file of one recipe: id, name, inputs, outputs, duration in seconds. **Create > Colony > Recipe Definition**. |
-| `BuildingDefinition` | Data file of one building type: id, name, footprint, build cost, crew, energy, max level, upgrade cost, required deposit, placeable outside the dome. |
+| `BuildingDefinition` | Data file of one building type: id, name, footprint, build cost, crew, energy, capacity bonus, max level, upgrade cost, required deposit, placeable outside the dome. |
 | `GameDatabase` | Lists of every resource, deposit, recipe and building, and `Validate()`. **Create > Colony > Game Database**. |
 | `BuildingDefinitionCheck` | The checks for one building (everything except its id and name). Split out of `GameDatabase` so that class stays short. |
 | `ResourceAmountListCheck` | The checks for one list of amounts; the same for costs, recipes and storage settings. |
@@ -87,12 +88,12 @@ We describe recipes, deposits and the new building fields now, before the rules 
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 61 for this document (319 in the whole project):
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 62 for this document (340 in the whole project):
 
 - `GameDatabaseTests` (22): valid data and an empty database give no problems; each kind of resource and building mistake (empty entry, empty id including only spaces and no value, repeated resource id and building id, footprint 0 and below, cost without a resource, amount 0 and negative, resource outside the database, the same resource twice in one cost) gives exactly one problem with the right description; an amount of 1 is valid; the same id for a resource and a building is allowed; the same resource in the costs of two buildings is allowed; several mistakes at once give several descriptions.
 - `GameDatabaseDepositTests` (7): a valid deposit gives no problems; an empty entry, an empty and a repeated id, a deposit without a resource and a deposit with a resource outside the database give one problem each; two deposits of the same resource are allowed.
 - `GameDatabaseRecipeTests` (17): a valid recipe gives no problems; an empty entry, an empty and a repeated id, a duration of 0, negative, "not a number" and infinite, no inputs, no outputs, an input amount of 0 and an output outside the database give one problem each; a very short positive duration (0.001 s and 0.1 s) is valid; the same id for a recipe and a resource is allowed; the same resource as input and output is allowed.
-- `GameDatabaseBuildingRulesTests` (13): a new building with default values (level 1, under the dome) is valid; so is a building with every field set correctly; negative crew, negative energy use and negative energy production, levels 0, 3 and −1, level 2 without an upgrade cost, level 1 with an upgrade cost, an amount of 0 in the upgrade cost, a resource outside the database in the upgrade cost and a required deposit outside the database give one problem each.
+- `GameDatabaseBuildingRulesTests` (14): a new building with default values (level 1, under the dome) is valid; so is a building with every field set correctly; negative crew, negative energy use and negative energy production, a negative capacity bonus, levels 0, 3 and −1, level 2 without an upgrade cost, level 1 with an upgrade cost, an amount of 0 in the upgrade cost, a resource outside the database in the upgrade cost and a required deposit outside the database give one problem each.
 - `ProjectSetupTests` (2 for this document): the project's real `GameDatabase.asset` exists, has no problems and holds at least one building, one recipe and one deposit. So broken data shows up in the tests, even without pressing Play.
 
 To check by hand:

@@ -28,7 +28,7 @@ Kroki 10–15 opisują HUD.
 
 10. **Osobny dokument, te same ustawienia.** HUD to osobny obiekt sceny `HUD` z własnym `UIDocument`, plikiem układu `Hud.uxml` i wyglądem `Hud.uss`, ale z tym samym `ColonyPanelSettings` co pasek. Dzięki temu oba skalują się z ekranem tak samo, a każdy można zmieniać bez ruszania drugiego. Panel ma te same kolory co pasek: ciemne, lekko przezroczyste tło i jasny tekst.
 11. **Co pokazuje.** U góry panelu jest dzień i godzina, np. „Day 3” i „14:30”. Pod spodem jest po jednym wierszu na każdy surowiec z bazy danych gry, w tej samej kolejności: nazwa po lewej, a po prawej ile go jest i ile się zmieści, np. „Iron 100 / 500”. Wiersze powstają z danych tak jak przyciski paska, więc nowy surowiec dostaje wiersz bez zmiany UXML. Na starcie gry panel pokazuje zapas startowy. Tak jak przyciski paska, wiersze powstają w `Start`, a `Initialize` tylko zapamiętuje, co pokazywać (zob. krok 5).
-12. **Surowce zmieniają się tylko po komunikacie.** HUD nie sprawdza magazynu w każdej klatce. Słucha komunikatu `StoredAmountChanged` na szynie zdarzeń (zob. 03 i 07). Gdy na przykład postawienie silosu zabierze 10 żelaza, magazyn wysyła komunikat „Iron, teraz 90”, a HUD zmienia napis tylko w wierszu żelaza. Pojemność HUD odczytuje z magazynu przy każdej takiej zmianie. Przy zniszczeniu obiektu HUD wypisuje się z szyny, żeby szyna nie wywoływała metody obiektu, którego już nie ma.
+12. **Surowce zmieniają się tylko po komunikacie.** HUD nie sprawdza magazynu w każdej klatce. Słucha komunikatu `StoredAmountChanged` na szynie zdarzeń (zob. 03 i 07). Gdy na przykład postawienie silosu zabierze 10 żelaza, magazyn wysyła komunikat „Iron, teraz 90”, a HUD zmienia napis tylko w wierszu żelaza. Pojemność HUD odczytuje z magazynu przy każdej takiej zmianie. Słucha też komunikatu `StorageCapacityChanged`: gdy postawienie albo usunięcie silosu zmieni pojemność przedmiotów, HUD od razu przepisuje wiersze żelaza i stali z nową pojemnością (zob. 07). Przy zniszczeniu obiektu HUD wypisuje się z szyny, żeby szyna nie wywoływała metody obiektu, którego już nie ma.
 13. **Dzień i godzina: odczyt co klatkę, nowy napis tylko przy zmianie.** Kalendarz (zob. 03) nie wysyła komunikatu co minutę gry, więc HUD w każdej klatce odczytuje z niego numer dnia (`DayIndex`) i postęp dnia (`DayProgress`, od 0 do prawie 1). To tylko odczyt dwóch liczb. Nowy napis powstaje dopiero wtedy, gdy zmieni się dzień albo pełna minuta gry. Tworzenie napisu zajmuje pamięć, więc robimy to rzadko: przy dniu trwającym 2880 sekund jedna minuta gry trwa 2 sekundy czasu rzeczywistego.
 14. **Zegar 24-godzinny.** Postęp dnia jest mnożony przez 24 godziny po 60 minut i zaokrąglany w dół do pełnej minuty: 0 to „00:00”, połowa dnia to „12:00”, ostatnia chwila dnia to „23:59”. Dzień liczymy w kodzie od 0, a gracz od 1, więc HUD dodaje jedynkę: pierwszy dzień to „Day 1”. Te obliczenia są w osobnej klasie `HudText`, która nie potrzebuje sceny, więc sprawdzają je testy Edit Mode.
 15. **HUD nie łapie kliknięć.** Wszystkie elementy HUD ignorują wskaźnik. Kontroler stawiania budynków nie pyta HUD o wskaźnik tak jak paska (krok 7), więc kliknięcie nad panelem HUD stawia albo usuwa budynek pod nim. Na razie to w porządku, bo w panelu nie ma czego kliknąć; gdy w T10b dojdą przyciski pauzy i prędkości, HUD dostanie takie samo pytanie jak pasek.
@@ -44,7 +44,7 @@ Kroki 10–15 opisują HUD.
 | `ColonyRuntimeTheme.tss` | Motyw: dołącza domyślny wygląd kontrolek Unity. |
 | `UIDocument` (komponent Unity) | Na obiekcie `Game UI`: buduje drzewo elementów z UXML i rysuje je na ekranie. |
 | `BuildingPlacementController` (w `Colony.Game`) | Pamięta wybrany budynek; nasłuchuje paska i mówi mu, co podświetlić (zob. 05). |
-| `HudView` (w `Colony.UI`) | HUD: tworzy wiersze surowców, słucha `StoredAmountChanged`, co klatkę odczytuje kalendarz i zmienia napis dnia i godziny tylko przy zmianie. |
+| `HudView` (w `Colony.UI`) | HUD: tworzy wiersze surowców, słucha `StoredAmountChanged` i `StorageCapacityChanged`, co klatkę odczytuje kalendarz i zmienia napis dnia i godziny tylko przy zmianie. |
 | `HudText` (w `Colony.UI`) | Zamienia liczby na napisy HUD: dzień liczony od 1, godzina z postępu dnia, „ilość / pojemność”. Nie potrzebuje sceny, więc ma testy Edit Mode. |
 | `Hud.uxml`, `Hud.uss` | Układ i wygląd HUD: panel w lewym górnym rogu, w nim dzień i godzina, pod nimi pusta lista na wiersze surowców. |
 
@@ -100,7 +100,7 @@ Pasek:
 HUD:
 
 8. Po wciśnięciu Play w lewym górnym rogu jest panel: „Day 1” i godzina, która zaczyna się od „00:00” i co około 2 sekundy rośnie o minutę. Pod spodem: „Iron 100 / 500”, „Steel 20 / 400”, „Food 50 / 200”, „Water 50 / 200”, „Energy 0 / 1000”.
-9. Postaw silos: wiersz żelaza zmienia się na „90 / 500”, a inne wiersze się nie zmieniają.
+9. Postaw silos: wiersz żelaza zmienia się na „90 / 700”, a stali na „20 / 600” (silos zabrał 10 żelaza i dodał 200 miejsca każdemu przedmiotowi). Wiersze żywności, wody i energii się nie zmieniają.
 10. Postaw budynek mieszkalny: żelazo spada o 20, stal o 5. Usuń go prawym przyciskiem: liczby się nie zmieniają (koszt nie jest zwracany, zob. 05).
 11. Zmień rozmiar okna Game: panel zmienia rozmiar razem z oknem i zostaje w lewym górnym rogu.
 12. Kliknij lewym przyciskiem nad panelem HUD: budynek staje pod panelem (zob. krok 15 w „Jak to działa”). To znane ograniczenie do zadania T10b.
@@ -127,4 +127,4 @@ HUD:
 
 **Dlaczego HUD odczytuje kalendarz w każdej klatce, skoro surowce dostaje komunikatem?** Bo surowce zmieniają się rzadko, a czas płynie bez przerwy. Odczyt dwóch liczb prawie nic nie kosztuje; kosztuje tylko tworzenie napisu, a to dzieje się raz na minutę gry.
 
-**Co się stanie, gdy zmieni się pojemność magazynu, np. po postawieniu silosu?** Na razie pojemność się nie zmienia. HUD odczytuje ją przy każdej zmianie ilości, ale osobnego komunikatu o zmianie pojemności jeszcze nie ma. Zadanie T03b (bonus silosu) musi go dodać, żeby HUD od razu pokazał nową pojemność.
+**Co się stanie, gdy zmieni się pojemność magazynu, np. po postawieniu silosu?** Magazyn wysyła komunikat `StorageCapacityChanged` dla każdego przedmiotu, a HUD od razu przepisuje te wiersze z nową pojemnością. Nie musi czekać, aż zmieni się ilość.

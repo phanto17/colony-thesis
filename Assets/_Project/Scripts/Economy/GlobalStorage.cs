@@ -7,8 +7,10 @@ namespace Colony.Economy
 {
     /// <summary>
     /// The colony's one pool of resources (GDD section 7). Every resource has its own
-    /// capacity. Each change is announced on the event bus as a
-    /// <see cref="StoredAmountChanged"/> message.
+    /// capacity: the base value from the storage settings, plus, for items, the bonus of the
+    /// buildings standing (a silo). Each change of an amount is announced on the event bus as a
+    /// <see cref="StoredAmountChanged"/> message, each change of a capacity as a
+    /// <see cref="StorageCapacityChanged"/> message.
     /// </summary>
     public sealed class GlobalStorage
     {
@@ -18,6 +20,10 @@ namespace Colony.Economy
 
         private readonly StorageSettings _settings;
         private readonly EventBus _eventBus;
+
+        // Not saved: it follows from the buildings standing, which add it back when a saved
+        // game is loaded.
+        private int _itemCapacityBonus;
 
         /// <param name="resources">Every resource storage can hold, normally the game database's list.</param>
         public GlobalStorage(
@@ -42,16 +48,19 @@ namespace Colony.Economy
             return _amountByResource[resource];
         }
 
-        /// <summary>Whole units of the resource storage may hold.</summary>
+        /// <summary>
+        /// Whole units of the resource storage may hold: the base capacity from the settings,
+        /// plus the item capacity bonus when the resource is an item.
+        /// </summary>
         public int GetCapacity(ResourceDefinition resource)
         {
             RequireKnownResource(resource);
-            return _settings.GetCapacity(resource);
+            return _settings.GetCapacity(resource) + GetCapacityBonus(resource);
         }
 
         /// <summary>
         /// Whole units of the resource storage can still take. Zero when it is full, and also
-        /// when a loaded game holds more than the capacity.
+        /// when it holds more than the capacity: after a loaded game, or after a silo was removed.
         /// </summary>
         public int GetFreeSpace(ResourceDefinition resource)
         {
@@ -108,6 +117,36 @@ namespace Colony.Economy
             }
 
             return amount - storedAmount;
+        }
+
+        /// <summary>
+        /// Raises the capacity of every item resource (category Item) by the amount, for example
+        /// when a silo is placed. Announces each new capacity on the event bus.
+        /// </summary>
+        public void AddItemCapacityBonus(int amount)
+        {
+            RequireNonNegativeBonus(amount);
+            ChangeItemCapacityBonus(amount);
+        }
+
+        /// <summary>
+        /// Lowers the capacity of every item resource by an amount added earlier, for example
+        /// when a silo is removed. Announces each new capacity on the event bus. Stored amounts
+        /// above the new capacity are kept, not cut (decided 2026-12-03): <see cref="Add"/>
+        /// stores nothing more of that resource until it drops below capacity.
+        /// </summary>
+        public void RemoveItemCapacityBonus(int amount)
+        {
+            RequireNonNegativeBonus(amount);
+            if (amount > _itemCapacityBonus)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(amount),
+                    amount,
+                    $"Cannot remove more item capacity bonus than was added ({_itemCapacityBonus}).");
+            }
+
+            ChangeItemCapacityBonus(-amount);
         }
 
         /// <summary>
@@ -172,6 +211,14 @@ namespace Colony.Economy
             }
         }
 
+        private static void RequireNonNegativeBonus(int amount)
+        {
+            if (amount < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(amount), amount, "A capacity bonus cannot be negative.");
+            }
+        }
+
         private static int FindAmount(IReadOnlyList<ResourceAmount> amountList, ResourceDefinition resource)
         {
             for (int i = 0; i < amountList.Count; i++)
@@ -197,6 +244,29 @@ namespace Colony.Economy
             }
 
             return false;
+        }
+
+        private int GetCapacityBonus(ResourceDefinition resource)
+        {
+            return resource.Category == ResourceCategory.Item ? _itemCapacityBonus : 0;
+        }
+
+        private void ChangeItemCapacityBonus(int change)
+        {
+            if (change == 0)
+            {
+                return;
+            }
+
+            _itemCapacityBonus += change;
+            for (int i = 0; i < _resourceList.Count; i++)
+            {
+                ResourceDefinition resource = _resourceList[i];
+                if (resource.Category == ResourceCategory.Item)
+                {
+                    _eventBus.Publish(new StorageCapacityChanged(resource, GetCapacity(resource)));
+                }
+            }
         }
 
         private void AddKnownResources(IReadOnlyList<ResourceDefinition> resources)

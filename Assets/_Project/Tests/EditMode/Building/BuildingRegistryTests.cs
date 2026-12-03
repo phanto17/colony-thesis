@@ -15,6 +15,7 @@ namespace Colony.Tests.Building
         private const int IRON_CAPACITY = 500;
         private const int STARTING_IRON = 100;
         private const int BUILD_COST_IRON = 30;
+        private const int SILO_BONUS = 200;
 
         private readonly List<Object> _createdObjectList = new List<Object>();
 
@@ -22,6 +23,7 @@ namespace Colony.Tests.Building
         private GlobalStorage _storage;
         private BuildingRegistry _registry;
         private BuildingDefinition _twoByTwoBuilding;
+        private BuildingDefinition _silo;
         private int _placedEventCount;
         private int _removedEventCount;
 
@@ -30,6 +32,8 @@ namespace Colony.Tests.Building
         {
             _iron = Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
             _twoByTwoBuilding = CreateBuilding("two-by-two", BUILD_COST_IRON);
+            _silo = CreateBuilding("silo", BUILD_COST_IRON);
+            _silo.SetItemCapacityBonusForTests(SILO_BONUS);
             _placedEventCount = 0;
             _removedEventCount = 0;
             _storage = CreateStorage(STARTING_IRON);
@@ -497,6 +501,95 @@ namespace Colony.Tests.Building
 
             Assert.That(state.PlacedBuildings.Count, Is.EqualTo(1));
         }
+
+        // Item capacity bonus
+
+        [Test]
+        public void TryPlace_ABuildingWithAnItemCapacityBonus_RaisesItemCapacity()
+        {
+            _registry.TryPlace(_silo, new GridCell(0, 0));
+
+            Assert.That(_storage.GetCapacity(_iron), Is.EqualTo(IRON_CAPACITY + SILO_BONUS));
+        }
+
+        [Test]
+        public void TryPlace_TwoBuildingsWithAnItemCapacityBonus_AddsBothBonuses()
+        {
+            _registry.TryPlace(_silo, new GridCell(0, 0));
+            _registry.TryPlace(_silo, new GridCell(5, 5));
+
+            Assert.That(_storage.GetCapacity(_iron), Is.EqualTo(IRON_CAPACITY + 2 * SILO_BONUS));
+        }
+
+        [Test]
+        public void TryPlace_ABuildingWithoutABonus_LeavesItemCapacityUnchanged()
+        {
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(0, 0));
+
+            Assert.That(_storage.GetCapacity(_iron), Is.EqualTo(IRON_CAPACITY));
+        }
+
+        [Test]
+        public void TryPlace_RefusedBuildingWithABonus_LeavesItemCapacityUnchanged()
+        {
+            _registry.TryPlace(_twoByTwoBuilding, new GridCell(0, 0));
+
+            bool wasPlaced = _registry.TryPlace(_silo, new GridCell(1, 1));
+
+            Assert.That(wasPlaced, Is.False);
+            Assert.That(_storage.GetCapacity(_iron), Is.EqualTo(IRON_CAPACITY));
+        }
+
+        [Test]
+        public void Remove_ABuildingWithAnItemCapacityBonus_LowersItemCapacityAgain()
+        {
+            _registry.TryPlace(_silo, new GridCell(0, 0));
+            _registry.TryGetBuildingAt(new GridCell(0, 0), out PlacedBuilding silo);
+
+            _registry.Remove(silo);
+
+            Assert.That(_storage.GetCapacity(_iron), Is.EqualTo(IRON_CAPACITY));
+        }
+
+        [Test]
+        public void Restore_BuildingsWithAnItemCapacityBonus_AddsTheirBonuses()
+        {
+            _registry.TryPlace(_silo, new GridCell(0, 0));
+            _registry.TryPlace(_silo, new GridCell(5, 5));
+            BuildingRegistryState state = _registry.CaptureState();
+            GlobalStorage loadedStorage = CreateStorage(STARTING_IRON);
+            BuildingRegistry loadedRegistry = CreateRegistry(loadedStorage);
+
+            loadedRegistry.Restore(state);
+
+            Assert.That(loadedStorage.GetCapacity(_iron), Is.EqualTo(IRON_CAPACITY + 2 * SILO_BONUS));
+        }
+
+        [Test]
+        public void Restore_OverStandingBuildingsWithABonus_CountsOnlyTheRestoredOnes()
+        {
+            _registry.TryPlace(_silo, new GridCell(0, 0));
+            _registry.TryPlace(_silo, new GridCell(5, 5));
+            BuildingRegistryState state = CreateState(new PlacedBuildingState(_silo, new GridCell(3, 3)));
+
+            _registry.Restore(state);
+
+            Assert.That(_storage.GetCapacity(_iron), Is.EqualTo(IRON_CAPACITY + SILO_BONUS));
+        }
+
+        [Test]
+        public void Restore_InvalidStateOverABuildingWithABonus_KeepsItsBonus()
+        {
+            _registry.TryPlace(_silo, new GridCell(0, 0));
+            BuildingRegistryState state = CreateState(
+                new PlacedBuildingState(_silo, new GridCell(3, 3)),
+                new PlacedBuildingState(_silo, new GridCell(3, 3)));
+
+            Assert.Throws<ArgumentException>(() => _registry.Restore(state));
+            Assert.That(_storage.GetCapacity(_iron), Is.EqualTo(IRON_CAPACITY + SILO_BONUS));
+        }
+
+        // Helpers
 
         private static BuildingRegistryState CreateState(params PlacedBuildingState[] entryArray)
         {

@@ -26,7 +26,7 @@ Nazwy klas, plików, folderów i pozycji menu Unity zostają po angielsku, bo ta
 | 04 | [Pakiety i scena główna](04-packages-and-main-scene.md) | Używane pakiety, ustawienie wejścia, scena główna, `GameBootstrap` jako jedyny punkt wejścia, długość dnia w danych |
 | 05 | [Siatka i stawianie budynków](05-grid-and-building-placement.md) | Ukryta siatka kwadratowa, obrysy budynków, przyciąganie do siatki, sprawdzanie nachodzenia, jeden poziom zabudowy dla wszystkich budynków, pobieranie kosztu budowy, usuwanie budynków, stan do zapisu gry, kamera Cinemachine |
 | 06 | [Dane gry: surowce, budynki, przepisy, złoża i baza danych gry](06-game-data.md) | Surowce i ich kategorie, koszty budowy i ulepszenia, załoga i energia budynków, poziom maksymalny, przepisy fabryki, rodzaje złóż, baza danych gry i sprawdzanie danych przed startem |
-| 07 | [Magazyn globalny](07-global-storage.md) | Jedna pula surowców, osobna pojemność każdego surowca, nadmiar, wydawanie „wszystko albo nic”, zapas startowy, stan do zapisu gry |
+| 07 | [Magazyn globalny](07-global-storage.md) | Jedna pula surowców, osobna pojemność każdego surowca, premia do pojemności z silosów, nadmiar, wydawanie „wszystko albo nic”, zapas startowy, stan do zapisu gry |
 | 08 | [Interfejs gracza](08-player-interface.md) | UI Toolkit, układ w UXML i wygląd w USS, skalowanie do ekranu, pasek wyboru budynku, kliknięcia w pasek, które nie trafiają w świat, HUD z dniem, godziną i surowcami |
 
 Kolejne dokumenty powstają razem z kolejnymi systemami (energia, produkcja, koloniści, zapis gry, pogoda, kopuła, trawa, najazdy, ekspedycje, samouczek).
@@ -44,7 +44,7 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (energia, produkcja, kol
 | HUD | Stały panel nad obrazem gry z najważniejszymi informacjami: dniem, godziną i surowcami w magazynie. Na razie tylko je pokazuje. W kodzie: `HudView`. |
 | Identyfikator | Krótki, stały tekst nazywający surowiec, złoże, przepis albo budynek w danych i w zapisie gry, np. `iron`. Gracz go nie widzi. W kodzie: id. |
 | Kamera wirtualna | Opis tego, gdzie kamera ma być i jak ma patrzeć, bez rysowania obrazu. Pakiet Cinemachine co klatkę przenosi ten opis na prawdziwą kamerę. W kodzie i w scenie: `CinemachineCamera`, obiekt `Isometric Camera`. |
-| Kategoria surowca | Rodzaj surowca: przedmioty, żywność, woda albo energia. Służy regułom dla całego rodzaju, np. silos zwiększy pojemność każdego przedmiotu. |
+| Kategoria surowca | Rodzaj surowca: przedmioty, żywność, woda albo energia. Służy regułom dla całego rodzaju, np. silos zwiększa pojemność każdego przedmiotu. |
 | Klatka | Jeden obraz narysowany na ekranie. Klatki trwają różnie długo, ticki zawsze tyle samo. |
 | Komórka siatki | Jeden kwadrat niewidocznej siatki budowania (10 m × 10 m). |
 | Kopuła | Elektromagnetyczna kopuła ochronna nad środkiem kolonii, wytwarzana przez centrum dowodzenia (GDD, rozdział 4). Większość budynków musi stać pod nią; w danych budynku mówi o tym pole `PlaceableOutsideDome`. W kodzie: dome. |
@@ -59,6 +59,7 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (energia, produkcja, kol
 | Pojemność magazynu | Największa ilość jednego surowca, jaką może pomieścić magazyn, np. 500 żelaza. Każdy surowiec ma własną. W kodzie: capacity. |
 | Poziom budynku | Stopień rozbudowy budynku: 1 po postawieniu, 2 po ulepszeniu. Nie każdy budynek da się ulepszyć; mówi o tym jego poziom maksymalny (1 albo 2). W kodzie: level, `MaxLevel`. |
 | Poziom zabudowy | Jedna wysokość, na której stoją wszystkie budynki, niezależnie od tego, jak wygląda teren pod nimi. W kodzie: build level. |
+| Premia do pojemności | Liczba, o którą stojący budynek zwiększa pojemność magazynu dla każdego przedmiotu. Ma ją silos (200, wartość tymczasowa); inne budynki mają 0. Gdy budynek znika, premia też znika. W kodzie: `ItemCapacityBonus`. |
 | Prędkość gry | Ile razy szybciej niż normalnie działają reguły. Zmienia liczbę ticków na sekundę czasu rzeczywistego, a nie to, co dzieje się w jednym ticku. |
 | Promień | Wyobrażona linia prosta od kamery przez wskaźnik myszy. Pozwala ustalić, na co wskazuje gracz. |
 | Przepis | Opis jednego przedmiotu, który może zrobić fabryka: co bierze z magazynu (wejścia), co do niego oddaje (wyjścia) i ile sekund gry to trwa. W kodzie: recipe, `RecipeDefinition`. |

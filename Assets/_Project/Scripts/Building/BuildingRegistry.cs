@@ -7,7 +7,8 @@ namespace Colony.Building
 {
     /// <summary>
     /// The list of buildings standing on the grid, and the only way to add or remove one.
-    /// Placing a building takes its build cost from global storage, exactly once.
+    /// Placing a building takes its build cost from global storage, exactly once. While a
+    /// building stands, its item capacity bonus (a silo's) is added to storage.
     /// </summary>
     public sealed class BuildingRegistry
     {
@@ -117,7 +118,8 @@ namespace Colony.Building
         /// Replaces every building with the ones in a saved state. Checks the whole state
         /// first and changes nothing if it is invalid: an empty entry, a building outside the
         /// grid or two buildings on the same cell. Build costs are not taken again; they were
-        /// paid before the game was saved.
+        /// paid before the game was saved. Item capacity bonuses follow the buildings: the old
+        /// buildings take theirs away and the restored ones add theirs.
         /// </summary>
         public void Restore(BuildingRegistryState state)
         {
@@ -177,8 +179,12 @@ namespace Colony.Building
             return checkedBuildingList;
         }
 
+        // Every placement, removal and restore passes through these two methods, so the item
+        // capacity bonus in storage always matches the buildings standing. The bonus is changed
+        // first: if it throws, the grid and the list are still unchanged.
         private void AddBuilding(PlacedBuilding building)
         {
+            _storage.AddItemCapacityBonus(building.Definition.ItemCapacityBonus);
             _grid.Occupy(building);
             _placedBuildingList.Add(building);
             OnBuildingPlaced?.Invoke(building);
@@ -195,6 +201,7 @@ namespace Colony.Building
         private void RemoveBuildingAt(int index)
         {
             PlacedBuilding building = _placedBuildingList[index];
+            _storage.RemoveItemCapacityBonus(building.Definition.ItemCapacityBonus);
             _grid.Vacate(building);
             _placedBuildingList.RemoveAt(index);
             OnBuildingRemoved?.Invoke(building);

@@ -28,7 +28,7 @@ Steps 10–15 describe the HUD.
 
 10. **A separate document, the same settings.** The HUD is a separate scene object `HUD` with its own `UIDocument`, layout file `Hud.uxml` and look `Hud.uss`, but with the same `ColonyPanelSettings` as the bar. So both scale with the screen in the same way, and each can be changed without touching the other. The panel has the same colours as the bar: a dark, slightly see-through background and light text.
 11. **What it shows.** At the top of the panel are the day and the hour, e.g. "Day 3" and "14:30". Below them is one row per resource in the game database, in the same order: the name on the left, and on the right how much there is and how much fits, e.g. "Iron 100 / 500". The rows are made from data like the bar's buttons, so a new resource gets a row without changing the UXML. When the game starts, the panel shows the starting stock. As with the bar's buttons, the rows are made in `Start`, and `Initialize` only remembers what to show (see step 5).
-12. **Resources change only after a message.** The HUD does not check storage every frame. It listens for the `StoredAmountChanged` message on the event bus (see 03 and 07). When, for example, placing a silo takes 10 Iron, storage sends the message "Iron, now 90", and the HUD changes the text in the Iron row only. The HUD reads the capacity from storage on every such change. When the object is destroyed, the HUD unsubscribes from the bus, so the bus does not call a method of an object that no longer exists.
+12. **Resources change only after a message.** The HUD does not check storage every frame. It listens for the `StoredAmountChanged` message on the event bus (see 03 and 07). When, for example, placing a silo takes 10 Iron, storage sends the message "Iron, now 90", and the HUD changes the text in the Iron row only. The HUD reads the capacity from storage on every such change. It also listens for the `StorageCapacityChanged` message: when placing or removing a silo changes the capacity of items, the HUD rewrites the Iron and Steel rows with the new capacity at once (see 07). When the object is destroyed, the HUD unsubscribes from the bus, so the bus does not call a method of an object that no longer exists.
 13. **Day and hour: read every frame, new text only on a change.** The calendar (see 03) does not send a message every game minute, so every frame the HUD reads the day number (`DayIndex`) and the day progress (`DayProgress`, from 0 to just below 1) from it. That is only reading two numbers. New text is made only when the day or the whole game minute changes. Making text takes memory, so we do it rarely: with a 2880-second day, one game minute lasts 2 seconds of real time.
 14. **A 24-hour clock.** The day progress is multiplied by 24 hours of 60 minutes and rounded down to a whole minute: 0 is "00:00", half the day is "12:00", the last moment of the day is "23:59". The code counts days from 0 and the player from 1, so the HUD adds one: the first day is "Day 1". These calculations are in a separate class, `HudText`, which needs no scene, so Edit Mode tests check them.
 15. **The HUD does not catch clicks.** Every HUD element ignores the pointer. The building placement controller does not ask the HUD about the pointer the way it asks the bar (step 7), so a click over the HUD panel places or removes a building under it. For now that is fine, because there is nothing to click in the panel; when T10b adds pause and speed buttons, the HUD gets the same question as the bar.
@@ -44,7 +44,7 @@ Steps 10–15 describe the HUD.
 | `ColonyRuntimeTheme.tss` | The theme: brings in Unity's default look for controls. |
 | `UIDocument` (Unity component) | On the `Game UI` object: builds the tree of elements from the UXML and draws it on the screen. |
 | `BuildingPlacementController` (in `Colony.Game`) | Remembers the chosen building; listens to the bar and tells it what to highlight (see 05). |
-| `HudView` (in `Colony.UI`) | The HUD: makes the resource rows, listens for `StoredAmountChanged`, reads the calendar every frame and changes the day and hour text only on a change. |
+| `HudView` (in `Colony.UI`) | The HUD: makes the resource rows, listens for `StoredAmountChanged` and `StorageCapacityChanged`, reads the calendar every frame and changes the day and hour text only on a change. |
 | `HudText` (in `Colony.UI`) | Turns numbers into HUD text: the day counted from 1, the hour from the day progress, "amount / capacity". It needs no scene, so it has Edit Mode tests. |
 | `Hud.uxml`, `Hud.uss` | Layout and look of the HUD: a panel in the top left corner, with the day and hour in it and an empty list for the resource rows below them. |
 
@@ -100,7 +100,7 @@ The bar:
 The HUD:
 
 8. After pressing Play, a panel is in the top left corner: "Day 1" and an hour that starts at "00:00" and goes up by a minute about every 2 seconds. Below: "Iron 100 / 500", "Steel 20 / 400", "Food 50 / 200", "Water 50 / 200", "Energy 0 / 1000".
-9. Place a silo: the Iron row changes to "90 / 500", and the other rows do not change.
+9. Place a silo: the Iron row changes to "90 / 700" and the Steel row to "20 / 600" (the silo took 10 Iron and added 200 room for every item). The Food, Water and Energy rows do not change.
 10. Place a residential building: Iron drops by 20, Steel by 5. Remove it with the right button: the numbers do not change (the cost is not refunded, see 05).
 11. Change the size of the Game window: the panel changes size with the window and stays in the top left corner.
 12. Left-click over the HUD panel: a building is placed under the panel (see step 15 in "How it works"). This is a known limitation until task T10b.
@@ -127,4 +127,4 @@ The HUD:
 
 **Why does the HUD read the calendar every frame, when it gets resources by message?** Because resources change rarely, while time passes all the time. Reading two numbers costs almost nothing; only making text costs, and that happens once per game minute.
 
-**What happens when storage capacity changes, e.g. after a silo is placed?** For now capacity does not change. The HUD reads it on every amount change, but there is no separate message for a capacity change yet. Task T03b (silo bonus) must add one, so the HUD shows the new capacity at once.
+**What happens when storage capacity changes, e.g. after a silo is placed?** Storage sends a `StorageCapacityChanged` message for every item, and the HUD rewrites those rows with the new capacity at once. It does not have to wait for an amount to change.

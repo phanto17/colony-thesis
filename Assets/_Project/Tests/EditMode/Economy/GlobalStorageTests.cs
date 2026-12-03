@@ -13,9 +13,11 @@ namespace Colony.Tests.Economy
         private const int IRON_CAPACITY = 100;
         private const int STEEL_CAPACITY = 60;
         private const int WATER_CAPACITY = 40;
+        private const int SILO_BONUS = 200;
 
         private readonly List<Object> _createdObjectList = new List<Object>();
         private readonly List<StoredAmountChanged> _messageList = new List<StoredAmountChanged>();
+        private readonly List<StorageCapacityChanged> _capacityMessageList = new List<StorageCapacityChanged>();
 
         private ResourceDefinition _iron;
         private ResourceDefinition _steel;
@@ -32,6 +34,7 @@ namespace Colony.Tests.Economy
             _resourceArray = new[] { _iron, _steel, _water };
             _eventBus = new EventBus();
             _eventBus.Subscribe<StoredAmountChanged>(_messageList.Add);
+            _eventBus.Subscribe<StorageCapacityChanged>(_capacityMessageList.Add);
         }
 
         [TearDown]
@@ -44,6 +47,7 @@ namespace Colony.Tests.Economy
 
             _createdObjectList.Clear();
             _messageList.Clear();
+            _capacityMessageList.Clear();
         }
 
         // Constructor
@@ -499,6 +503,146 @@ namespace Colony.Tests.Economy
             GlobalStorage storage = CreateStorage();
 
             Assert.Throws<ArgumentNullException>(() => storage.Restore(null));
+        }
+
+        // Item capacity bonus
+
+        [Test]
+        public void AddItemCapacityBonus_Amount_RaisesTheCapacityOfEveryItem()
+        {
+            GlobalStorage storage = CreateStorage();
+
+            storage.AddItemCapacityBonus(SILO_BONUS);
+
+            Assert.That(storage.GetCapacity(_iron), Is.EqualTo(IRON_CAPACITY + SILO_BONUS));
+            Assert.That(storage.GetCapacity(_steel), Is.EqualTo(STEEL_CAPACITY + SILO_BONUS));
+        }
+
+        [Test]
+        public void AddItemCapacityBonus_Amount_LeavesOtherCategoriesUnchanged()
+        {
+            GlobalStorage storage = CreateStorage();
+
+            storage.AddItemCapacityBonus(SILO_BONUS);
+
+            Assert.That(storage.GetCapacity(_water), Is.EqualTo(WATER_CAPACITY));
+        }
+
+        [Test]
+        public void AddItemCapacityBonus_Twice_AddsBothAmounts()
+        {
+            GlobalStorage storage = CreateStorage();
+
+            storage.AddItemCapacityBonus(SILO_BONUS);
+            storage.AddItemCapacityBonus(SILO_BONUS);
+
+            Assert.That(storage.GetCapacity(_iron), Is.EqualTo(IRON_CAPACITY + 2 * SILO_BONUS));
+        }
+
+        [Test]
+        public void AddItemCapacityBonus_Amount_LetsAFullItemStoreMore()
+        {
+            GlobalStorage storage = CreateStorage();
+            storage.Add(_iron, IRON_CAPACITY);
+
+            storage.AddItemCapacityBonus(SILO_BONUS);
+            int overflow = storage.Add(_iron, SILO_BONUS);
+
+            Assert.That(overflow, Is.Zero);
+            Assert.That(storage.GetAmount(_iron), Is.EqualTo(IRON_CAPACITY + SILO_BONUS));
+        }
+
+        [Test]
+        public void AddItemCapacityBonus_Amount_PublishesTheNewCapacityOfEachItem()
+        {
+            GlobalStorage storage = CreateStorage();
+
+            storage.AddItemCapacityBonus(SILO_BONUS);
+
+            Assert.That(_capacityMessageList, Has.Count.EqualTo(2));
+            Assert.That(_capacityMessageList[0].Resource, Is.SameAs(_iron));
+            Assert.That(_capacityMessageList[0].Capacity, Is.EqualTo(IRON_CAPACITY + SILO_BONUS));
+            Assert.That(_capacityMessageList[1].Resource, Is.SameAs(_steel));
+            Assert.That(_capacityMessageList[1].Capacity, Is.EqualTo(STEEL_CAPACITY + SILO_BONUS));
+        }
+
+        [Test]
+        public void AddItemCapacityBonus_Zero_PublishesNothing()
+        {
+            GlobalStorage storage = CreateStorage();
+
+            storage.AddItemCapacityBonus(0);
+
+            Assert.That(_capacityMessageList, Is.Empty);
+        }
+
+        [Test]
+        public void AddItemCapacityBonus_NegativeAmount_Throws()
+        {
+            GlobalStorage storage = CreateStorage();
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => storage.AddItemCapacityBonus(-1));
+        }
+
+        [Test]
+        public void RemoveItemCapacityBonus_AmountAddedEarlier_RestoresTheBaseCapacity()
+        {
+            GlobalStorage storage = CreateStorage();
+            storage.AddItemCapacityBonus(SILO_BONUS);
+
+            storage.RemoveItemCapacityBonus(SILO_BONUS);
+
+            Assert.That(storage.GetCapacity(_iron), Is.EqualTo(IRON_CAPACITY));
+            Assert.That(storage.GetCapacity(_steel), Is.EqualTo(STEEL_CAPACITY));
+        }
+
+        [Test]
+        public void RemoveItemCapacityBonus_Amount_PublishesTheNewCapacityOfEachItem()
+        {
+            GlobalStorage storage = CreateStorage();
+            storage.AddItemCapacityBonus(SILO_BONUS);
+            _capacityMessageList.Clear();
+
+            storage.RemoveItemCapacityBonus(SILO_BONUS);
+
+            Assert.That(_capacityMessageList, Has.Count.EqualTo(2));
+            Assert.That(_capacityMessageList[0].Capacity, Is.EqualTo(IRON_CAPACITY));
+            Assert.That(_capacityMessageList[1].Capacity, Is.EqualTo(STEEL_CAPACITY));
+        }
+
+        [Test]
+        public void RemoveItemCapacityBonus_StockAboveNewCapacity_KeepsTheStockAndAddStoresNothing()
+        {
+            GlobalStorage storage = CreateStorage();
+            storage.AddItemCapacityBonus(SILO_BONUS);
+            storage.Add(_iron, IRON_CAPACITY + SILO_BONUS);
+            _messageList.Clear();
+
+            storage.RemoveItemCapacityBonus(SILO_BONUS);
+            int overflow = storage.Add(_iron, 5);
+
+            Assert.That(storage.GetAmount(_iron), Is.EqualTo(IRON_CAPACITY + SILO_BONUS));
+            Assert.That(storage.GetFreeSpace(_iron), Is.Zero);
+            Assert.That(overflow, Is.EqualTo(5));
+            Assert.That(_messageList, Is.Empty);
+        }
+
+        [Test]
+        public void RemoveItemCapacityBonus_MoreThanWasAdded_ThrowsAndChangesNothing()
+        {
+            GlobalStorage storage = CreateStorage();
+            storage.AddItemCapacityBonus(SILO_BONUS);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => storage.RemoveItemCapacityBonus(SILO_BONUS + 1));
+            Assert.That(storage.GetCapacity(_iron), Is.EqualTo(IRON_CAPACITY + SILO_BONUS));
+        }
+
+        [Test]
+        public void RemoveItemCapacityBonus_NegativeAmount_Throws()
+        {
+            GlobalStorage storage = CreateStorage();
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => storage.RemoveItemCapacityBonus(-1));
         }
 
         // Helpers
