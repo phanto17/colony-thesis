@@ -16,6 +16,7 @@ namespace Colony.UI
         private const string DAY_FORMAT = "Day {0}";
         private const string TIME_FORMAT = "{0:00}:{1:00}";
         private const string STORED_AMOUNT_FORMAT = "{0} / {1}";
+        private const string POWER_BALANCE_FORMAT = "Power +{0:0.0}/s \u00b7 use {1}/s";
 
         /// <summary>
         /// The day as players count it: "Day 1" during the first day. The calendar counts
@@ -73,6 +74,29 @@ namespace Colony.UI
         public static string FormatStoredAmount(int amount, int capacity)
         {
             return string.Format(CultureInfo.InvariantCulture, STORED_AMOUNT_FORMAT, amount, capacity);
+        }
+
+        /// <summary>
+        /// Energy produced and used each second, for example "Power +1.5/s · use 3/s".
+        /// Production is shown with one decimal, because wind gives fractions.
+        /// </summary>
+        public static string FormatPowerBalance(float productionPerSecond, int usePerSecond)
+        {
+            // Written so that not-a-number also fails: every comparison with NaN is false.
+            if (!(productionPerSecond >= 0f) || float.IsInfinity(productionPerSecond))
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(productionPerSecond),
+                    productionPerSecond,
+                    "Energy production must be a number of at least 0.");
+            }
+
+            if (usePerSecond < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(usePerSecond), usePerSecond, "Energy use cannot be negative.");
+            }
+
+            return string.Format(CultureInfo.InvariantCulture, POWER_BALANCE_FORMAT, productionPerSecond, usePerSecond);
         }
     }
 }

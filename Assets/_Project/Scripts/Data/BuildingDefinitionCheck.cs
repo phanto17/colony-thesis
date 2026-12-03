@@ -29,6 +29,7 @@ namespace Colony.Data
             ReportNumberBelowMinimum(
                 buildingLabel, "energy production per second", building.EnergyProductionPerSecond,
                 BuildingDefinition.MIN_CREW_OR_ENERGY, problemList);
+            ReportEnergySourceWithoutProduction(buildingLabel, building, problemList);
             ReportNumberBelowMinimum(
                 buildingLabel, "item capacity bonus", building.ItemCapacityBonus,
                 BuildingDefinition.MIN_ITEM_CAPACITY_BONUS, problemList);
@@ -58,6 +59,20 @@ namespace Colony.Data
             if (value < minimum)
             {
                 problemList.Add($"{buildingLabel}: the {numberName} is {value}; it must be at least {minimum}.");
+            }
+        }
+
+        // A solar or wind building that produces nothing is almost certainly a forgotten number.
+        private static void ReportEnergySourceWithoutProduction(
+            string buildingLabel,
+            BuildingDefinition building,
+            List<string> problemList)
+        {
+            if (building.EnergySource != EnergySource.Steady && building.EnergyProductionPerSecond == 0)
+            {
+                problemList.Add(
+                    $"{buildingLabel}: the energy source is {building.EnergySource}, but the energy " +
+                    "production per second is 0.");
             }
         }
 

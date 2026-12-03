@@ -21,6 +21,11 @@ namespace Colony.Tests.Building
         private const int STARTING_IRON = 100;
         private const int BUILD_COST_IRON = 30;
         private const int TOO_LITTLE_IRON = BUILD_COST_IRON - 1;
+        private const int ENERGY_CAPACITY = 100;
+        private const float SUNRISE_HOUR = 6f;
+        private const float SUNSET_HOUR = 18f;
+        private const int NO_WIND_PERCENT = 0;
+        private const int RESTART_ENERGY_AMOUNT = 1;
 
         // Ground used by every test (all buildings here cover 2 × 2 cells):
         // iron deposit on columns 2–4, rows 2–4; copper deposit on columns 7–8, rows 7–8;
@@ -35,6 +40,7 @@ namespace Colony.Tests.Building
         private readonly List<Object> _createdObjectList = new List<Object>();
 
         private ResourceDefinition _iron;
+        private ResourceDefinition _energy;
         private DepositDefinition _ironDeposit;
         private BuildingDefinition _drill;
         private BuildingDefinition _ordinaryBuilding;
@@ -46,6 +52,7 @@ namespace Colony.Tests.Building
         public void CreateRegistryOnGround()
         {
             _iron = Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
+            _energy = Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
             _ironDeposit = Track(DepositDefinition.CreateForTests("iron-deposit", _iron));
             DepositDefinition copperDeposit = Track(DepositDefinition.CreateForTests("copper-deposit", _iron));
 
@@ -59,7 +66,7 @@ namespace Colony.Tests.Building
             _ground.AddObstacle(new GridArea(OBSTACLE_CELL, columnCount: 1, rowCount: 1));
 
             _storage = CreateStorage(STARTING_IRON);
-            _registry = new BuildingRegistry(new BuildGrid(_ground), _storage);
+            _registry = CreateRegistry(_storage);
         }
 
         [TearDown]
@@ -136,7 +143,7 @@ namespace Colony.Tests.Building
         [Test]
         public void CheckPlacement_DrillOnItsDepositWithStorageShort_ReturnsNotEnoughResources()
         {
-            BuildingRegistry registry = new BuildingRegistry(new BuildGrid(_ground), CreateStorage(TOO_LITTLE_IRON));
+            BuildingRegistry registry = CreateRegistry(CreateStorage(TOO_LITTLE_IRON));
 
             PlacementResult result = registry.CheckPlacement(_drill, IRON_DEPOSIT_ORIGIN);
 
@@ -146,7 +153,7 @@ namespace Colony.Tests.Building
         [Test]
         public void CheckPlacement_DrillOffItsDepositWithStorageShort_ReportsTheDepositFirst()
         {
-            BuildingRegistry registry = new BuildingRegistry(new BuildGrid(_ground), CreateStorage(TOO_LITTLE_IRON));
+            BuildingRegistry registry = CreateRegistry(CreateStorage(TOO_LITTLE_IRON));
 
             PlacementResult result = registry.CheckPlacement(_drill, PLAIN_GROUND);
 
@@ -236,11 +243,19 @@ namespace Colony.Tests.Building
         private GlobalStorage CreateStorage(int startingIron)
         {
             StorageSettings settings = Track(StorageSettings.CreateForTests(
-                new[] { new ResourceAmount(_iron, IRON_CAPACITY) },
+                new[] { new ResourceAmount(_iron, IRON_CAPACITY), new ResourceAmount(_energy, ENERGY_CAPACITY) },
                 new[] { new ResourceAmount(_iron, startingIron) }));
-            GlobalStorage storage = new GlobalStorage(new[] { _iron }, settings, new EventBus());
+            GlobalStorage storage = new GlobalStorage(new[] { _iron, _energy }, settings, new EventBus());
             storage.AddStartingStock();
             return storage;
+        }
+
+        private BuildingRegistry CreateRegistry(GlobalStorage storage)
+        {
+            EnergySettings energySettings = Track(EnergySettings.CreateForTests(
+                _energy, SUNRISE_HOUR, SUNSET_HOUR, NO_WIND_PERCENT, RESTART_ENERGY_AMOUNT));
+            PowerSystem power = new PowerSystem(storage, energySettings, new EventBus(), Simulation.DEFAULT_TICK_SECONDS);
+            return new BuildingRegistry(new BuildGrid(_ground), storage, power);
         }
 
         private T Track<T>(T createdObject) where T : Object

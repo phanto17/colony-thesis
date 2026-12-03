@@ -74,6 +74,36 @@ namespace Colony.Tests.Data
         }
 
         [Test]
+        public void EnergySource_ByDefault_IsSteady()
+        {
+            Assert.That(_factory.EnergySource, Is.EqualTo(EnergySource.Steady));
+        }
+
+        [TestCase(EnergySource.Solar)]
+        [TestCase(EnergySource.Wind)]
+        public void Validate_WithSolarOrWindSourceAndNoProduction_ReportsIt(EnergySource energySource)
+        {
+            _factory.SetEnergySourceForTests(energySource);
+
+            IReadOnlyList<string> problemList = CreateDatabase().Validate();
+
+            Assert.That(problemList, Has.Count.EqualTo(1));
+            Assert.That(
+                problemList[0],
+                Does.Contain($"the energy source is {energySource}, but the energy production per second is 0"));
+        }
+
+        [TestCase(EnergySource.Solar)]
+        [TestCase(EnergySource.Wind)]
+        public void Validate_WithSolarOrWindSourceAndProduction_ReturnsNoProblems(EnergySource energySource)
+        {
+            _factory.SetCrewAndEnergyForTests(crewRequired: 0, energyUsePerSecond: 0, energyProductionPerSecond: 3);
+            _factory.SetEnergySourceForTests(energySource);
+
+            Assert.That(CreateDatabase().Validate(), Is.Empty);
+        }
+
+        [Test]
         public void Validate_WithNegativeItemCapacityBonus_ReportsIt()
         {
             _factory.SetItemCapacityBonusForTests(-1);

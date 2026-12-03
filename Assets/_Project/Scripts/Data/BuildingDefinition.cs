@@ -37,6 +37,7 @@ namespace Colony.Data
         [SerializeField, Min(MIN_CREW_OR_ENERGY)] private int _crewRequired;
         [SerializeField, Min(MIN_CREW_OR_ENERGY)] private int _energyUsePerSecond;
         [SerializeField, Min(MIN_CREW_OR_ENERGY)] private int _energyProductionPerSecond;
+        [SerializeField] private EnergySource _energySource = EnergySource.Steady;
 
         [Header("Storage")]
         [SerializeField, Min(MIN_ITEM_CAPACITY_BONUS)] private int _itemCapacityBonus;
@@ -74,6 +75,12 @@ namespace Colony.Data
         /// for example a solar panel in full daylight.
         /// </summary>
         public int EnergyProductionPerSecond => _energyProductionPerSecond;
+
+        /// <summary>
+        /// What the energy production depends on: always on, daylight or wind. Ignored when the
+        /// building produces no energy.
+        /// </summary>
+        public EnergySource EnergySource => _energySource;
 
         /// <summary>
         /// Whole units the standing building adds to the storage capacity of every item
@@ -114,6 +121,11 @@ namespace Colony.Data
             _crewRequired = crewRequired;
             _energyUsePerSecond = energyUsePerSecond;
             _energyProductionPerSecond = energyProductionPerSecond;
+        }
+
+        internal void SetEnergySourceForTests(EnergySource energySource)
+        {
+            _energySource = energySource;
         }
 
         internal void SetItemCapacityBonusForTests(int itemCapacityBonus)

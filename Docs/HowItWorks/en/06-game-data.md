@@ -2,7 +2,7 @@
 
 **In one sentence:** every resource, building, recipe and kind of deposit is described in its own data file, the game database collects them all, the map layout says where obstacles and deposits lie, and all of it is checked before the game starts.
 
-**Status:** the data exists and is checked every time the game starts. The build cost is taken from storage (see 07) when a building is placed (see 05), and placing a mining drill checks its required deposit (see 05). The other building data (crew, energy, level, upgrade cost, placing outside the dome) and recipes are only described and checked for now. The rules that will use them (energy, factory production, upgrades, the dome, colonists) come in later tasks.
+**Status:** the data exists and is checked every time the game starts. The build cost is taken from storage (see 07) when a building is placed (see 05), and placing a mining drill checks its required deposit (see 05). The other building data (crew, energy, level, upgrade cost, placing outside the dome) and recipes are only described and checked for now, except energy, which the energy balance already uses (see 09). The rules that will use the rest (factory production, upgrades, the dome, colonists) come in later tasks.
 
 ## Why we need it
 
@@ -22,7 +22,8 @@ We describe recipes, deposits and the new building fields now, before the rules 
    - crew (`CrewRequired`): how many colonists must be assigned for the building to work (GDD, section 6);
    - energy use per second (`EnergyUsePerSecond`): how many energy units the working building takes from storage every game second;
    - energy production per second (`EnergyProductionPerSecond`): how many energy units the building adds to storage every game second at full output, e.g. a solar panel in full sunlight.
-   Use and production are two separate fields, not one signed number, because some buildings may do both. Placeholder values: Silo 0 crew and 0 energy, Residential Building 0 crew and 1 energy unit per second, Factory a crew of 2 and 2 energy units per second, Mining Drill a crew of 1 and 0 energy. None of the four buildings produces energy.
+   Use and production are two separate fields, not one signed number, because some buildings may do both. Placeholder values: Silo 0 crew and 0 energy, Residential Building 0 crew and 1 energy unit per second, Factory a crew of 2 and 2 energy units per second, Mining Drill a crew of 1 and 0 energy. Two placeholder buildings produce energy: the Solar Panel (5 units per second) and the Wind Turbine (3 units per second).
+   A fourth field, the energy source (`EnergySource`), says what production depends on: `Steady` (constant, the default), `Solar` (daytime only) or `Wind` (depends on the wind strength). The Solar Panel has the source `Solar`, the Wind Turbine `Wind`. The sunrise and sunset hours, the wind strength and the restart amount live in a separate file, `EnergySettings.asset`; document 09 describes it.
    **Capacity bonus.** The `ItemCapacityBonus` field (in the Inspector under Storage, at least 0) says by how much the standing building raises the storage capacity for every item. The Silo has 200 (a placeholder), the other buildings 0. Document 07 describes how storage uses it.
 6. **Building level and upgrade cost.** Every building has level 1 when placed. The `MaxLevel` field says whether it can be upgraded: 1 means "no", 2 means "yes, to level 2" (GDD, section 5: upgrades only up to level 2). A building with max level 2 has a list of upgrade costs (`UpgradeCost`), built like the build cost. Placeholder values: Silo 1 (the GDD does not mention upgrading the silo), Residential Building 2 with a cost of 20 Iron and 10 Steel, Factory 2 with a cost of 30 Iron and 20 Steel, Mining Drill 1.
 7. **Where a building may stand.** Two fields:
@@ -31,7 +32,7 @@ We describe recipes, deposits and the new building fields now, before the rules 
    The Silo, the Residential Building and the Factory need no deposit and may not stand outside the dome. The Mining Drill (placeholder footprint 2 × 2) needs an iron deposit and may stand outside the dome. Building placement checks the deposit rule (see 05). There is no dome yet, so the "outside the dome" field changes nothing for now.
 8. **Deposit.** A kind of deposit (`DepositDefinition`) has an id, a display name and the resource a drill extracts from it. The data file describes a kind of deposit, not one place on the map: the map may have many iron deposits, and they all point to the same file. Placeholder deposit: Iron Deposit (`iron-deposit`), gives Iron.
 9. **Recipe.** A recipe (`RecipeDefinition`) describes one item the factory can make (GDD, section 9): an id, a name, a list of inputs (what it takes from storage), a list of outputs (what it puts into storage) and a duration in game seconds. The duration may have a fractional part, because a designer may want e.g. 2.5 s; the production rule will turn it into ticks. Placeholder recipe: Steel (`steel`), 2 Iron into 1 Steel in 10 s. According to the GDD, steel also needs coal, but there is no coal among the resources yet.
-10. **Game database.** One file, `GameDatabase.asset`, lists every resource, deposit, recipe and building. The order of the buildings is the order of the selection keys: 1 is the Silo, 2 the Residential Building, 3 the Factory, 4 the Mining Drill. A new item only needs to be added to the right list.
+10. **Game database.** One file, `GameDatabase.asset`, lists every resource, deposit, recipe and building. The order of the buildings is the order of the selection keys: 1 is the Silo, 2 the Residential Building, 3 the Factory, 4 the Mining Drill, 5 the Solar Panel, 6 the Wind Turbine. A new item only needs to be added to the right list.
 11. **Checking the data.** `GameDatabase.Validate()` goes through all four lists and returns a list of problems, one sentence per problem. An empty list means the data is valid. It checks that:
     - no entry in any list is empty;
     - every resource, deposit, recipe and building has an id and a display name;
@@ -41,6 +42,7 @@ We describe recipes, deposits and the new building fields now, before the rules 
     - a recipe takes more than 0 seconds and has at least one input and at least one output;
     - each side of a building's footprint is at least 1 cell;
     - a building's crew, energy use and energy production are not negative;
+    - a building with the energy source `Solar` or `Wind` produces more than 0 energy per second (otherwise the source would mean nothing, and a zero is most likely a forgotten number);
     - the max level is 1 or 2; at level 2 the upgrade cost is not empty, and at level 1 it is empty;
     - the required deposit, if one is chosen, is in the database.
 12. **Checking at start.** `GameBootstrap` (see 04) checks the database before it creates anything. If there are problems, it writes one error listing all of them and does not start the game. Example, when the Silo is given the Factory's id: "Building 'Factory': the id 'factory' is used more than once."
@@ -56,7 +58,7 @@ We describe recipes, deposits and the new building fields now, before the rules 
 | `ResourceAmount` | One list entry: a resource and a whole number. Used in build and upgrade costs, in recipe inputs and outputs, and also in the storage capacities and starting stock (see 07). |
 | `DepositDefinition` | Data file of one kind of deposit: id, name, extracted resource. **Create > Colony > Deposit Definition**. |
 | `RecipeDefinition` | Data file of one recipe: id, name, inputs, outputs, duration in seconds. **Create > Colony > Recipe Definition**. |
-| `BuildingDefinition` | Data file of one building type: id, name, footprint, build cost, crew, energy, capacity bonus, max level, upgrade cost, required deposit, placeable outside the dome. |
+| `BuildingDefinition` | Data file of one building type: id, name, footprint, build cost, crew, energy and its source, capacity bonus, max level, upgrade cost, required deposit, placeable outside the dome. |
 | `GameDatabase` | Lists of every resource, deposit, recipe and building, and `Validate()`. **Create > Colony > Game Database**. |
 | `MapLayout` | The map layout: obstacle rectangles and deposit placements on the grid, and `Validate()`. **Create > Colony > Map Layout**. |
 | `DepositPlacement` | One deposit in the map layout: the kind of deposit and a rectangle of cells. |
@@ -74,7 +76,7 @@ We describe recipes, deposits and the new building fields now, before the rules 
 | A Unity `Resources` folder | Unity treats every folder with this name specially: it packs all of its contents into the finished game and lets files be loaded by name. We do not need that, because the database holds direct references. That is why our folder is called `ResourceTypes`. |
 | Checking only in the Inspector (e.g. a field's minimum value) | The Inspector guards a single field, but it cannot notice a repeated id in two different files or an empty entry in a list. So the fields do have Inspector limits (e.g. level only 1 or 2), and `Validate()` still checks them again: a file may have been changed outside the Inspector, e.g. when branches are merged. |
 | Stopping at the first problem | Fixing data would take longer: after each fix another Play and another error. A list of all problems at once is faster. |
-| Energy as a number with a fractional part (e.g. 0.5 per second) | Storage keeps energy in whole numbers (see 07), so fractions would have to be rounded and some energy could get lost. Whole numbers are exact; how to spread e.g. 3 units per second over 10 ticks is for the energy rule to decide. |
+| Energy as a number with a fractional part (e.g. 0.5 per second) | Storage keeps energy in whole numbers (see 07), so fractions would have to be rounded and some energy could get lost. Whole numbers are exact. How the energy balance spreads e.g. 3 units per second over 10 ticks is described in document 09 (energy pieces). |
 | One signed energy number (negative = use) | A sign mistake is easy, and a building could not use and produce at the same time. Two named fields speak for themselves. |
 | Accepting max level 1 with a non-empty upgrade cost | Such a cost could never be used, and it is most likely a mistake: a designer entered a cost and forgot to change the level. Better to report it at once. |
 | Our own rectangle type in the map layout data | Unity's `RectInt` does the same, and the Inspector can show it (x, y, width, height). The game code turns it into its own area of cells in one place (`GridArea.FromRect`, see 05). |
@@ -94,18 +96,18 @@ We describe recipes, deposits and the new building fields now, before the rules 
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 77 for this document (401 in the whole project):
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 82 for this document (495 in the whole project):
 
 - `GameDatabaseTests` (22): valid data and an empty database give no problems; each kind of resource and building mistake (empty entry, empty id including only spaces and no value, repeated resource id and building id, footprint 0 and below, cost without a resource, amount 0 and negative, resource outside the database, the same resource twice in one cost) gives exactly one problem with the right description; an amount of 1 is valid; the same id for a resource and a building is allowed; the same resource in the costs of two buildings is allowed; several mistakes at once give several descriptions.
 - `GameDatabaseDepositTests` (7): a valid deposit gives no problems; an empty entry, an empty and a repeated id, a deposit without a resource and a deposit with a resource outside the database give one problem each; two deposits of the same resource are allowed.
 - `GameDatabaseRecipeTests` (17): a valid recipe gives no problems; an empty entry, an empty and a repeated id, a duration of 0, negative, "not a number" and infinite, no inputs, no outputs, an input amount of 0 and an output outside the database give one problem each; a very short positive duration (0.001 s and 0.1 s) is valid; the same id for a recipe and a resource is allowed; the same resource as input and output is allowed.
-- `GameDatabaseBuildingRulesTests` (14): a new building with default values (level 1, under the dome) is valid; so is a building with every field set correctly; negative crew, negative energy use and negative energy production, a negative capacity bonus, levels 0, 3 and −1, level 2 without an upgrade cost, level 1 with an upgrade cost, an amount of 0 in the upgrade cost, a resource outside the database in the upgrade cost and a required deposit outside the database give one problem each.
+- `GameDatabaseBuildingRulesTests` (19): a new building with default values (level 1, under the dome, energy source `Steady`) is valid; so is a building with every field set correctly; negative crew, negative energy use and negative energy production, a negative capacity bonus, levels 0, 3 and −1, level 2 without an upgrade cost, level 1 with an upgrade cost, an amount of 0 in the upgrade cost, a resource outside the database in the upgrade cost and a required deposit outside the database give one problem each; a `Solar` or `Wind` source with a production of 0 gives a problem, and with a production above 0 it does not.
 - `MapLayoutTests` (14): an empty layout, a valid layout and a rectangle touching the grid's far corner give no problems; a rectangle with width or height 0, one past the far edge, one starting at a negative row, a deposit without a kind, a deposit outside the database, an obstacle over a deposit and two overlapping deposits give one problem each; a rectangle outside the grid is not also reported as overlapping; a missing database or grid settings is a programming error.
 - `ProjectSetupTests` (3 for this document): the project's real `GameDatabase.asset` exists, has no problems and holds at least one building, one recipe and one deposit; the real `MapLayout.asset` has no problems for that database and grid. So broken data shows up in the tests, even without pressing Play.
 
 To check by hand:
 
-1. Open `Main.unity` and press Play. The Console is empty, and keys 1–4 pick the Silo, the Residential Building, the Factory and the Mining Drill.
+1. Open `Main.unity` and press Play. The Console is empty, and keys 1–6 pick the Silo, the Residential Building, the Factory, the Mining Drill, the Solar Panel and the Wind Turbine.
 2. Select `Assets/_Project/Data/Buildings/Silo.asset` and change its id to `factory`. Press Play: the Console shows an error describing the problem, and the game does not start. Set it back to `silo`.
 3. Select `Assets/_Project/Data/Buildings/Factory.asset` and look at the field groups "Crew and energy", "Upgrade" and "Where it may stand" in the Inspector. The Max Level slider only allows 1 or 2.
 4. In the same file set Max Level to 1 (the upgrade cost stays). Press Play: the Console shows "Building 'Factory': the max level is 1, so it cannot be upgraded, but it has an upgrade cost." Set it back to 2.
@@ -123,7 +125,7 @@ To check by hand:
 
 **Why are costs whole numbers?** A build cost is pieces of material, and whole numbers are exact. There is no risk of 9.9999 Iron being left in storage after many operations.
 
-**Why is energy per second a whole number, but a recipe's duration is not?** Energy goes into storage, which counts in whole units, so fractions would have to be rounded somewhere. A recipe's duration does not go into storage; the production rule will turn it into a number of ticks (e.g. 2.5 s is 25 ticks).
+**Why is energy per second a whole number, but a recipe's duration is not?** Energy goes into storage, which counts in whole units, so fractions would have to be rounded somewhere. Fractions do appear (a turbine at half wind strength gives 1.5 units per second), but the energy balance counts them exactly in pieces (see 09), and the data stays in whole numbers. A recipe's duration does not go into storage; the production rule will turn it into a number of ticks (e.g. 2.5 s is 25 ticks).
 
 **Why check that a recipe's duration is a finite number?** A floating-point number can hold the special values "infinity" and "not a number". A recipe with such a duration would never finish or would break the calculations, so the check rejects them.
 

@@ -99,6 +99,35 @@ namespace Colony.Economy
         }
 
         /// <summary>
+        /// Removes an amount of one resource that storage is known to hold, for example energy
+        /// used in one tick. Ask <see cref="GetAmount"/> first: removing more than is stored is a
+        /// programming error and throws. Allocates nothing, unlike the list form of
+        /// <see cref="TryRemove"/>, so it may run every tick.
+        /// </summary>
+        public void Remove(ResourceDefinition resource, int amount)
+        {
+            RequireKnownResource(resource);
+            if (amount < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(amount), amount, "Cannot remove a negative amount.");
+            }
+
+            int storedAmount = _amountByResource[resource];
+            if (amount > storedAmount)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(amount),
+                    amount,
+                    $"Cannot remove {amount} '{resource.name}'; storage holds only {storedAmount}.");
+            }
+
+            if (amount > 0)
+            {
+                SetAmount(resource, storedAmount - amount);
+            }
+        }
+
+        /// <summary>
         /// Stores as much of the amount as the resource has free space for.
         /// Returns the overflow: the units that did not fit and were not stored.
         /// </summary>

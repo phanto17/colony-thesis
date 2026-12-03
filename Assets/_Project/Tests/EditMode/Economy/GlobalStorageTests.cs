@@ -373,6 +373,72 @@ namespace Colony.Tests.Economy
             Assert.Throws<ArgumentException>(() => storage.TryRemove(Cost(Amount(copper, 1))));
         }
 
+        // Remove (one resource)
+
+        [Test]
+        public void Remove_LessThanStored_LeavesTheRest()
+        {
+            GlobalStorage storage = CreateStorage();
+            storage.Add(_water, 10);
+
+            storage.Remove(_water, 3);
+
+            Assert.That(storage.GetAmount(_water), Is.EqualTo(7));
+        }
+
+        [Test]
+        public void Remove_EverythingStored_LeavesZeroAndPublishesIt()
+        {
+            GlobalStorage storage = CreateStorage();
+            storage.Add(_water, 10);
+            _messageList.Clear();
+
+            storage.Remove(_water, 10);
+
+            Assert.That(storage.GetAmount(_water), Is.Zero);
+            Assert.That(_messageList, Has.Count.EqualTo(1));
+            Assert.That(_messageList[0].Amount, Is.Zero);
+        }
+
+        [Test]
+        public void Remove_Zero_PublishesNothing()
+        {
+            GlobalStorage storage = CreateStorage();
+            storage.Add(_water, 10);
+            _messageList.Clear();
+
+            storage.Remove(_water, 0);
+
+            Assert.That(_messageList, Is.Empty);
+        }
+
+        [Test]
+        public void Remove_MoreThanStored_ThrowsAndChangesNothing()
+        {
+            GlobalStorage storage = CreateStorage();
+            storage.Add(_water, 10);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => storage.Remove(_water, 11));
+            Assert.That(storage.GetAmount(_water), Is.EqualTo(10));
+        }
+
+        [Test]
+        public void Remove_NegativeAmount_Throws()
+        {
+            GlobalStorage storage = CreateStorage();
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => storage.Remove(_water, -1));
+        }
+
+        [Test]
+        public void Remove_ResourceNotInStorage_Throws()
+        {
+            GlobalStorage storage = CreateStorage();
+            ResourceDefinition copper = CreateResource("copper", ResourceCategory.Item);
+
+            Assert.Throws<ArgumentException>(() => storage.Remove(copper, 1));
+        }
+
         // Starting stock
 
         [Test]

@@ -1,0 +1,273 @@
+using System;
+using Colony.Core;
+using Colony.Data;
+
+namespace Colony.Economy
+{
+    /// <summary>
+    /// The colony's energy balance (GDD section 10), one tick at a time. Standing buildings
+    /// produce and use energy every second; the surplus goes into global storage (what does not
+    /// fit is lost) and a deficit is taken from it. When storage cannot cover a deficit the whole
+    /// colony is unpowered: nothing draws energy, production refills storage, and power returns
+    /// once storage holds the restart amount or production alone covers use (decided 2026-12-03).
+    /// </summary>
+    /// <remarks>
+    /// Storage holds whole units, but rates are per second, a tick is a fraction of a second, and
+    /// wind gives fractions of a rate. So energy on its way to or from storage is counted in
+    /// pieces: one unit is <see cref="PiecesPerEnergyUnit"/> pieces, chosen so that one tick of
+    /// any rate at any wind strength is a whole number of pieces. Only whole units move; the rest
+    /// waits for the next tick. All of it is integer arithmetic, so nothing is lost to rounding.
+    /// </remarks>
+    public sealed class PowerSystem : ISimulationSystem
+    {
+        // Rates are kept in hundredths of a unit per second, so a wind strength in whole
+        // percent multiplies them without leaving a fraction.
+        private const int HUNDREDTHS_PER_UNIT = 100;
+        private const double WHOLE_TICKS_PER_SECOND_TOLERANCE = 1e-6;
+
+        private readonly GlobalStorage _storage;
+        private readonly EnergySettings _settings;
+        private readonly EventBus _eventBus;
+        private readonly ResourceDefinition _energyResource;
+
+        // The totals of the standing buildings, in whole units per second. Not saved: they follow
+        // from the buildings, which add them back when a saved game is loaded. Production is
+        // kept per energy source (index = the EnergySource value), because each source follows
+        // its own rule: always, daylight or wind.
+        private readonly int[] _productionPerSecondBySource =
+            new int[Enum.GetValues(typeof(EnergySource)).Length];
+        private int _usePerSecond;
+
+        private bool _isDaylight;
+        private long _pendingEnergyPieces;
+
+        /// <param name="tickSeconds">
+        /// The simulation's tick length (<see cref="SimulationClock.TickSeconds"/>). One second
+        /// must be a whole number of ticks.
+        /// </param>
+        public PowerSystem(GlobalStorage storage, EnergySettings settings, EventBus eventBus, double tickSeconds)
+        {
+            if (settings == null)
+            {
+                throw new ArgumentNullException(nameof(settings));
+            }
+
+            if (settings.EnergyResource == null)
+            {
+                throw new ArgumentException("The energy settings name no energy resource.", nameof(settings));
+            }
+
+            _storage = storage ?? throw new ArgumentNullException(nameof(storage));
+            _eventBus = eventBus ?? throw new ArgumentNullException(nameof(eventBus));
+            _settings = settings;
+            _energyResource = settings.EnergyResource;
+
+            // Asking for the amount checks early that storage holds energy at all.
+            storage.GetAmount(_energyResource);
+            PiecesPerEnergyUnit = (long)HUNDREDTHS_PER_UNIT * GetWholeTicksPerSecond(tickSeconds);
+            IsPowered = true;
+        }
+
+        /// <summary>
+        /// Whether the colony has power. Starts true; false after storage could not cover a deficit.
+        /// </summary>
+        public bool IsPowered { get; private set; }
+
+        /// <summary>Whole energy units all standing buildings use each second while the colony has power.</summary>
+        public int UsePerSecond => _usePerSecond;
+
+        /// <summary>
+        /// Energy units all standing buildings produce each second, at the daylight of the last
+        /// tick and the current wind. May have a fraction, for example 1.5 from a 3-unit turbine
+        /// at 50% wind. For display; the balance itself uses whole pieces.
+        /// </summary>
+        public float ProductionPerSecond => GetProductionHundredthsPerSecond() / (float)HUNDREDTHS_PER_UNIT;
+
+        /// <summary>
+        /// Pieces one energy unit is split into: 100 (for whole percent of wind) times the ticks
+        /// in one second, so 1000 with 0.1 s ticks. A rate of R hundredths per second is then
+        /// exactly R pieces per tick.
+        /// </summary>
+        public long PiecesPerEnergyUnit { get; }
+
+        /// <summary>Adds a standing building's energy use and production to the totals.</summary>
+        public void AddBuilding(BuildingDefinition building)
+        {
+            RequireBuilding(building);
+            ChangeTotals(building, 1);
+        }
+
+        /// <summary>
+        /// Takes a removed building's energy use and production off the totals. Throws when the
+        /// building was not added: the totals would go below zero.
+        /// </summary>
+        public void RemoveBuilding(BuildingDefinition building)
+        {
+            RequireBuilding(building);
+            bool isWithinTotals = building.EnergyUsePerSecond <= _usePerSecond
+                && building.EnergyProductionPerSecond <= _productionPerSecondBySource[(int)building.EnergySource];
+            if (!isWithinTotals)
+            {
+                throw new ArgumentException(
+                    $"'{building.name}' uses or produces more energy than the totals hold; it was not added.",
+                    nameof(building));
+            }
+
+            ChangeTotals(building, -1);
+        }
+
+        public void Tick(in TickContext context)
+        {
+            _isDaylight = IsDaylight(context.DayProgress);
+            long productionPiecesThisTick = GetProductionHundredthsPerSecond();
+            long usePiecesThisTick = (long)_usePerSecond * HUNDREDTHS_PER_UNIT;
+
+            if (!IsPowered && CanPowerReturn(productionPiecesThisTick, usePiecesThisTick))
+            {
+                ChangePoweredState(true);
+            }
+
+            long drawnPiecesThisTick = IsPowered ? usePiecesThisTick : 0;
+            _pendingEnergyPieces += productionPiecesThisTick - drawnPiecesThisTick;
+            MoveWholeUnits();
+        }
+
+        /// <summary>Copies the power state now, for a saved game.</summary>
+        public PowerSystemState CaptureState()
+        {
+            return new PowerSystemState(IsPowered, _pendingEnergyPieces);
+        }
+
+        /// <summary>
+        /// Puts back a saved power state. Throws, changing nothing, when the saved remainder is a
+        /// whole unit or more (the balance never leaves one behind). Announces a change of the
+        /// powered state on the event bus.
+        /// </summary>
+        public void Restore(PowerSystemState state)
+        {
+            if (state == null)
+            {
+                throw new ArgumentNullException(nameof(state));
+            }
+
+            bool isLessThanOneUnit = state.PendingEnergyPieces > -PiecesPerEnergyUnit
+                && state.PendingEnergyPieces < PiecesPerEnergyUnit;
+            if (!isLessThanOneUnit)
+            {
+                throw new ArgumentException(
+                    $"The saved energy remainder is {state.PendingEnergyPieces} pieces; it must be less " +
+                    $"than one unit ({PiecesPerEnergyUnit} pieces) either way.",
+                    nameof(state));
+            }
+
+            _pendingEnergyPieces = state.PendingEnergyPieces;
+            ChangePoweredState(state.IsPowered);
+        }
+
+        private static long GetWholeTicksPerSecond(double tickSeconds)
+        {
+            if (!(tickSeconds > 0.0) || double.IsInfinity(tickSeconds))
+            {
+                throw new ArgumentOutOfRangeException(nameof(tickSeconds), tickSeconds, "A tick must last a positive time.");
+            }
+
+            double ticksPerSecond = 1.0 / tickSeconds;
+            double wholeTicksPerSecond = Math.Round(ticksPerSecond);
+            bool isWhole = wholeTicksPerSecond >= 1.0
+                && Math.Abs(ticksPerSecond - wholeTicksPerSecond) < WHOLE_TICKS_PER_SECOND_TOLERANCE;
+            if (!isWhole)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(tickSeconds),
+                    tickSeconds,
+                    "One second must be a whole number of ticks, so energy rates split evenly into ticks.");
+            }
+
+            return (long)wholeTicksPerSecond;
+        }
+
+        private static void RequireBuilding(BuildingDefinition building)
+        {
+            if (building == null)
+            {
+                throw new ArgumentNullException(nameof(building));
+            }
+
+            if (!Enum.IsDefined(typeof(EnergySource), building.EnergySource))
+            {
+                throw new ArgumentException(
+                    $"'{building.name}' has the unknown energy source {building.EnergySource}.", nameof(building));
+            }
+        }
+
+        private bool IsDaylight(double dayProgress)
+        {
+            double hour = dayProgress * EnergySettings.HOURS_PER_DAY;
+            return hour >= _settings.SunriseHour && hour < _settings.SunsetHour;
+        }
+
+        private long GetProductionHundredthsPerSecond()
+        {
+            long steadyProductionPerSecond = _productionPerSecondBySource[(int)EnergySource.Steady];
+            long solarProductionPerSecond = _isDaylight ? _productionPerSecondBySource[(int)EnergySource.Solar] : 0;
+            long windProductionPerSecond = _productionPerSecondBySource[(int)EnergySource.Wind];
+            return (steadyProductionPerSecond + solarProductionPerSecond) * HUNDREDTHS_PER_UNIT
+                + windProductionPerSecond * _settings.WindStrengthPercent;
+        }
+
+        private bool CanPowerReturn(long productionPiecesThisTick, long usePiecesThisTick)
+        {
+            bool productionCoversUse = productionPiecesThisTick >= usePiecesThisTick;
+            bool storageHoldsRestartAmount = _storage.GetAmount(_energyResource) >= _settings.RestartEnergyAmount;
+            return productionCoversUse || storageHoldsRestartAmount;
+        }
+
+        // Moves the whole units waiting in the pending pieces into or out of storage. A surplus
+        // that does not fit in storage is lost. A deficit storage cannot cover takes nothing:
+        // the colony loses power and the debt is forgiven.
+        private void MoveWholeUnits()
+        {
+            long wholeUnits = _pendingEnergyPieces / PiecesPerEnergyUnit;
+            if (wholeUnits == 0)
+            {
+                return;
+            }
+
+            _pendingEnergyPieces -= wholeUnits * PiecesPerEnergyUnit;
+            if (wholeUnits > 0)
+            {
+                _storage.Add(_energyResource, (int)wholeUnits);
+                return;
+            }
+
+            int neededUnits = (int)-wholeUnits;
+            if (_storage.GetAmount(_energyResource) >= neededUnits)
+            {
+                _storage.Remove(_energyResource, neededUnits);
+                return;
+            }
+
+            _pendingEnergyPieces = 0;
+            ChangePoweredState(false);
+        }
+
+        private void ChangePoweredState(bool isPowered)
+        {
+            if (IsPowered == isPowered)
+            {
+                return;
+            }
+
+            IsPowered = isPowered;
+            _eventBus.Publish(new PowerStateChanged(isPowered));
+        }
+
+        // buildingCountChange is +1 when a building is added and -1 when one is removed.
+        private void ChangeTotals(BuildingDefinition building, int buildingCountChange)
+        {
+            _usePerSecond += building.EnergyUsePerSecond * buildingCountChange;
+            _productionPerSecondBySource[(int)building.EnergySource] +=
+                building.EnergyProductionPerSecond * buildingCountChange;
+        }
+    }
+}

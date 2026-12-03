@@ -27,9 +27,10 @@ Nazwy klas, plików, folderów i pozycji menu Unity zostają po angielsku, bo ta
 | 05 | [Siatka i stawianie budynków](05-grid-and-building-placement.md) | Ukryta siatka kwadratowa, obrysy budynków, przyciąganie do siatki, sprawdzanie nachodzenia, przeszkody i złoża pod siatką, wiertnica tylko na złożu, jeden poziom zabudowy dla wszystkich budynków, pobieranie kosztu budowy, usuwanie budynków, stan do zapisu gry, kamera Cinemachine |
 | 06 | [Dane gry: surowce, budynki, przepisy, złoża i baza danych gry](06-game-data.md) | Surowce i ich kategorie, koszty budowy i ulepszenia, załoga i energia budynków, poziom maksymalny, przepisy fabryki, rodzaje złóż, baza danych gry, układ mapy z przeszkodami i złożami, sprawdzanie danych przed startem |
 | 07 | [Magazyn globalny](07-global-storage.md) | Jedna pula surowców, osobna pojemność każdego surowca, premia do pojemności z silosów, nadmiar, wydawanie „wszystko albo nic”, zapas startowy, stan do zapisu gry |
-| 08 | [Interfejs gracza](08-player-interface.md) | UI Toolkit, układ w UXML i wygląd w USS, skalowanie do ekranu, pasek wyboru budynku, kliknięcia w pasek, które nie trafiają w świat, HUD z dniem, godziną i surowcami |
+| 08 | [Interfejs gracza](08-player-interface.md) | UI Toolkit, układ w UXML i wygląd w USS, skalowanie do ekranu, pasek wyboru budynku, kliknięcia w pasek, które nie trafiają w świat, HUD z dniem, godziną, surowcami i zasilaniem |
+| 09 | [Bilans energii](09-energy-balance.md) | Produkcja i zużycie energii co tick, nadwyżka do magazynu i niedobór z magazynu, brak zasilania całej kolonii i próg ponownego włączenia, panele słoneczne za dnia, turbiny według siły wiatru, cząstki energii zamiast ułamków |
 
-Kolejne dokumenty powstają razem z kolejnymi systemami (energia, produkcja, koloniści, zapis gry, pogoda, kopuła, trawa, najazdy, ekspedycje, samouczek).
+Kolejne dokumenty powstają razem z kolejnymi systemami (produkcja, koloniści, zapis gry, pogoda, kopuła, trawa, najazdy, ekspedycje, samouczek).
 
 ## Słowniczek
 
@@ -37,11 +38,13 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (energia, produkcja, kol
 | --- | --- |
 | Assembly | Osobno kompilowana część kodu. Każdy nasz moduł to jedno assembly. |
 | Baza danych gry | Jeden plik danych z listami wszystkich surowców, złóż, przepisów i budynków w grze. Przed startem gry sprawdza, czy dane są kompletne i spójne. W kodzie: `GameDatabase`. |
+| Bilans energii | Reguła, która w każdym ticku zestawia energię wytwarzaną i zużywaną przez stojące budynki: nadwyżkę wkłada do magazynu, niedobór z niego bierze. W kodzie: `PowerSystem`. |
 | Commit | Zapisana w gicie migawka zmian razem z opisem, co zmieniono. |
 | Czas nieskalowany | Czas klatki, którego Unity nie mnoży przez własną prędkość czasu. Symulacja dostaje właśnie ten czas, bo ma własną pauzę i prędkość. W kodzie: `Time.unscaledDeltaTime`. |
+| Cząstka energii | Tysięczna część jednostki energii (przy ticku 0,1 s). Bilans energii liczy w cząstkach, żeby ułamki, np. 1,5 jednostki na sekundę z turbiny, nie ginęły przy zaokrąglaniu; do magazynu trafiają tylko całe jednostki. |
 | Dzień w grze | Stała liczba ticków (28 800, czyli 48 minut gry przy normalnej prędkości; wartość do potwierdzenia). Reguły dzienne uruchamiają się, gdy zaczyna się nowy dzień. |
 | Godzina w grze | Jedna dwudziesta czwarta dnia w grze. Istnieje tylko na ekranie (zegar w HUD); reguły gry liczą ticki. Przy obecnej długości dnia trwa 2 minuty czasu rzeczywistego. |
-| HUD | Stały panel nad obrazem gry z najważniejszymi informacjami: dniem, godziną i surowcami w magazynie. Na razie tylko je pokazuje. W kodzie: `HudView`. |
+| HUD | Stały panel nad obrazem gry z najważniejszymi informacjami: dniem, godziną, surowcami w magazynie i bilansem energii (z napisem „No power”, gdy kolonia nie ma zasilania). Na razie tylko je pokazuje. W kodzie: `HudView`. |
 | Identyfikator | Krótki, stały tekst nazywający surowiec, złoże, przepis albo budynek w danych i w zapisie gry, np. `iron`. Gracz go nie widzi. W kodzie: id. |
 | Kamera wirtualna | Opis tego, gdzie kamera ma być i jak ma patrzeć, bez rysowania obrazu. Pakiet Cinemachine co klatkę przenosi ten opis na prawdziwą kamerę. W kodzie i w scenie: `CinemachineCamera`, obiekt `Isometric Camera`. |
 | Kategoria surowca | Rodzaj surowca: przedmioty, żywność, woda albo energia. Służy regułom dla całego rodzaju, np. silos zwiększa pojemność każdego przedmiotu. |
@@ -56,12 +59,14 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (energia, produkcja, kol
 | Nadmiar | Część dodawanej ilości, która nie zmieściła się w magazynie, bo surowiec osiągnął pojemność. Magazyn jej nie przyjmuje, tylko zwraca jej wielkość. W kodzie: overflow. |
 | Obrys budynku | Prostokąt komórek siatki, który zajmuje budynek, na przykład 2 × 2. W kodzie: footprint. |
 | Pakiet | Gotowa część Unity dołączona do projektu, na przykład Input System do obsługi klawiatury i myszy. Lista pakietów jest w `Packages/manifest.json`. |
+| Panel słoneczny | Budynek, który produkuje energię tylko w dzień, od wschodu do zachodu słońca (GDD, rozdział 10). W GDD: Solar Panel. |
 | Pojemność magazynu | Największa ilość jednego surowca, jaką może pomieścić magazyn, np. 500 żelaza. Każdy surowiec ma własną. W kodzie: capacity. |
 | Poziom budynku | Stopień rozbudowy budynku: 1 po postawieniu, 2 po ulepszeniu. Nie każdy budynek da się ulepszyć; mówi o tym jego poziom maksymalny (1 albo 2). W kodzie: level, `MaxLevel`. |
 | Poziom zabudowy | Jedna wysokość, na której stoją wszystkie budynki, niezależnie od tego, jak wygląda teren pod nimi. W kodzie: build level. |
 | Premia do pojemności | Liczba, o którą stojący budynek zwiększa pojemność magazynu dla każdego przedmiotu. Ma ją silos (200, wartość tymczasowa); inne budynki mają 0. Gdy budynek znika, premia też znika. W kodzie: `ItemCapacityBonus`. |
 | Prędkość gry | Ile razy szybciej niż normalnie działają reguły. Zmienia liczbę ticków na sekundę czasu rzeczywistego, a nie to, co dzieje się w jednym ticku. |
 | Promień | Wyobrażona linia prosta od kamery przez wskaźnik myszy. Pozwala ustalić, na co wskazuje gracz. |
+| Próg ponownego włączenia | Ilość energii w magazynie, przy której kolonia bez zasilania znów je dostaje (wartość zastępcza 50). Dzięki niemu zasilanie nie miga, włączając się i wyłączając co chwilę. W kodzie: `RestartEnergyAmount`. |
 | Przepis | Opis jednego przedmiotu, który może zrobić fabryka: co bierze z magazynu (wejścia), co do niego oddaje (wyjścia) i ile sekund gry to trwa. W kodzie: recipe, `RecipeDefinition`. |
 | Przeszkoda | Komórki siatki, na których nie może stanąć żaden budynek, np. skała. Leżą w układzie mapy i w grze są ciemnoszarymi pudełkami. W kodzie: obstacle. |
 | Przyciąganie do siatki | Przesunięcie wskazanego miejsca do najbliższego dozwolonego, tutaj do całych komórek siatki. W kodzie: snapping. |
@@ -69,18 +74,23 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (energia, produkcja, kol
 | Punkt skupienia | Niewidoczny punkt na poziomie zabudowy, na który patrzy kamera. Gracz przesuwa go klawiszami W, A, S, D, a kamera podąża za nim. W scenie: obiekt `Camera Focus`. |
 | Scena | Plik Unity z obiektami jednego miejsca w grze (kamera, światło, teren, obiekty gry). Nasza gra ma jedną scenę główną, `Main.unity`. |
 | ScriptableObject | Zasób Unity przechowujący dane (np. koszt budynku), które można zmieniać w Inspectorze. |
+| Siła wiatru | Część pełnej produkcji, którą dają turbiny wiatrowe, w procentach od 0 do 100 (wartość zastępcza 50). Na razie stała w danych, w fazie 2 zmieni ją pogoda. |
 | Stan do zapisu gry | Kopia danych jednego systemu z jednej chwili, z której da się ten system odtworzyć po wczytaniu gry, np. lista postawionych budynków albo zawartość magazynu. Odtwarzanie najpierw sprawdza cały stan i przy błędzie niczego nie zmienia. W kodzie: klasy z końcówką `State`, np. `BuildingRegistryState`, oraz metody `CaptureState` i `Restore`. |
 | Surowiec | Wszystko, co kolonia gromadzi w magazynie: przedmioty (np. żelazo, stal), żywność, woda i energia. W kodzie: resource. |
 | Symulacja | Część kodu, która przechowuje reguły i stan gry, niezależnie od tego, co widać na ekranie. |
 | Test Edit Mode | Test automatyczny uruchamiany w edytorze Unity bez wciskania Play. |
 | Tick | Jeden stały krok symulacji (0,1 s czasu gry). |
 | Tłumienie | Wygładzenie ruchu kamery: zamiast przeskoczyć do nowego miejsca, kamera dochodzi do niego płynnie w ułamku sekundy. W kodzie: damping. |
+| Turbina wiatrowa | Budynek, który produkuje energię zależnie od siły wiatru, w dzień i w nocy (GDD, rozdział 10). W GDD: Wind Turbine. |
 | UI Toolkit | System Unity do budowania interfejsu gracza (przyciski, paski, okna). Układ opisuje się w plikach UXML, a wygląd w plikach USS. |
 | Układ mapy | Plik danych, który mówi, gdzie na siatce leżą przeszkody i złoża (prostokąty komórek). Ułożony ręcznie w Inspectorze. W kodzie: `MapLayout`. |
 | USS | Plik z wyglądem interfejsu w UI Toolkit: kolory, rozmiary, odstępy. Działa jak CSS na stronach internetowych. |
 | UXML | Plik z układem interfejsu w UI Toolkit: jakie elementy są na ekranie i co w czym leży. Działa jak HTML na stronach internetowych. |
 | Wiertnica | Budynek, który wydobywa surowiec ze złoża, na którym stoi (GDD, rozdział 3). W GDD: Mining Drill. |
+| Wschód i zachód słońca | Godziny, między którymi panele słoneczne produkują energię (wartości zastępcze 6:00 i 18:00). Ustawione w `EnergySettings.asset`. |
 | Załoga | Liczba kolonistów, których trzeba przydzielić do budynku, żeby działał (GDD, rozdział 6). W kodzie: crew, `CrewRequired`. |
 | Zapas startowy | Surowce, które magazyn dostaje na początku nowej gry, np. 100 żelaza. Przy wczytaniu zapisu nie są dodawane. W kodzie: starting stock. |
+| Zasilanie | Stan całej kolonii: ma zasilanie albo go nie ma. Kolonia traci zasilanie, gdy magazyn nie pokrywa niedoboru energii, i odzyskuje je przy progu ponownego włączenia albo gdy produkcja sama pokrywa zużycie. |
 | Zdarzenie | Komunikat wysyłany przez jedną część gry („aktywowano kopułę”), na który mogą zareagować inne części. |
 | Złoże | Miejsce na mapie z jednym surowcem, np. złoże żelaza. Wiertnica postawiona na złożu wydobywa ten surowiec. Plik danych złoża opisuje rodzaj złoża, a nie jedno miejsce. W kodzie: deposit, `DepositDefinition`. |
+| Źródło energii | To, od czego zależy produkcja energii budynku: stała (`Steady`), tylko w dzień (`Solar`) albo według siły wiatru (`Wind`). W kodzie: `EnergySource`. |

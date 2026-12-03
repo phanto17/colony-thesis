@@ -12,7 +12,7 @@ W naszej grze nie ma transportu między budynkami (GDD, rozdział 7). Wiertło w
 - nie można wydać czegoś, czego nie ma;
 - budowa nie może zabrać połowy kosztu i utknąć, bo zabrakło drugiego surowca.
 
-Z magazynu będą korzystać prawie wszystkie systemy: stawianie budynków (koszty), produkcja (materiały i wyroby), energia (zapas na noc) i koloniści (codzienna żywność i woda). Dlatego musi działać pewnie i być dobrze przetestowany.
+Z magazynu będą korzystać prawie wszystkie systemy: stawianie budynków (koszty), produkcja (materiały i wyroby), energia (zapas na noc, zob. 09) i koloniści (codzienna żywność i woda). Dlatego musi działać pewnie i być dobrze przetestowany.
 
 ## Jak to działa
 
@@ -21,6 +21,7 @@ Z magazynu będą korzystać prawie wszystkie systemy: stawianie budynków (kosz
 3. **Dodawanie.** `Add(surowiec, ilość)` wkłada tyle, ile mieści się w wolnym miejscu tego surowca, i zwraca nadmiar, czyli sztuki, które się nie zmieściły. Przykład: w magazynie jest 180 wody na 200 miejsc, dodajemy 25, więc wchodzi 20, a `Add` zwraca 5. Co zrobić z nadmiarem (zmarnować go czy wstrzymać produkcję), zdecyduje produkcja w zadaniu T06.
 4. **Sprawdzanie kosztu.** `CanAfford(koszt)` odpowiada, czy w magazynie jest każdy surowiec z listy w wymaganej ilości. Niczego nie zmienia, więc stawianie budynków pyta o to w każdej klatce, żeby pokolorować podgląd (zob. 05).
 5. **Wydawanie „wszystko albo nic”.** `TryRemove(koszt)` najpierw sprawdza całą listę. Jeśli czegokolwiek brakuje, zwraca `false` i niczego nie zabiera. Jeśli wszystko jest, zabiera każdą pozycję i zwraca `true`. Przykład: fabryka kosztuje 30 żelaza i 10 stali, a mamy 100 żelaza i 4 stali. `TryRemove` zwraca `false`, a w magazynie dalej jest 100 żelaza.
+   Bilans energii (zob. 09) potrzebuje prostszego wydawania: w każdym ticku zabiera najwyżej kilka jednostek jednego surowca. Służy do tego `Remove(surowiec, ilość)`. Nie zwraca `false`: bilans sam sprawdza wcześniej, czy energii wystarczy, więc próba zabrania więcej, niż jest, to błąd w kodzie i kończy się wyjątkiem. `Remove` nie tworzy listy, więc nie zajmuje pamięci w każdym ticku.
 6. **Zdarzenie po każdej zmianie.** Gdy ilość jakiegoś surowca naprawdę się zmieni, magazyn wysyła przez szynę zdarzeń (zob. 03) komunikat `StoredAmountChanged`: który surowiec i ile go teraz jest. HUD go słucha i odświeża tylko zmieniony surowiec, zamiast sprawdzać magazyn w każdej klatce (zob. 08). Gdy nic się nie zmieniło (np. dodano 0 albo surowiec już jest pełny), komunikatu nie ma.
 7. **Ustawienia i zapas startowy.** Plik `StorageSettings.asset` zawiera dwie listy: pojemność każdego surowca oraz zapas startowy, czyli surowce na początek nowej gry. `GameBootstrap` (zob. 04) tworzy magazyn i wywołuje `AddStartingStock()`. Przy wczytaniu zapisu zapas startowy nie jest dodawany, bo zawartość magazynu przychodzi z zapisu.
 8. **Sprawdzanie ustawień.** `StorageSettings.Validate()` działa jak sprawdzanie bazy danych gry (zob. 06): zwraca listę problemów, po jednym zdaniu na problem. Każdy surowiec z bazy danych musi mieć pojemność co najmniej 1, żadna pozycja nie może się powtarzać, a zapas startowy każdego surowca musi zmieścić się w jego pojemności. `GameBootstrap` sprawdza to razem z bazą danych gry i przy błędach nie uruchamia gry.
@@ -48,7 +49,7 @@ Pojemność: żelazo 500, stal 400, żywność 200, woda 200, energia 1000. Zapa
 
 | Klasa | Zadanie |
 | --- | --- |
-| `GlobalStorage` | Magazyn: `GetAmount`, `GetCapacity`, `GetFreeSpace`, `CanAfford`, `TryRemove`, `Add`, `AddItemCapacityBonus`, `RemoveItemCapacityBonus`, `AddStartingStock`, `CaptureState`, `Restore`. Zwykła klasa C#, bez Unity. |
+| `GlobalStorage` | Magazyn: `GetAmount`, `GetCapacity`, `GetFreeSpace`, `CanAfford`, `TryRemove`, `Remove`, `Add`, `AddItemCapacityBonus`, `RemoveItemCapacityBonus`, `AddStartingStock`, `CaptureState`, `Restore`. Zwykła klasa C#, bez Unity. |
 | `StoredAmountChanged` | Komunikat szyny zdarzeń: surowiec i jego nowa ilość. |
 | `StorageCapacityChanged` | Komunikat szyny zdarzeń: surowiec i jego nowa pojemność. |
 | `BuildingRegistry` (w `Colony.Building`) | Dodaje premię budynku przy stawianiu i wczytywaniu, a zdejmuje ją przy usuwaniu (zob. 05). |
@@ -67,7 +68,7 @@ Pojemność: żelazo 500, stal 400, żywność 200, woda 200, energia 1000. Zapa
 | Wydawanie koszt po koszcie, bez sprawdzenia całości | Przy braku drugiego surowca pierwszy byłby już zabrany. Trzeba by go oddawać, a łatwo przy tym o błąd. „Wszystko albo nic” wyklucza ten problem. |
 | Wyjątek, gdy brakuje surowców | Brak surowców to normalna sytuacja w grze, nie błąd. Wyjątki zostawiamy na błędy w kodzie; na sytuacje w grze odpowiadamy wynikiem (`false`). |
 | HUD sprawdza magazyn w każdej klatce | Działałoby, ale byłoby niepotrzebną pracą co klatkę. Komunikat przychodzi tylko wtedy, gdy coś się zmieni. |
-| Liczby zmiennoprzecinkowe (np. 9,5 wody) | Liczby całkowite są dokładne, a sztuki materiału i tak są całe. Energia produkowana co tick może później wymagać ułamków; zdecydujemy o tym w zadaniu T05. |
+| Liczby zmiennoprzecinkowe (np. 9,5 wody) | Liczby całkowite są dokładne, a sztuki materiału i tak są całe. Energia produkowana co tick wymaga ułamków, ale bilans energii liczy je sam w cząstkach i oddaje magazynowi tylko całe jednostki (zob. 09). |
 | Przycinanie do pojemności przy wczytaniu | Gracz po cichu straciłby surowce. Zostawiamy zapisane ilości i po prostu nie przyjmujemy więcej. |
 | Magazyn liczy silosy albo sprawdza identyfikator `silo` | Magazyn musiałby wiedzieć, czym jest silos, a tekst jako warunek w kodzie łatwo zepsuć literówką. Pole w danych budynku działa dla każdego budynku bez zmian w kodzie. |
 | Premia w pliku `StorageSettings` z odwołaniem do pliku silosu | Wszystkie liczby magazynu byłyby w jednym pliku, ale silos stałby się wyjątkiem w kodzie. Zespół wybrał pole na budynku (3 grudnia 2026). |
@@ -88,9 +89,9 @@ Pojemność: żelazo 500, stal 400, żywność 200, woda 200, energia 1000. Zapa
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), 80 dla tego dokumentu (401 w całym projekcie):
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 86 dla tego dokumentu (495 w całym projekcie):
 
-- `GlobalStorageTests` (54): nowy magazyn jest pusty; magazyn nie powstanie, gdy surowiec nie ma pojemności; dodawanie z wolnym miejscem, dokładnie do pojemności i ponad nią (nadmiar wraca); pełne żelazo nie blokuje stali; wolne miejsce to pojemność minus ilość; `CanAfford` przy nadmiarze, dokładnie wystarczającej ilości, braku jednej sztuki i pustym koszcie; `TryRemove` zabiera wszystko albo nic i wtedy nie wysyła komunikatów; komunikat ma właściwy surowiec i nową ilość, a dodanie 0 lub do pełnego surowca nie wysyła żadnego; zapas startowy; zapis i wczytanie dają te same ilości; wczytanie ponad pojemność zostawia ilość; błędne dane (nieznany surowiec, ujemna ilość, powtórzony surowiec, brak argumentu) rzucają wyjątek i niczego nie zmieniają; premia do pojemności podnosi pojemność każdego przedmiotu i nie zmienia innych kategorii, dwie premie się sumują, po premii do pełnego przedmiotu da się dołożyć, każda zmiana wysyła jeden komunikat na przedmiot (premia 0 żadnego), zdjęcie premii przywraca pojemność bazową i zostawia zapas ponad nową pojemnością, a ujemna premia i zdjęcie większej premii, niż dodano, rzucają wyjątek.
+- `GlobalStorageTests` (60): nowy magazyn jest pusty; magazyn nie powstanie, gdy surowiec nie ma pojemności; dodawanie z wolnym miejscem, dokładnie do pojemności i ponad nią (nadmiar wraca); pełne żelazo nie blokuje stali; wolne miejsce to pojemność minus ilość; `CanAfford` przy nadmiarze, dokładnie wystarczającej ilości, braku jednej sztuki i pustym koszcie; `TryRemove` zabiera wszystko albo nic i wtedy nie wysyła komunikatów; komunikat ma właściwy surowiec i nową ilość, a dodanie 0 lub do pełnego surowca nie wysyła żadnego; zapas startowy; zapis i wczytanie dają te same ilości; wczytanie ponad pojemność zostawia ilość; błędne dane (nieznany surowiec, ujemna ilość, powtórzony surowiec, brak argumentu) rzucają wyjątek i niczego nie zmieniają; premia do pojemności podnosi pojemność każdego przedmiotu i nie zmienia innych kategorii, dwie premie się sumują, po premii do pełnego przedmiotu da się dołożyć, każda zmiana wysyła jeden komunikat na przedmiot (premia 0 żadnego), zdjęcie premii przywraca pojemność bazową i zostawia zapas ponad nową pojemnością, a ujemna premia i zdjęcie większej premii, niż dodano, rzucają wyjątek; `Remove` zostawia resztę, zabranie wszystkiego daje 0 i jeden komunikat, zabranie 0 nie wysyła komunikatu, a zabranie więcej, niż jest, ujemna ilość i nieznany surowiec rzucają wyjątek.
 - `BuildingRegistryTests` (8 dla tego dokumentu): postawienie silosu podnosi pojemność, dwa silosy podnoszą ją dwa razy; budynek bez premii i odrzucone postawienie jej nie zmieniają; usunięcie silosu ją obniża; wczytanie zapisu liczy premię tylko z wczytanych budynków, także gdy wcześniej stały inne, a błędny zapis jej nie zmienia.
 - `StorageSettingsTests` (17): każdy surowiec ma własną pojemność; brak pojemności i brak surowca rzucają wyjątek; poprawne dane nie dają problemów; surowiec bez pojemności, pojemność 0 i ujemna, powtórzona pojemność, pozycja zapasu bez surowca, surowiec spoza bazy, powtórzony surowiec w zapasie, ilość 0 i zapas większy niż pojemność dają po jednym problemie; zapas równy pojemności jest poprawny.
 - `ProjectSetupTests.StorageSettingsAsset_ProjectData_IsValidForTheGameDatabase`: prawdziwy plik `StorageSettings.asset` istnieje i pasuje do bazy danych gry.
@@ -120,7 +121,7 @@ Sprawdzenie ręczne:
 
 **Skąd HUD wie, że coś się zmieniło?** Z komunikatu `StoredAmountChanged` na szynie zdarzeń. Magazyn nie wie, że HUD istnieje; to HUD go słucha. Dzięki temu logika gry nie zależy od interfejsu.
 
-**Dlaczego magazyn nie jest systemem tickowanym?** Sam z siebie nic nie robi w czasie. Zmieniają go inne systemy: produkcja, energia, koloniści i budowanie. Dlatego to zwykła klasa, którą te systemy dostaną od `GameBootstrap`.
+**Dlaczego magazyn nie jest systemem tickowanym?** Sam z siebie nic nie robi w czasie. Zmieniają go inne systemy: produkcja, bilans energii (który sam jest tickowany, zob. 09), koloniści i budowanie. Dlatego to zwykła klasa, którą te systemy dostaną od `GameBootstrap`.
 
 **Gdzie projektant zmieni pojemność albo zapas startowy?** W `Assets/_Project/Data/StorageSettings.asset`, w Inspectorze, na listach Capacity Array i Starting Stock Array. Nowy surowiec trzeba tam dopisać z pojemnością; jeśli ktoś zapomni, gra wypisze błąd i nie wystartuje, a test projektu też to zgłosi.
 
