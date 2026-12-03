@@ -15,6 +15,8 @@ namespace Colony.Tests.Project
         private const string MAIN_SCENE_PATH = "Assets/_Project/Scenes/Main.unity";
         private const string GAME_DATABASE_PATH = "Assets/_Project/Data/GameDatabase.asset";
         private const string STORAGE_SETTINGS_PATH = "Assets/_Project/Data/StorageSettings.asset";
+        private const string MAP_LAYOUT_PATH = "Assets/_Project/Data/MapLayout.asset";
+        private const string BUILD_GRID_SETTINGS_PATH = "Assets/_Project/Data/BuildGridSettings.asset";
 
         [Test]
         public void GameDatabaseAsset_ProjectData_IsValidAndHasBuildings()
@@ -45,6 +47,19 @@ namespace Colony.Tests.Project
             Assert.That(settings, Is.Not.Null, $"Missing asset: {STORAGE_SETTINGS_PATH}");
             Assert.That(database, Is.Not.Null, $"Missing asset: {GAME_DATABASE_PATH}");
             Assert.That(settings.Validate(database.Resources), Is.Empty);
+        }
+
+        [Test]
+        public void MapLayoutAsset_ProjectData_IsValidForTheGameDatabaseAndGrid()
+        {
+            MapLayout layout = AssetDatabase.LoadAssetAtPath<MapLayout>(MAP_LAYOUT_PATH);
+            GameDatabase database = AssetDatabase.LoadAssetAtPath<GameDatabase>(GAME_DATABASE_PATH);
+            BuildGridSettings gridSettings = AssetDatabase.LoadAssetAtPath<BuildGridSettings>(BUILD_GRID_SETTINGS_PATH);
+
+            Assert.That(layout, Is.Not.Null, $"Missing asset: {MAP_LAYOUT_PATH}");
+            Assert.That(database, Is.Not.Null, $"Missing asset: {GAME_DATABASE_PATH}");
+            Assert.That(gridSettings, Is.Not.Null, $"Missing asset: {BUILD_GRID_SETTINGS_PATH}");
+            Assert.That(layout.Validate(database, gridSettings), Is.Empty);
         }
 
         [Test]

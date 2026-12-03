@@ -24,8 +24,8 @@ Nazwy klas, plików, folderów i pozycji menu Unity zostają po angielsku, bo ta
 | 02 | [Architektura kodu](02-code-architecture.md) | Symulacja oddzielona od warstwy prezentacji, assembly, dane w ScriptableObjectach |
 | 03 | [Rdzeń symulacji](03-simulation-core.md) | Stałe ticki, zegar z pauzą i prędkością, kalendarz i dni, komunikaty między modułami |
 | 04 | [Pakiety i scena główna](04-packages-and-main-scene.md) | Używane pakiety, ustawienie wejścia, scena główna, `GameBootstrap` jako jedyny punkt wejścia, długość dnia w danych |
-| 05 | [Siatka i stawianie budynków](05-grid-and-building-placement.md) | Ukryta siatka kwadratowa, obrysy budynków, przyciąganie do siatki, sprawdzanie nachodzenia, jeden poziom zabudowy dla wszystkich budynków, pobieranie kosztu budowy, usuwanie budynków, stan do zapisu gry, kamera Cinemachine |
-| 06 | [Dane gry: surowce, budynki, przepisy, złoża i baza danych gry](06-game-data.md) | Surowce i ich kategorie, koszty budowy i ulepszenia, załoga i energia budynków, poziom maksymalny, przepisy fabryki, rodzaje złóż, baza danych gry i sprawdzanie danych przed startem |
+| 05 | [Siatka i stawianie budynków](05-grid-and-building-placement.md) | Ukryta siatka kwadratowa, obrysy budynków, przyciąganie do siatki, sprawdzanie nachodzenia, przeszkody i złoża pod siatką, wiertnica tylko na złożu, jeden poziom zabudowy dla wszystkich budynków, pobieranie kosztu budowy, usuwanie budynków, stan do zapisu gry, kamera Cinemachine |
+| 06 | [Dane gry: surowce, budynki, przepisy, złoża i baza danych gry](06-game-data.md) | Surowce i ich kategorie, koszty budowy i ulepszenia, załoga i energia budynków, poziom maksymalny, przepisy fabryki, rodzaje złóż, baza danych gry, układ mapy z przeszkodami i złożami, sprawdzanie danych przed startem |
 | 07 | [Magazyn globalny](07-global-storage.md) | Jedna pula surowców, osobna pojemność każdego surowca, premia do pojemności z silosów, nadmiar, wydawanie „wszystko albo nic”, zapas startowy, stan do zapisu gry |
 | 08 | [Interfejs gracza](08-player-interface.md) | UI Toolkit, układ w UXML i wygląd w USS, skalowanie do ekranu, pasek wyboru budynku, kliknięcia w pasek, które nie trafiają w świat, HUD z dniem, godziną i surowcami |
 
@@ -63,6 +63,7 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (energia, produkcja, kol
 | Prędkość gry | Ile razy szybciej niż normalnie działają reguły. Zmienia liczbę ticków na sekundę czasu rzeczywistego, a nie to, co dzieje się w jednym ticku. |
 | Promień | Wyobrażona linia prosta od kamery przez wskaźnik myszy. Pozwala ustalić, na co wskazuje gracz. |
 | Przepis | Opis jednego przedmiotu, który może zrobić fabryka: co bierze z magazynu (wejścia), co do niego oddaje (wyjścia) i ile sekund gry to trwa. W kodzie: recipe, `RecipeDefinition`. |
+| Przeszkoda | Komórki siatki, na których nie może stanąć żaden budynek, np. skała. Leżą w układzie mapy i w grze są ciemnoszarymi pudełkami. W kodzie: obstacle. |
 | Przyciąganie do siatki | Przesunięcie wskazanego miejsca do najbliższego dozwolonego, tutaj do całych komórek siatki. W kodzie: snapping. |
 | Pull request | Prośba o włączenie gałęzi do `main`. Zmiany są przedtem sprawdzane. |
 | Punkt skupienia | Niewidoczny punkt na poziomie zabudowy, na który patrzy kamera. Gracz przesuwa go klawiszami W, A, S, D, a kamera podąża za nim. W scenie: obiekt `Camera Focus`. |
@@ -75,6 +76,7 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (energia, produkcja, kol
 | Tick | Jeden stały krok symulacji (0,1 s czasu gry). |
 | Tłumienie | Wygładzenie ruchu kamery: zamiast przeskoczyć do nowego miejsca, kamera dochodzi do niego płynnie w ułamku sekundy. W kodzie: damping. |
 | UI Toolkit | System Unity do budowania interfejsu gracza (przyciski, paski, okna). Układ opisuje się w plikach UXML, a wygląd w plikach USS. |
+| Układ mapy | Plik danych, który mówi, gdzie na siatce leżą przeszkody i złoża (prostokąty komórek). Ułożony ręcznie w Inspectorze. W kodzie: `MapLayout`. |
 | USS | Plik z wyglądem interfejsu w UI Toolkit: kolory, rozmiary, odstępy. Działa jak CSS na stronach internetowych. |
 | UXML | Plik z układem interfejsu w UI Toolkit: jakie elementy są na ekranie i co w czym leży. Działa jak HTML na stronach internetowych. |
 | Wiertnica | Budynek, który wydobywa surowiec ze złoża, na którym stoi (GDD, rozdział 3). W GDD: Mining Drill. |

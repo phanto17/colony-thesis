@@ -45,6 +45,16 @@ namespace Colony.Tests.Data
             return Track(GameDatabase.CreateForTests(resourceArray, buildingArray, recipeArray, depositArray));
         }
 
+        public BuildGridSettings CreateGridSettings(int columnCount, int rowCount)
+        {
+            return Track(BuildGridSettings.CreateForTests(columnCount, rowCount));
+        }
+
+        public MapLayout CreateMapLayout(RectInt[] obstacleAreaArray, DepositPlacement[] depositPlacementArray)
+        {
+            return Track(MapLayout.CreateForTests(obstacleAreaArray, depositPlacementArray));
+        }
+
         public void DestroyAll()
         {
             for (int i = 0; i < _createdObjectList.Count; i++)

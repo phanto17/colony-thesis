@@ -3,47 +3,44 @@ using System;
 namespace Colony.Building
 {
     /// <summary>
-    /// Remembers which building covers each grid cell.
+    /// Remembers which building covers each grid cell, on top of the ground with its
+    /// obstacles and deposits.
     /// </summary>
     public sealed class BuildGrid
     {
-        private const int MIN_CELL_COUNT = 1;
-
         // Null means the cell is free.
         private readonly PlacedBuilding[,] _buildingByCell;
 
+        /// <summary>A grid with plain ground: no obstacles and no deposits.</summary>
         public BuildGrid(int columnCount, int rowCount)
+            : this(new GroundMap(columnCount, rowCount))
         {
-            if (columnCount < MIN_CELL_COUNT)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(columnCount),
-                    columnCount,
-                    "The grid must have at least one column.");
-            }
-
-            if (rowCount < MIN_CELL_COUNT)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(rowCount),
-                    rowCount,
-                    "The grid must have at least one row.");
-            }
-
-            ColumnCount = columnCount;
-            RowCount = rowCount;
-            _buildingByCell = new PlacedBuilding[columnCount, rowCount];
         }
 
-        public int ColumnCount { get; }
+        /// <summary>A grid of the same size as the ground, on top of it.</summary>
+        public BuildGrid(GroundMap ground)
+        {
+            Ground = ground ?? throw new ArgumentNullException(nameof(ground));
+            _buildingByCell = new PlacedBuilding[ground.ColumnCount, ground.RowCount];
+        }
 
-        public int RowCount { get; }
+        /// <summary>The obstacles and deposits under the grid.</summary>
+        public GroundMap Ground { get; }
+
+        public int ColumnCount => Ground.ColumnCount;
+
+        public int RowCount => Ground.RowCount;
 
         public PlacementResult CheckPlacement(GridArea area)
         {
-            if (!Contains(area))
+            if (!Ground.Contains(area))
             {
                 return PlacementResult.OutsideGrid;
+            }
+
+            if (Ground.HasObstacleIn(area))
+            {
+                return PlacementResult.Obstacle;
             }
 
             if (HasOccupiedCell(area))
@@ -87,7 +84,7 @@ namespace Colony.Building
                 throw new ArgumentNullException(nameof(building));
             }
 
-            if (!Contains(building.Area) || !IsWhollyCoveredBy(building))
+            if (!Ground.Contains(building.Area) || !IsWhollyCoveredBy(building))
             {
                 throw new InvalidOperationException(
                     $"Cannot vacate {building.Area}: the building does not stand there.");
@@ -98,7 +95,7 @@ namespace Colony.Building
 
         public bool IsOccupied(GridCell cell)
         {
-            if (!Contains(cell))
+            if (!Ground.Contains(cell))
             {
                 throw new ArgumentOutOfRangeException(
                     nameof(cell),
@@ -115,24 +112,8 @@ namespace Colony.Building
         /// </summary>
         public bool TryGetBuildingAt(GridCell cell, out PlacedBuilding building)
         {
-            building = Contains(cell) ? _buildingByCell[cell.Column, cell.Row] : null;
+            building = Ground.Contains(cell) ? _buildingByCell[cell.Column, cell.Row] : null;
             return building != null;
-        }
-
-        private bool Contains(GridCell cell)
-        {
-            return cell.Column >= 0
-                && cell.Column < ColumnCount
-                && cell.Row >= 0
-                && cell.Row < RowCount;
-        }
-
-        private bool Contains(GridArea area)
-        {
-            return area.Origin.Column >= 0
-                && area.EndColumn <= ColumnCount
-                && area.Origin.Row >= 0
-                && area.EndRow <= RowCount;
         }
 
         private bool HasOccupiedCell(GridArea area)

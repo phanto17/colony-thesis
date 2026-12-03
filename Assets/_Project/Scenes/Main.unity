@@ -236,10 +236,12 @@ MonoBehaviour:
   _gameDatabase: {fileID: 11400000, guid: 94f1afab2ad44294496cab6ceb5e5e8b, type: 2}
   _storageSettings: {fileID: 11400000, guid: 05b1340f037c87142a8fc1a882371170, type: 2}
   _buildGridSettings: {fileID: 11400000, guid: 54cf323882cf26742a68bb2403461322, type: 2}
+  _mapLayout: {fileID: 11400000, guid: cbc75fc74b10dc04e9f79f09c0377e18, type: 2}
   _camera: {fileID: 1688027441}
   _cameraRig: {fileID: 1753069933}
   _placementController: {fileID: 777650567}
   _placedBuildingsView: {fileID: 1153488740}
+  _groundFeaturesView: {fileID: 1725843744}
   _buildingPicker: {fileID: 776620868}
   _hud: {fileID: 5330059}
 --- !u!1 &490120046
@@ -671,6 +673,52 @@ MonoBehaviour:
       m_PostInfinity: 2
       m_RotationOrder: 4
   CustomBlends: {fileID: 0}
+--- !u!1 &1725843742
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1725843743}
+  - component: {fileID: 1725843744}
+  m_Layer: 0
+  m_Name: Ground Features
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1725843743
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1725843742}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1725843744
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1725843742}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a21d432336f1360419b2dca8c950e9ce, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Colony.Game::Colony.Game.GroundFeaturesView
+  _obstacleColor: {r: 0.3, g: 0.3, b: 0.32, a: 1}
+  _depositColor: {r: 0.55, g: 0.35, b: 0.2, a: 1}
 --- !u!1 &1753069929
 GameObject:
   m_ObjectHideFlags: 0
@@ -942,3 +990,4 @@ SceneRoots:
   - {fileID: 1753069930}
   - {fileID: 776620866}
   - {fileID: 5330057}
+  - {fileID: 1725843743}

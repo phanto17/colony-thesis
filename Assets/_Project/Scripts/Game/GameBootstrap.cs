@@ -21,10 +21,12 @@ namespace Colony.Game
         [SerializeField] private GameDatabase _gameDatabase;
         [SerializeField] private StorageSettings _storageSettings;
         [SerializeField] private BuildGridSettings _buildGridSettings;
+        [SerializeField] private MapLayout _mapLayout;
         [SerializeField] private Camera _camera;
         [SerializeField] private IsometricCameraRig _cameraRig;
         [SerializeField] private BuildingPlacementController _placementController;
         [SerializeField] private PlacedBuildingsView _placedBuildingsView;
+        [SerializeField] private GroundFeaturesView _groundFeaturesView;
         [SerializeField] private BuildingPickerView _buildingPicker;
         [SerializeField] private HudView _hud;
 
@@ -58,7 +60,11 @@ namespace Colony.Game
                 _buildGridSettings.CellSizeMetres,
                 _buildGridSettings.ColumnCount,
                 _buildGridSettings.RowCount);
-            BuildGrid grid = new BuildGrid(_buildGridSettings.ColumnCount, _buildGridSettings.RowCount);
+            GroundMap ground = GroundMap.Create(
+                _mapLayout,
+                _buildGridSettings.ColumnCount,
+                _buildGridSettings.RowCount);
+            BuildGrid grid = new BuildGrid(ground);
             BuildingRegistry registry = new BuildingRegistry(grid, storage);
             BuildSite site = new BuildSite(_camera, geometry, _buildGridSettings.BuildLevelHeightMetres);
 
@@ -66,6 +72,7 @@ namespace Colony.Game
             _controls.Enable();
 
             _cameraRig.Initialize(_controls, _buildGridSettings.BuildLevelHeightMetres, GetPanLimitMetres());
+            _groundFeaturesView.Initialize(_mapLayout, site);
             _placedBuildingsView.Initialize(registry, site);
             _buildingPicker.Initialize(_gameDatabase.Buildings);
             _hud.Initialize(_simulation.Calendar, storage, _gameDatabase.Resources, _simulation.EventBus);
@@ -91,10 +98,12 @@ namespace Colony.Game
                 && _gameDatabase.Buildings.Count > 0
                 && _storageSettings != null
                 && _buildGridSettings != null
+                && _mapLayout != null
                 && _camera != null
                 && _cameraRig != null
                 && _placementController != null
                 && _placedBuildingsView != null
+                && _groundFeaturesView != null
                 && _buildingPicker != null
                 && _hud != null;
         }
@@ -103,6 +112,7 @@ namespace Colony.Game
         {
             List<string> problemList = new List<string>(_gameDatabase.Validate());
             problemList.AddRange(_storageSettings.Validate(_gameDatabase.Resources));
+            problemList.AddRange(_mapLayout.Validate(_gameDatabase, _buildGridSettings));
             return problemList;
         }
 

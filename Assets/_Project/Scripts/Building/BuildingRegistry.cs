@@ -7,8 +7,10 @@ namespace Colony.Building
 {
     /// <summary>
     /// The list of buildings standing on the grid, and the only way to add or remove one.
-    /// Placing a building takes its build cost from global storage, exactly once. While a
-    /// building stands, its item capacity bonus (a silo's) is added to storage.
+    /// A building needs free cells without obstacles, and a mining drill also needs every
+    /// cell on its deposit. Placing a building takes its build cost from global storage,
+    /// exactly once. While a building stands, its item capacity bonus (a silo's) is added
+    /// to storage.
     /// </summary>
     public sealed class BuildingRegistry
     {
@@ -37,10 +39,10 @@ namespace Colony.Building
         /// </summary>
         public PlacementResult CheckPlacement(BuildingDefinition definition, GridCell origin)
         {
-            PlacementResult gridResult = _grid.CheckPlacement(GetFootprintArea(definition, origin));
-            if (gridResult != PlacementResult.Allowed)
+            PlacementResult cellResult = CheckCells(_grid, definition, GetFootprintArea(definition, origin));
+            if (cellResult != PlacementResult.Allowed)
             {
-                return gridResult;
+                return cellResult;
             }
 
             return _storage.CanAfford(definition.BuildCost)
@@ -49,13 +51,13 @@ namespace Colony.Building
         }
 
         /// <summary>
-        /// Places the building and takes its build cost from storage if its cells are inside
-        /// the grid and free and storage can pay. Returns false, changing nothing, otherwise.
+        /// Places the building and takes its build cost from storage if
+        /// <see cref="CheckPlacement"/> allows it. Returns false, changing nothing, otherwise.
         /// </summary>
         public bool TryPlace(BuildingDefinition definition, GridCell origin)
         {
             GridArea area = GetFootprintArea(definition, origin);
-            if (_grid.CheckPlacement(area) != PlacementResult.Allowed)
+            if (CheckCells(_grid, definition, area) != PlacementResult.Allowed)
             {
                 return false;
             }
@@ -117,7 +119,8 @@ namespace Colony.Building
         /// <summary>
         /// Replaces every building with the ones in a saved state. Checks the whole state
         /// first and changes nothing if it is invalid: an empty entry, a building outside the
-        /// grid or two buildings on the same cell. Build costs are not taken again; they were
+        /// grid, on an obstacle or on the same cell as another, or a mining drill off its
+        /// deposit. Build costs are not taken again; they were
         /// paid before the game was saved. Item capacity bonuses follow the buildings: the old
         /// buildings take theirs away and the restored ones add theirs.
         /// </summary>
@@ -146,11 +149,30 @@ namespace Colony.Building
             return new GridArea(origin, definition.FootprintColumns, definition.FootprintRows);
         }
 
-        // Placing the saved buildings on an empty grid of the same size finds every problem
-        // the real grid would find, without touching the real grid.
+        // The cell rules, in one place for placing and restoring: inside the grid, no
+        // obstacle, no other building, and for a mining drill every cell on its deposit.
+        private static PlacementResult CheckCells(BuildGrid grid, BuildingDefinition definition, GridArea area)
+        {
+            PlacementResult gridResult = grid.CheckPlacement(area);
+            if (gridResult != PlacementResult.Allowed)
+            {
+                return gridResult;
+            }
+
+            DepositDefinition requiredDeposit = definition.RequiredDeposit;
+            if (requiredDeposit != null && !grid.Ground.IsCoveredByDeposit(area, requiredDeposit))
+            {
+                return PlacementResult.NotOnRequiredDeposit;
+            }
+
+            return PlacementResult.Allowed;
+        }
+
+        // Placing the saved buildings on an empty grid over the same ground finds every
+        // problem the real grid would find, without touching the real grid.
         private List<PlacedBuilding> CreateCheckedBuildings(BuildingRegistryState state)
         {
-            BuildGrid checkGrid = new BuildGrid(_grid.ColumnCount, _grid.RowCount);
+            BuildGrid checkGrid = new BuildGrid(_grid.Ground);
             List<PlacedBuilding> checkedBuildingList = new List<PlacedBuilding>(state.PlacedBuildings.Count);
             for (int i = 0; i < state.PlacedBuildings.Count; i++)
             {
@@ -163,7 +185,7 @@ namespace Colony.Building
                 PlacedBuilding building = new PlacedBuilding(
                     entry.Definition,
                     GetFootprintArea(entry.Definition, entry.Origin));
-                PlacementResult result = checkGrid.CheckPlacement(building.Area);
+                PlacementResult result = CheckCells(checkGrid, entry.Definition, building.Area);
                 if (result != PlacementResult.Allowed)
                 {
                     throw new ArgumentException(

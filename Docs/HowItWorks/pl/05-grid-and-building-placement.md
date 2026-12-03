@@ -2,13 +2,15 @@
 
 **W jednym zdaniu:** teren kolonii jest podzielony na niewidoczne kwadratowe komórki, każdy budynek zajmuje całkowitą liczbę komórek, a wszystkie budynki stoją na jednej stałej wysokości, zwanej poziomem zabudowy.
 
-**Stan:** prototyp. Budynki są pokazywane jako zwykłe pudełka. Postawienie budynku pobiera jego koszt budowy z magazynu globalnego (zob. 07), a prawy przycisk myszy usuwa budynek. Budynek wybiera się klawiszem albo przyciskiem na pasku u dołu ekranu (zob. 08), a kamerą steruje pakiet Cinemachine. Stan postawionych budynków można już skopiować i odtworzyć; sam plik zapisu gry powstanie w zadaniu T08. Budynków nie można obracać.
+**Stan:** prototyp. Budynki są pokazywane jako zwykłe pudełka. Postawienie budynku pobiera jego koszt budowy z magazynu globalnego (zob. 07), a prawy przycisk myszy usuwa budynek. Budynek wybiera się klawiszem albo przyciskiem na pasku u dołu ekranu (zob. 08), a kamerą steruje pakiet Cinemachine. Na mapie leżą przeszkody i złoża z ręcznie ułożonego układu mapy, a wiertnica staje tylko na złożu. Stan postawionych budynków można już skopiować i odtworzyć; sam plik zapisu gry powstanie w zadaniu T08. Budynków nie można obracać.
 
 ## Po co nam to
 
 Budynki nie mogą na siebie nachodzić (GDD §3), a każdy ma stały rozmiar. Sprawdzanie tego przy dowolnych pozycjach i kształtach modeli byłoby wolne i nieprzewidywalne. Siatka zamienia pytanie „czy te dwa budynki się zderzają?” na pytanie „czy któraś z tych komórek jest już zajęta?”, a to proste sprawdzenie w tabeli.
 
 Teren nie jest płaski, ale nasze budynki są modelowane na betonowych płytach i palach. Żeby każdy model pasował w każdym miejscu, wszystkie budynki stoją dokładnie na tej samej wysokości. Płyta albo pale modelu sięgają w dół do nierównego gruntu.
+
+Mapa nie jest pusta. Na niektórych komórkach leżą przeszkody, na których nic nie stanie, a na innych złoża surowców. Wiertnica wydobywa surowiec tylko wtedy, gdy stoi na złożu (GDD §3), więc reguły stawiania muszą wiedzieć, co leży pod budynkiem.
 
 Budowanie musi też kosztować: inaczej gracz nie musiałby planować, a cała gospodarka (wydobycie, produkcja, magazyn) nie miałaby celu. Dlatego stawianie budynku pobiera surowce z magazynu globalnego.
 
@@ -17,16 +19,19 @@ Budowanie musi też kosztować: inaczej gracz nie musiałby planować, a cała g
 1. **Siatka.** Obszar gry ma 100 × 100 komórek, każda 10 m × 10 m (łącznie 1 km × 1 km). Siatka jest wyśrodkowana na środku mapy. Komórka (0, 0) to narożnik o najmniejszych wartościach X i Z; kolumny biegną wzdłuż osi X, wiersze wzdłuż osi Z. Siatka nigdy nie jest rysowana: gracz widzi tylko, jak podgląd budynku przeskakuje z komórki na komórkę.
 2. **Obrys budynku.** Każdy typ budynku określa, ile komórek zajmuje, na przykład 2 kolumny × 2 wiersze. To jego obrys. Silos (w danych gry: Silo) ma 1 × 1, budynek mieszkalny (Residential Building) 2 × 2, fabryka (Factory) 3 × 2. To rozmiary tymczasowe.
 3. **Przyciąganie do siatki.** Gdy gracz wskazuje miejsce na ziemi, szukamy obrysu, którego środek leży najbliżej wskaźnika. Budynek 1 × 1 jest wyśrodkowany w komórce pod wskaźnikiem. Budynek 2 × 2 jest wyśrodkowany w najbliższym narożniku, w którym stykają się cztery komórki. Każda oś jest przyciągana osobno, więc budynek 3 × 2 jest wzdłuż osi X wyśrodkowany w komórce, a wzdłuż osi Z na granicy komórek.
-4. **Sprawdzanie.** Miejsce jest sprawdzane w trzech krokach: po pierwsze, czy wszystkie komórki obrysu mieszczą się w siatce; po drugie, czy każda z nich jest wolna; po trzecie, czy w magazynie jest cały koszt budowy. Odpowiedź to jedna z czterech wartości: dozwolone, poza siatką, zajęte, brak surowców. Komórki są sprawdzane przed kosztem, więc gdy miejsce jest zajęte, a surowców też brakuje, odpowiedź brzmi „zajęte”: gracz dowiaduje się najpierw, że w tym miejscu i tak nic nie stanie.
-5. **Stawianie.** Jeśli odpowiedź brzmi „dozwolone”, koszt budowy zostaje pobrany z magazynu dokładnie raz, komórki zapamiętują, który budynek je zajął, budynek trafia na listę postawionych budynków, a zdarzenie ogłasza to, żeby scena mogła go pokazać. Pobranie działa na zasadzie „wszystko albo nic” (zob. 07): jeśli brakuje choć jednego surowca, nic nie zostaje pobrane i nic nie staje.
-6. **Który budynek stoi w tej komórce.** Każda komórka pamięta nie tylko, że jest zajęta, ale też przez który budynek. Dzięki temu pytanie „co stoi w komórce (12, 30)?” to jedno odczytanie z tabeli, a nie przeszukiwanie listy wszystkich budynków.
-7. **Usuwanie.** Usunięcie budynku zwalnia dokładnie jego komórki, usuwa go z listy i ogłasza to zdarzeniem, żeby scena zabrała jego pudełko. Magazyn niczego nie odzyskuje: nie ma zwrotu kosztów (decyzja z 2026-12-01).
-8. **Stan do zapisu gry.** `CaptureState()` kopiuje listę budynków: dla każdego jego typ i komórkę, w której leży jego najniższy narożnik. Pozostałe komórki da się z tego wyliczyć, bo obrys wynika z typu. `Restore(stan)` robi odwrotnie. Najpierw sprawdza cały zapisany stan na osobnej, pustej siatce tej samej wielkości. Jeśli któryś wpis jest pusty, wystaje poza siatkę albo nachodzi na inny, nic się nie zmienia i zgłaszany jest błąd. Dopiero gdy wszystko się zgadza, usuwa obecne budynki i stawia zapisane. Kosztu nie pobiera ponownie, bo gracz zapłacił go przed zapisem. Zamiana stanu na plik to zadanie T08.
-9. **Poziom zabudowy.** Pozycja na siatce to tylko dwie liczby (X i Z). Wysokość nie jest jej częścią: to jedna wartość dla całej mapy, przechowywana w ustawieniach siatki. Żadna reguła nie może nadać budynkowi innej wysokości.
+4. **Grunt pod siatką.** Pod siatką leży grunt (`GroundMap`), który dla każdej komórki pamięta, czy jest na niej przeszkoda (np. skała), złoże albo nic. Przeszkody i złoża pochodzą z ręcznie ułożonego układu mapy (`MapLayout`, zob. 06): to lista prostokątów komórek. Grunt powstaje raz, przy starcie gry, a stawianie i usuwanie budynków go nie zmienia. Na przeszkodzie nie może stanąć żaden budynek. Wiertnica (budynek z wymaganym złożem) musi mieć każdą komórkę obrysu na złożu właściwego rodzaju (decyzja z 2026-12-03). Pozostałe budynki mogą stać na złożu: złoże ma znaczenie tylko dla wiertnic.
+5. **Sprawdzanie.** Miejsce jest sprawdzane w pięciu krokach: po pierwsze, czy wszystkie komórki obrysu mieszczą się w siatce; po drugie, czy żadna z nich nie jest przeszkodą; po trzecie, czy każda jest wolna; po czwarte, jeśli budynek wymaga złoża, czy każda leży na złożu tego rodzaju; po piąte, czy w magazynie jest cały koszt budowy. Odpowiedź to jedna z sześciu wartości: dozwolone, poza siatką, przeszkoda, zajęte, nie na wymaganym złożu, brak surowców. Komórki są sprawdzane przed kosztem, więc gdy miejsce jest zajęte, a surowców też brakuje, odpowiedź brzmi „zajęte”: gracz dowiaduje się najpierw, że w tym miejscu i tak nic nie stanie.
+6. **Stawianie.** Jeśli odpowiedź brzmi „dozwolone”, koszt budowy zostaje pobrany z magazynu dokładnie raz, komórki zapamiętują, który budynek je zajął, budynek trafia na listę postawionych budynków, a zdarzenie ogłasza to, żeby scena mogła go pokazać. Pobranie działa na zasadzie „wszystko albo nic” (zob. 07): jeśli brakuje choć jednego surowca, nic nie zostaje pobrane i nic nie staje.
+7. **Który budynek stoi w tej komórce.** Każda komórka pamięta nie tylko, że jest zajęta, ale też przez który budynek. Dzięki temu pytanie „co stoi w komórce (12, 30)?” to jedno odczytanie z tabeli, a nie przeszukiwanie listy wszystkich budynków.
+8. **Usuwanie.** Usunięcie budynku zwalnia dokładnie jego komórki, usuwa go z listy i ogłasza to zdarzeniem, żeby scena zabrała jego pudełko. Magazyn niczego nie odzyskuje: nie ma zwrotu kosztów (decyzja z 2026-12-01).
+9. **Stan do zapisu gry.** `CaptureState()` kopiuje listę budynków: dla każdego jego typ i komórkę, w której leży jego najniższy narożnik. Pozostałe komórki da się z tego wyliczyć, bo obrys wynika z typu. `Restore(stan)` robi odwrotnie. Najpierw sprawdza cały zapisany stan na osobnej, pustej siatce postawionej na tym samym gruncie. Jeśli któryś wpis jest pusty, wystaje poza siatkę, stoi na przeszkodzie, nachodzi na inny albo jest wiertnicą poza swoim złożem, nic się nie zmienia i zgłaszany jest błąd. Dopiero gdy wszystko się zgadza, usuwa obecne budynki i stawia zapisane. Kosztu nie pobiera ponownie, bo gracz zapłacił go przed zapisem. Zamiana stanu na plik to zadanie T08.
+10. **Poziom zabudowy.** Pozycja na siatce to tylko dwie liczby (X i Z). Wysokość nie jest jej częścią: to jedna wartość dla całej mapy, przechowywana w ustawieniach siatki. Żadna reguła nie może nadać budynkowi innej wysokości.
 
 Przykład: wskaźnik znajduje się 1 m na wschód i 1 m na północ od środka mapy. Dla silosu (1 × 1) wynikiem jest komórka (50, 50), której środek leży 5 m na wschód i 5 m na północ od środka mapy. Dla budynku mieszkalnego (2 × 2) wynikiem są komórki od (49, 49) do (50, 50), wyśrodkowane dokładnie na środku mapy.
 
 Przykład z kosztem: na starcie magazyn ma 100 żelaza i 20 stali, a budynek mieszkalny kosztuje 20 żelaza i 5 stali (wartości tymczasowe, zob. 06 i 07). Po czterech budynkach mieszkalnych zostaje 20 żelaza i 0 stali. Piąty nie stanie: podgląd jest czerwony z powodu braku stali, a kliknięcie niczego nie pobiera. Silos (10 żelaza, bez stali) wciąż można postawić. Usunięcie budynku mieszkalnego nie oddaje żelaza ani stali.
+
+Przykład ze złożem: jedno ze złóż żelaza zajmuje komórki od (54, 54) do (56, 56), czyli 3 × 3. Wiertnica (Mining Drill) ma obrys 2 × 2, więc mieści się na tym złożu w czterech miejscach, np. na komórkach od (54, 54) do (55, 55). Przesunięta o jedną komórkę na wschód, na komórki od (56, 54) do (57, 55), ma dwie komórki poza złożem, więc odpowiedź brzmi „nie na wymaganym złożu”. Silos postawiony na tym samym złożu jest dozwolony.
 
 ### Najważniejsze klasy
 
@@ -34,26 +39,29 @@ Przykład z kosztem: na starcie magazyn ma 100 żelaza i 20 stali, a budynek mie
 | --- | --- |
 | `BuildGridSettings` (dane) | Rozmiar komórki, liczba kolumn i wierszy, wysokość poziomu zabudowy. |
 | `BuildingDefinition` (dane) | Jeden typ budynku: identyfikator, nazwa, obrys w komórkach, koszt budowy i pozostałe dane budynku (zob. 06). Lista budynków do wyboru pochodzi z bazy danych gry (`GameDatabase`). |
+| `MapLayout` (dane) | Ręcznie ułożony układ mapy: prostokąty przeszkód i złóż (zob. 06). |
 | `GridCell` | Adres jednej komórki: kolumna i wiersz. |
-| `GridArea` | Prostokąt komórek: obrys budynku w konkretnym miejscu. |
+| `GridArea` | Prostokąt komórek: obrys budynku w konkretnym miejscu. `FromRect` zamienia prostokąt z danych na taki obszar. |
+| `GroundMap` | Grunt pod siatką: dla każdej komórki przeszkoda, złoże albo nic. Odpowiada, czy obszar ma przeszkodę i czy cały leży na danym rodzaju złoża. |
 | `GroundPoint` | Pozycja na poziomie zabudowy w metrach (tylko X i Z). |
 | `BuildGridGeometry` | Przelicza metry na komórki (przyciąganie do siatki, komórka pod punktem) i komórki z powrotem na metry. |
-| `BuildGrid` | Pamięta, który budynek zajmuje każdą komórkę; odpowiada: dozwolone / poza siatką / zajęte; zajmuje i zwalnia komórki budynku. |
-| `PlacementResult` | Odpowiedź na pytanie „czy budynek może tu stanąć?”: dozwolone, poza siatką, zajęte, brak surowców. |
-| `BuildingRegistry` | Lista postawionych budynków; jedyny sposób dodania i usunięcia budynku; przy stawianiu pobiera koszt z magazynu (`GlobalStorage`); dodaje do magazynu premię do pojemności budynku, gdy budynek staje, i zdejmuje ją, gdy znika (silos, zob. 07); wywołuje `OnBuildingPlaced` i `OnBuildingRemoved`; kopiuje i odtwarza stan. |
+| `BuildGrid` | Stoi na gruncie (`GroundMap`) i pamięta, który budynek zajmuje każdą komórkę; odpowiada: dozwolone / poza siatką / przeszkoda / zajęte; zajmuje i zwalnia komórki budynku. |
+| `PlacementResult` | Odpowiedź na pytanie „czy budynek może tu stanąć?”: dozwolone, poza siatką, przeszkoda, zajęte, nie na wymaganym złożu, brak surowców. |
+| `BuildingRegistry` | Lista postawionych budynków; jedyny sposób dodania i usunięcia budynku; sprawdza regułę złoża dla wiertnic; przy stawianiu pobiera koszt z magazynu (`GlobalStorage`); dodaje do magazynu premię do pojemności budynku, gdy budynek staje, i zdejmuje ją, gdy znika (silos, zob. 07); wywołuje `OnBuildingPlaced` i `OnBuildingRemoved`; kopiuje i odtwarza stan. |
 | `PlacedBuilding` | Jeden budynek na siatce: jego typ i jego komórki. |
 | `BuildingRegistryState`, `PlacedBuildingState` | Stan do zapisu gry: lista budynków, każdy jako typ i komórka narożnika. |
 
-Wszystkie te klasy, poza dwiema klasami danych, to zwykły C# bez żadnego związku ze sceną, więc można je testować bez wciskania Play (zob. 02).
+Wszystkie te klasy, poza trzema klasami danych, to zwykły C# bez żadnego związku ze sceną, więc można je testować bez wciskania Play (zob. 02).
 
 ### W scenie: wskazywanie, podgląd i kamera
 
 1. **Na co wskazuje mysz.** Prowadzimy wyobrażoną linię prostą (promień) od kamery przez wskaźnik myszy. Nie pytamy, gdzie ta linia trafia w teren. Pytamy, gdzie przecina płaską, poziomą, niewidoczną płaszczyznę na wysokości poziomu zabudowy. To cała „blokada wysokości”: wzniesienia i zagłębienia terenu nie mogą zmienić wyniku, a teren nie potrzebuje kształtu kolizji na potrzeby budowania.
-2. **Podgląd.** Punkt przecięcia jest przyciągany do komórek (krok 3 powyżej) i w tym miejscu pojawia się pudełko podglądu, stojące na poziomie zabudowy. Jest zielone, gdy reguły odpowiadają „dozwolone”, a czerwone w pozostałych przypadkach (poza siatką, zajęte albo brak surowców).
-3. **Stawianie.** Kliknięcie lewym przyciskiem myszy prosi reguły o postawienie wybranego budynku. Jeśli się zgodzą, koszt znika z magazynu, a w tym miejscu pojawia się szare pudełko. Budynek wybiera się na dwa sposoby, które zawsze się zgadzają: klawiszami od 1 do 3 (silos, budynek mieszkalny, fabryka) albo kliknięciem przycisku na pasku u dołu ekranu. Przycisk wybranego budynku ma zieloną ramkę. Kliknięcie w pasek nigdy nie stawia ani nie usuwa budynku stojącego za nim: gdy wskaźnik jest nad paskiem, podgląd znika (szczegóły paska w 08).
+2. **Podgląd.** Punkt przecięcia jest przyciągany do komórek (krok 3 powyżej) i w tym miejscu pojawia się pudełko podglądu, stojące na poziomie zabudowy. Jest zielone, gdy reguły odpowiadają „dozwolone”, a czerwone w pozostałych przypadkach (poza siatką, przeszkoda, zajęte, nie na wymaganym złożu albo brak surowców).
+3. **Stawianie.** Kliknięcie lewym przyciskiem myszy prosi reguły o postawienie wybranego budynku. Jeśli się zgodzą, koszt znika z magazynu, a w tym miejscu pojawia się szare pudełko. Budynek wybiera się na dwa sposoby, które zawsze się zgadzają: klawiszami od 1 do 4 (silos, budynek mieszkalny, fabryka, wiertnica) albo kliknięciem przycisku na pasku u dołu ekranu. Przycisk wybranego budynku ma zieloną ramkę. Kliknięcie w pasek nigdy nie stawia ani nie usuwa budynku stojącego za nim: gdy wskaźnik jest nad paskiem, podgląd znika (szczegóły paska w 08).
 4. **Usuwanie.** Kliknięcie prawym przyciskiem myszy szuka komórki pod wskaźnikiem (tym samym promieniem do poziomu zabudowy) i usuwa budynek, który ją zajmuje. Jego pudełko znika. Kliknięcie w pustą komórkę nic nie robi. Uwaga: liczy się komórka na poziomie zabudowy, więc trzeba wskazać podstawę pudełka, a nie jego dach, bo dach wysokiego pudełka zasłania komórki leżące za nim.
 5. **Kamera.** Kamera patrzy pod stałym kątem w dół (50° od poziomu, obrócona o 45°), na niewidoczny punkt skupienia (obiekt `Camera Focus`) leżący na poziomie zabudowy. Klawisze W, A, S, D albo strzałki przesuwają ten punkt, a kółko myszy zmienia odległość kamery od niego (od 60 do 600 m, na starcie 220 m). Punkt nie może wyjść poza siatkę. Samą kamerę ustawia pakiet Cinemachine: nasza kamera wirtualna (obiekt `Isometric Camera`) podąża za punktem skupienia w zadanej odległości, z lekkim wygładzeniem (tłumieniem) ruchu, a mózg Cinemachine (`CinemachineBrain`) na prawdziwej kamerze (`Main Camera`) co klatkę kopiuje jej położenie. Nasz skrypt mówi tylko, gdzie jest punkt i jak daleko ma być kamera; płynne dojście do tego miejsca robi Cinemachine.
-6. **Kto co łączy.** Jeden obiekt w scenie, `GameBootstrap`, przy starcie sceny tworzy magazyn, siatkę, reguły i sterowanie. Magazyn przekazuje regułom stawiania, listę budynków paskowi wyboru, a wszystko razem kamerze, kontrolerowi stawiania budynków i widokowi. Kontroler nasłuchuje kliknięć paska. Żaden skrypt nie szuka innego skryptu.
+6. **Przeszkody i złoża.** Przy starcie `GroundFeaturesView` rysuje każdą przeszkodę jako niskie, ciemnoszare pudełko (4 m), a każde złoże jako płaską, brązową płytkę (0,2 m) na poziomie zabudowy. Rysuje je raz, bo w trakcie gry się nie zmieniają.
+7. **Kto co łączy.** Jeden obiekt w scenie, `GameBootstrap`, przy starcie sceny sprawdza dane (także układ mapy), tworzy magazyn, grunt, siatkę, reguły i sterowanie. Magazyn przekazuje regułom stawiania, listę budynków paskowi wyboru, a wszystko razem kamerze, kontrolerowi stawiania budynków i widokowi. Kontroler nasłuchuje kliknięć paska. Żaden skrypt nie szuka innego skryptu.
 
 | Klasa (w `Colony.Game`, chyba że zaznaczono inaczej) | Zadanie |
 | --- | --- |
@@ -61,7 +69,8 @@ Wszystkie te klasy, poza dwiema klasami danych, to zwykły C# bez żadnego zwią
 | `PrototypeControls` | Klawisze i przyciski myszy używane w prototypie, odczytywane przez Input System z Unity. |
 | `BuildSite` | Poziom zabudowy w scenie: wskaźnik na ekranie → obrys albo jedna komórka oraz komórki → pozycja w świecie. |
 | `BuildingPlacementController` | Pamięta wybrany budynek (z klawisza albo z paska). W każdej klatce: pomija świat, gdy wskaźnik jest nad paskiem, usuwa budynek po kliknięciu prawym przyciskiem, znajduje komórki pod wskaźnikiem, pokazuje podgląd, stawia budynek po kliknięciu lewym. |
-| `BuildingPlaceholder` | Pudełko zastępujące model budynku: o rozmiarze obrysu i wysokości 8 m. |
+| `BuildingPlaceholder` | Pudełko zastępujące model: budynku (o rozmiarze obrysu i wysokości 8 m) albo przeszkody lub złoża (o podanej wysokości). |
+| `GroundFeaturesView` | Rysuje raz, przy starcie, przeszkody i złoża z układu mapy jako pudełka zastępcze. |
 | `PlacedBuildingsView` | Nasłuchuje `OnBuildingPlaced` i `OnBuildingRemoved`: tworzy pudełko dla każdego postawionego budynku i niszczy pudełko usuniętego. |
 | `IsometricCameraRig` | Ustawia kąt kamery wirtualnej Cinemachine, przesuwa punkt skupienia i zmienia odległość kamery (przybliżanie). |
 | `BuildingPickerView` (w `Colony.UI`) | Pasek przycisków wyboru budynku: zgłasza kliknięcia, podświetla wybrany budynek, odpowiada, czy wskaźnik jest nad paskiem (zob. 08). |
@@ -83,31 +92,39 @@ Wszystkie te klasy, poza dwiema klasami danych, to zwykły C# bez żadnego zwią
 | Zwrot części kosztów przy usuwaniu | Projekt gry tego nie określa. Zespół zdecydował: na razie bez zwrotu, bo to najprostsza reguła i nie ma czego stroić. Jeśli to się zmieni, procent zwrotu trafi do danych. |
 | Odtwarzanie zapisu budynek po budynku, z przerwaniem przy pierwszym błędzie | Przy błędzie w połowie zostałaby połowa kolonii. Sprawdzenie całego stanu na osobnej siatce przed jakąkolwiek zmianą gwarantuje, że wczytanie albo udaje się w całości, albo niczego nie zmienia. |
 | Własny skrypt, który sam ustawia kamerę (tak było w prototypie przed T09) | Działał, ale każde wygładzenie ruchu, ograniczenia czy późniejsze obracanie kamery (T09b) trzeba by pisać i testować samemu. |
+| Losowe rozmieszczenie złóż przy starcie gry (GDD, rozdział 8) | Na razie nie: wymaga generatora, zapisu ziarna losowania albo położenia złóż w zapisie gry i testów ze stałym ziarnem. Ręczny układ mapy to dane, więc nie trzeba go zapisywać. Losowanie może później wypełniać ten sam `GroundMap` (decyzja z 2026-12-03). |
+| Wiertnica może dotykać złoża tylko jedną komórką | Łatwiej ją postawić, ale reguła byłaby mniej czytelna. „Cały obrys na złożu” widać od razu (decyzja z 2026-12-03). |
+| Złoże zarezerwowane tylko dla wiertnic | GDD tego nie wymaga; gracz sam decyduje, czy zabuduje złoże (decyzja z 2026-12-03). |
+| Przeszkody jako „budynki” w rejestrze | Gracz mógłby je usuwać prawym przyciskiem, a zapis gry musiałby je pomijać. Przeszkoda to część terenu, a nie budynek. |
+| **Osobny grunt (`GroundMap`) pod siatką budynków (wybrane)** | Siatka nadal ma jedno zadanie (który budynek zajmuje komórkę), a grunt drugie (co leży pod spodem). Sprawdzanie zapisu przy wczytaniu stawia siatkę próbną na tym samym gruncie, więc reguły przeszkód i złóż działają także tam. |
 | **Pakiet kamery Cinemachine (wybrane, decyzja z 2026-12-01)** | To oficjalny pakiet Unity: wygładzanie ruchu, odległość od celu i ustawienia obiektywu ma gotowe i sprawdzone. Nasz skrypt tylko przesuwa punkt skupienia i zmienia odległość. Koszt: nowy pakiet w projekcie (zapisany w `Docs/ThirdParty.md`) i jedno nowe odwołanie w `Colony.Game`. |
 
 Dlaczego rozmiar komórki i poziom zabudowy są w zasobie z danymi, a nie w kodzie: to wartości projektowe, które zespół może zmienić (liczby w GDD nie są ostateczne). Ich zmiana to edycja w Inspectorze, a nie zmiana kodu.
 
 ## Gdzie to jest w projekcie
 
-- `Assets/_Project/Scripts/Building/`: `GridCell`, `GridArea`, `GroundPoint`, `PlacementResult`, `BuildGrid`, `BuildGridGeometry`, `PlacedBuilding`, `BuildingRegistry`, `BuildingRegistryState`, `PlacedBuildingState`.
-- `Assets/_Project/Scripts/Data/`: `BuildGridSettings`, `BuildingDefinition`.
+- `Assets/_Project/Scripts/Building/`: `GridCell`, `GridArea`, `GroundPoint`, `GroundMap`, `PlacementResult`, `BuildGrid`, `BuildGridGeometry`, `PlacedBuilding`, `BuildingRegistry`, `BuildingRegistryState`, `PlacedBuildingState`.
+- `Assets/_Project/Scripts/Data/`: `BuildGridSettings`, `BuildingDefinition`, `MapLayout`, `DepositPlacement`.
 - `Assets/_Project/Data/BuildGridSettings.asset`: wartości siatki.
+- `Assets/_Project/Data/MapLayout.asset`: przeszkody i złoża na mapie.
 - `Assets/_Project/Data/Buildings/`: jeden zasób na każdy typ budynku.
 - `Assets/_Project/Tests/EditMode/Building/`: testy.
-- `Assets/_Project/Scripts/Game/`: `GameBootstrap`, `PrototypeControls`, `BuildSite`, `BuildingPlacementController`, `BuildingPlaceholder`, `PlacedBuildingsView`, `IsometricCameraRig`.
+- `Assets/_Project/Scripts/Game/`: `GameBootstrap`, `PrototypeControls`, `BuildSite`, `BuildingPlacementController`, `BuildingPlaceholder`, `PlacedBuildingsView`, `GroundFeaturesView`, `IsometricCameraRig`.
 - `Assets/_Project/Scripts/UI/BuildingPickerView.cs` oraz `Assets/_Project/UI/`: pasek wyboru budynku (zob. 08).
-- `Assets/_Project/Scenes/Main.unity`: scena główna (zob. 04) (kamera `Main Camera` z `CinemachineBrain`, kamera wirtualna `Isometric Camera`, punkt `Camera Focus`, światło, płaski zastępczy teren o boku 1 km, obiekty `Game Bootstrap`, `Building Placement`, `Placed Buildings`, `Game UI`).
+- `Assets/_Project/Scenes/Main.unity`: scena główna (zob. 04) (kamera `Main Camera` z `CinemachineBrain`, kamera wirtualna `Isometric Camera`, punkt `Camera Focus`, światło, płaski zastępczy teren o boku 1 km, obiekty `Game Bootstrap`, `Building Placement`, `Placed Buildings`, `Ground Features`, `Game UI`).
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), łącznie 103:
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 149 w folderze `Building`:
 
 - `BuildGridGeometryTests`: przyciąganie dla obrysów nieparzystych i parzystych, wskaźnik dokładnie na granicy komórek, wskaźnik poza siatką oraz to, że przyciągnięty środek nigdy nie leży dalej niż pół komórki od wskaźnika; komórka pod punktem, także na granicy komórek i poza siatką.
-- `BuildGridTests`: obrys dotykający krawędzi siatki jest dozwolony, a wysunięty o jedną komórkę dalej jest odrzucany; nachodzenie na jedną zajętą komórkę jest odrzucane; stanie tuż obok budynku jest dozwolone; zwolnienie budynku zwalnia dokładnie jego komórki, a próba zwolnienia budynku, który tam nie stoi, jest błędem; wyszukanie budynku w komórce zajętej, wolnej i poza siatką.
+- `BuildGridTests`: obrys dotykający krawędzi siatki jest dozwolony, a wysunięty o jedną komórkę dalej jest odrzucany; nachodzenie na jedną zajętą komórkę jest odrzucane; stanie tuż obok budynku jest dozwolone; obrys nachodzący na jedną komórkę przeszkody dostaje odpowiedź „przeszkoda”, a stanie tuż obok niej jest dozwolone; obrys poza siatką i zarazem na przeszkodzie dostaje „poza siatką”; zwolnienie budynku zwalnia dokładnie jego komórki, a próba zwolnienia budynku, który tam nie stoi, jest błędem; wyszukanie budynku w komórce zajętej, wolnej i poza siatką.
 - `BuildingRegistryTests`: postawienie dodaje budynek, wywołuje zdarzenie jeden raz i pobiera koszt dokładnie raz; przy koszcie równym zawartości magazynu budynek staje, a magazyn jest pusty; gdy brakuje jednej sztuki, budynek nie staje i nic się nie zmienia; drugi budynek na tych samych komórkach jest odrzucany i nie pobiera kosztu; miejsce zajęte i zarazem za drogie daje odpowiedź „zajęte”; budynek da się znaleźć po każdej jego komórce; usunięcie zwalnia komórki, wywołuje zdarzenie jeden raz i niczego nie oddaje; usunięcie tego samego budynku drugi raz albo budynku z innego rejestru jest błędem; skopiowany stan odtworzony w nowym rejestrze daje te same budynki bez pobierania kosztu; stan z nachodzącymi budynkami, z budynkiem poza siatką albo z pustym wpisem jest odrzucany i niczego nie zmienia; postawienie, usunięcie i wczytanie silosu zmienia pojemność magazynu o jego premię (szczegóły w 07).
-- `GridAreaTests`: obrys o rozmiarze zerowym lub ujemnym jest odrzucany.
+- `GroundMapTests`: przeszkody i złoża zajmują dokładnie swoje komórki; przeszkoda albo złoże poza siatką lub na komórkach, na których już coś leży, są odrzucane; obszar cały na złożu, wystający o jedną komórkę, na innym rodzaju złoża i na dwóch stykających się złożach tego samego rodzaju; grunt zbudowany z układu mapy.
+- `BuildingRegistryGroundTests`: wiertnica cała na swoim złożu staje i płaci raz; wiertnica w połowie na złożu, na innym rodzaju złoża i na zwykłym gruncie jest odrzucana i nic nie płaci; wiertnica na złożu zajętym przez inny budynek dostaje „zajęte”; wiertnica poza złożem przy braku surowców dostaje najpierw „nie na wymaganym złożu”; zwykły budynek może stać na złożu; budynek na przeszkodzie jest odrzucany i nic nie płaci; wczytanie wiertnicy poza złożem albo budynku na przeszkodzie jest odrzucane i niczego nie zmienia.
+- `GridAreaTests`: obrys o rozmiarze zerowym lub ujemnym jest odrzucany; `FromRect` odczytuje kolumnę, wiersz, szerokość i wysokość.
 
-Część działająca w scenie (wskaźnik, podgląd, usuwanie, pasek, kamera) nie ma testów automatycznych; sprawdza się ją ręcznie:
+Część działająca w scenie (wskaźnik, podgląd, usuwanie, pasek, kamera, przeszkody i złoża) nie ma testów automatycznych; sprawdza się ją ręcznie:
 
 1. Otwórz `Assets/_Project/Scenes/Main.unity` i wciśnij Play.
 2. Przesuwaj mysz nad terenem: zielone pudełko podąża za nią, skacząc co jedną komórkę.
@@ -119,6 +136,10 @@ Część działająca w scenie (wskaźnik, podgląd, usuwanie, pasek, kamera) ni
 8. Przesuwaj kamerę klawiszami W, A, S, D i przybliżaj kółkiem myszy: kamera dochodzi do nowego miejsca płynnie, a nie skokiem. Przybliżanie zatrzymuje się na granicach (60 i 600 m). Przesuń podgląd poza krawędź terenu: robi się czerwony.
 9. Zaznacz dowolne postawione pudełko w oknie Hierarchy: jego pozycja Y zawsze wynosi 4 (poziom zabudowy 0 plus połowa 8-metrowej wysokości pudełka), gdziekolwiek stoi.
 10. Zatrzymaj grę, zmień `Build Level Height Metres` w `BuildGridSettings.asset` na 5 i wciśnij Play: każde pudełko stoi teraz 5 m wyżej. Przywróć wartość 0.
+11. Wciśnij Play i rozejrzyj się wokół środka mapy (kamera startuje nad nim): leżą tam trzy ciemnoszare pudełka (przeszkody) i dwie płaskie, brązowe płytki (złoża żelaza).
+12. Wciśnij 4 (wiertnica). Na zwykłym terenie podgląd jest czerwony. Na brązowej płytce robi się zielony dopiero wtedy, gdy wszystkie cztery komórki leżą na płytce: na większej płytce (3 × 3) są cztery takie miejsca, na mniejszej (2 × 2) jedno. Kliknij: wiertnica staje, a żelaza ubywa o 15.
+13. Wciśnij 1 i wskaż brązową płytkę: podgląd silosu jest zielony, bo zwykłe budynki mogą stać na złożu.
+14. Wskaż dowolnym budynkiem ciemnoszare pudełko: podgląd jest czerwony, a kliknięcie nic nie stawia.
 
 ## Pytania, które mogą paść
 
@@ -155,5 +176,15 @@ Część działająca w scenie (wskaźnik, podgląd, usuwanie, pasek, kamera) ni
 **Czym różni się kamera wirtualna od prawdziwej?** Prawdziwa kamera (`Main Camera`) renderuje obraz. Kamera wirtualna (`Isometric Camera`) to tylko opis, gdzie kamera ma być i jak ma patrzeć. Mózg Cinemachine na prawdziwej kamerze co klatkę przenosi na nią ten opis.
 
 **Dlaczego kliknięcie w pasek nie stawia budynku za nim?** Kontroler w każdej klatce najpierw pyta pasek, czy wskaźnik jest nad nim. Jeśli tak, chowa podgląd i nie robi nic więcej w tej klatce.
+
+**Skąd gra wie, gdzie są złoża i przeszkody?** Z pliku `MapLayout.asset`: projektant układa w nim prostokąty komórek w Inspectorze. Przy starcie gra sprawdza ten układ (zob. 06) i buduje z niego grunt.
+
+**Dlaczego wiertnica musi stać całym obrysem na złożu?** Tak zdecydował zespół: reguła jest prosta i widać ją od razu na ekranie. Gdy choć jedna komórka wystaje poza złoże, podgląd jest czerwony.
+
+**Czy na złożu można postawić coś innego niż wiertnicę?** Tak. Złoże ma znaczenie tylko dla budynków, które go wymagają, więc gracz może zabudować złoże, jeśli tak wybierze.
+
+**Czy przeszkody i złoża są w zapisie gry?** Nie muszą być. Pochodzą z pliku danych, który jest częścią gry, więc po wczytaniu są takie same. Gdy kiedyś będą losowane, trzeba będzie zapisać ziarno losowania albo ich położenie.
+
+**Czy wzniesienia terenu też blokują budowanie?** Jeszcze nie. Wysokość terenu jest pomijana, a pytanie o poziom zabudowy pozostaje otwarte. Gdy zespół zdecyduje, zbyt wysokie miejsca można wpisać do układu mapy jako przeszkody, bez zmiany kodu.
 
 **Czy postawiony budynek można obrócić albo zapisać do pliku?** Jeszcze nie. Stan budynków da się skopiować i odtworzyć, ale zapis do pliku to zadanie T08. Obracania budynków nie ma w żadnym zaplanowanym zadaniu (T09b obraca tylko kamerę).

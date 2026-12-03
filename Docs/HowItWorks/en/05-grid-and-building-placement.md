@@ -2,13 +2,15 @@
 
 **In one sentence:** the colony's ground is divided into invisible square cells, every building covers a whole number of them, and all buildings stand at one fixed height called the build level.
 
-**Status:** prototype. Buildings are shown as plain boxes. Placing a building takes its build cost from global storage (see 07), and the right mouse button removes a building. A building is chosen with a key or a button on the bar at the bottom of the screen (see 08), and the Cinemachine package drives the camera. The state of placed buildings can already be copied and put back; the save file itself comes in task T08. Buildings cannot be rotated.
+**Status:** prototype. Buildings are shown as plain boxes. Placing a building takes its build cost from global storage (see 07), and the right mouse button removes a building. A building is chosen with a key or a button on the bar at the bottom of the screen (see 08), and the Cinemachine package drives the camera. Obstacles and deposits from a hand-placed map layout lie on the map, and a mining drill stands only on a deposit. The state of placed buildings can already be copied and put back; the save file itself comes in task T08. Buildings cannot be rotated.
 
 ## Why we need it
 
 Buildings must not overlap (GDD §3), and each one has a fixed size. Checking this with free positions and model shapes would be slow and unpredictable. A grid turns the question "do these two buildings collide?" into "is any of these cells already taken?", which is a simple lookup.
 
 The terrain is not flat, but our buildings are modelled on concrete slabs and piles. So that every model fits everywhere, all buildings stand at exactly the same height. The slab or piles of the model reach down to the uneven ground below.
+
+The map is not empty. Some cells hold obstacles that nothing can stand on, others hold resource deposits. A mining drill extracts a resource only while it stands on a deposit (GDD §3), so the placement rules must know what lies under a building.
 
 Building must also cost something: otherwise the player would not need to plan, and the whole economy (mining, production, storage) would have no purpose. So placing a building takes resources from global storage.
 
@@ -17,16 +19,19 @@ Building must also cost something: otherwise the player would not need to plan, 
 1. **The grid.** The playable area is 100 × 100 cells, each 10 m × 10 m (1 km × 1 km in total). The grid is centred on the middle of the map. Cell (0, 0) is the corner with the lowest X and Z; columns run along X, rows along Z. The grid is never drawn: the player only sees the building preview jump from cell to cell.
 2. **Footprint.** Each building type says how many cells it covers, for example 2 columns × 2 rows. This is its footprint. A Silo is 1 × 1, a Residential Building 2 × 2, a Factory 3 × 2 (placeholder sizes).
 3. **Snapping.** When the player points at the ground, we look for the footprint whose centre is nearest to the pointer. A 1 × 1 building is centred in the cell under the pointer. A 2 × 2 building is centred on the nearest corner where four cells meet. Each axis is snapped on its own, so a 3 × 2 building is centred in a cell along X and on a cell border along Z.
-4. **Checking.** The spot is checked in three steps: first, are all the footprint's cells inside the grid; second, is every one of them free; third, does storage hold the whole build cost. The answer is one of four values: allowed, outside the grid, occupied, not enough resources. The cells are checked before the cost, so when the spot is occupied and resources are short too, the answer is "occupied": the player learns first that nothing can stand there anyway.
-5. **Placing.** If the answer is "allowed", the build cost is taken from storage exactly once, the cells remember which building took them, the building is added to the list of placed buildings, and an event announces it so the scene can show it. Taking the cost is "all or nothing" (see 07): if even one resource is short, nothing is taken and nothing is placed.
-6. **Which building stands on this cell.** Each cell remembers not only that it is taken but also by which building. So the question "what stands on cell (12, 30)?" is one read from a table, not a search through the list of all buildings.
-7. **Removing.** Removing a building frees exactly its cells, takes it off the list and announces it with an event so the scene removes its box. Storage gets nothing back: there is no refund (decided 2026-12-01).
-8. **State for a saved game.** `CaptureState()` copies the list of buildings: for each one, its type and the cell its lowest corner stands on. The other cells follow from this, because the footprint comes from the type. `Restore(state)` does the opposite. First it checks the whole saved state on a separate, empty grid of the same size. If any entry is empty, reaches outside the grid or overlaps another, nothing changes and an error is reported. Only when everything is valid does it remove the current buildings and place the saved ones. It does not take the cost again, because the player paid it before saving. Turning the state into a file is task T08.
-9. **Build level.** A position on the grid has only two numbers (X and Z). The height is not part of it: it is one value for the whole map, kept in the grid settings. Nothing in the rules can give a building a different height.
+4. **Ground under the grid.** Under the grid lies the ground (`GroundMap`), which remembers for each cell whether it holds an obstacle (for example a rock), a deposit or nothing. Obstacles and deposits come from a hand-placed map layout (`MapLayout`, see 06): a list of rectangles of cells. The ground is built once, when the game starts, and placing or removing buildings does not change it. No building may stand on an obstacle. A mining drill (a building with a required deposit) must have every footprint cell on a deposit of the right kind (decided 2026-12-03). Other buildings may stand on a deposit: a deposit matters only to drills.
+5. **Checking.** The spot is checked in five steps: first, are all the footprint's cells inside the grid; second, is none of them an obstacle; third, is every one of them free; fourth, if the building needs a deposit, does every cell lie on that kind of deposit; fifth, does storage hold the whole build cost. The answer is one of six values: allowed, outside the grid, obstacle, occupied, not on the required deposit, not enough resources. The cells are checked before the cost, so when the spot is occupied and resources are short too, the answer is "occupied": the player learns first that nothing can stand there anyway.
+6. **Placing.** If the answer is "allowed", the build cost is taken from storage exactly once, the cells remember which building took them, the building is added to the list of placed buildings, and an event announces it so the scene can show it. Taking the cost is "all or nothing" (see 07): if even one resource is short, nothing is taken and nothing is placed.
+7. **Which building stands on this cell.** Each cell remembers not only that it is taken but also by which building. So the question "what stands on cell (12, 30)?" is one read from a table, not a search through the list of all buildings.
+8. **Removing.** Removing a building frees exactly its cells, takes it off the list and announces it with an event so the scene removes its box. Storage gets nothing back: there is no refund (decided 2026-12-01).
+9. **State for a saved game.** `CaptureState()` copies the list of buildings: for each one, its type and the cell its lowest corner stands on. The other cells follow from this, because the footprint comes from the type. `Restore(state)` does the opposite. First it checks the whole saved state on a separate, empty grid standing on the same ground. If any entry is empty, reaches outside the grid, stands on an obstacle, overlaps another or is a mining drill off its deposit, nothing changes and an error is reported. Only when everything is valid does it remove the current buildings and place the saved ones. It does not take the cost again, because the player paid it before saving. Turning the state into a file is task T08.
+10. **Build level.** A position on the grid has only two numbers (X and Z). The height is not part of it: it is one value for the whole map, kept in the grid settings. Nothing in the rules can give a building a different height.
 
 Example: the pointer is 1 m east and 1 m north of the map centre. For a Silo (1 × 1) the result is cell (50, 50), whose centre is 5 m east and 5 m north of the map centre. For a Residential Building (2 × 2) the result is cells (49, 49) to (50, 50), centred exactly on the map centre.
 
 Example with costs: at the start storage holds 100 Iron and 20 Steel, and a Residential Building costs 20 Iron and 5 Steel (placeholder values, see 06 and 07). After four Residential Buildings, 20 Iron and 0 Steel are left. The fifth cannot be placed: the preview is red because Steel is short, and a click takes nothing. A Silo (10 Iron, no Steel) can still be placed. Removing a Residential Building gives back no Iron or Steel.
+
+Example with a deposit: one of the iron deposits covers cells (54, 54) to (56, 56), so 3 × 3. A Mining Drill has a 2 × 2 footprint, so it fits on that deposit in four places, for example on cells (54, 54) to (55, 55). Moved one cell east, onto cells (56, 54) to (57, 55), it has two cells off the deposit, so the answer is "not on the required deposit". A Silo on the same deposit is allowed.
 
 ### Key classes
 
@@ -34,26 +39,29 @@ Example with costs: at the start storage holds 100 Iron and 20 Steel, and a Resi
 | --- | --- |
 | `BuildGridSettings` (data) | Cell size, number of columns and rows, height of the build level. |
 | `BuildingDefinition` (data) | One building type: id, name, footprint in cells, build cost and the other building data (see 06). The list of buildings to choose from comes from the game database (`GameDatabase`). |
+| `MapLayout` (data) | The hand-placed map layout: rectangles of obstacles and deposits (see 06). |
 | `GridCell` | Address of one cell: column and row. |
-| `GridArea` | A rectangle of cells: the footprint of a building at a given place. |
+| `GridArea` | A rectangle of cells: the footprint of a building at a given place. `FromRect` turns a rectangle from data into such an area. |
+| `GroundMap` | The ground under the grid: for each cell an obstacle, a deposit or nothing. Answers whether an area has an obstacle and whether all of it lies on a given kind of deposit. |
 | `GroundPoint` | A position on the build level in metres (X and Z only). |
 | `BuildGridGeometry` | Converts metres to cells (snapping, the cell under a point) and cells back to metres. |
-| `BuildGrid` | Remembers which building covers each cell; answers allowed / outside the grid / occupied; takes and frees a building's cells. |
-| `PlacementResult` | The answer to "may the building stand here?": allowed, outside the grid, occupied, not enough resources. |
-| `BuildingRegistry` | The list of placed buildings; the only way to add or remove one; takes the cost from storage (`GlobalStorage`) when placing; adds a building's capacity bonus to storage when the building is placed and takes it away when the building goes (a silo, see 07); raises `OnBuildingPlaced` and `OnBuildingRemoved`; copies and restores its state. |
+| `BuildGrid` | Stands on the ground (`GroundMap`) and remembers which building covers each cell; answers allowed / outside the grid / obstacle / occupied; takes and frees a building's cells. |
+| `PlacementResult` | The answer to "may the building stand here?": allowed, outside the grid, obstacle, occupied, not on the required deposit, not enough resources. |
+| `BuildingRegistry` | The list of placed buildings; the only way to add or remove one; checks the deposit rule for drills; takes the cost from storage (`GlobalStorage`) when placing; adds a building's capacity bonus to storage when the building is placed and takes it away when the building goes (a silo, see 07); raises `OnBuildingPlaced` and `OnBuildingRemoved`; copies and restores its state. |
 | `PlacedBuilding` | One building on the grid: its type and its cells. |
 | `BuildingRegistryState`, `PlacedBuildingState` | State for a saved game: the list of buildings, each as a type and a corner cell. |
 
-All of these except the two data classes are plain C# with no connection to the scene, so they can be tested without pressing Play (see 02).
+All of these except the three data classes are plain C# with no connection to the scene, so they can be tested without pressing Play (see 02).
 
 ### In the scene: pointing, preview and camera
 
 1. **Where the mouse points.** We draw an imaginary straight line (a ray) from the camera through the mouse pointer. We do not ask where this line hits the terrain. We ask where it crosses a flat, horizontal, invisible plane at the height of the build level. This is the whole "height lock": hills and holes in the terrain cannot change the result, and the terrain needs no collision shape for building.
-2. **Preview.** The crossing point is snapped to cells (step 3 above), and a preview box is shown there, standing on the build level. It is green when the rules answer "allowed" and red otherwise (outside the grid, occupied, or not enough resources).
-3. **Placing.** A left click asks the rules to place the selected building. If they agree, the cost leaves storage and a grey box appears in its place. A building is chosen in two ways that always agree: number keys 1 to 3 (Silo, Residential Building, Factory) or a click on a button of the bar at the bottom of the screen. The button of the chosen building has a green border. A click on the bar never places or removes a building behind it: while the pointer is over the bar, the preview disappears (details of the bar in 08).
+2. **Preview.** The crossing point is snapped to cells (step 3 above), and a preview box is shown there, standing on the build level. It is green when the rules answer "allowed" and red otherwise (outside the grid, obstacle, occupied, not on the required deposit, or not enough resources).
+3. **Placing.** A left click asks the rules to place the selected building. If they agree, the cost leaves storage and a grey box appears in its place. A building is chosen in two ways that always agree: number keys 1 to 4 (Silo, Residential Building, Factory, Mining Drill) or a click on a button of the bar at the bottom of the screen. The button of the chosen building has a green border. A click on the bar never places or removes a building behind it: while the pointer is over the bar, the preview disappears (details of the bar in 08).
 4. **Removing.** A right click finds the cell under the pointer (with the same ray to the build level) and removes the building covering it. Its box disappears. A right click on an empty cell does nothing. Note: what counts is the cell on the build level, so point at the base of a box, not its roof, because the roof of a tall box hides the cells behind it.
 5. **Camera.** The camera looks down from a fixed angle (50° below the horizon, turned by 45°) at an invisible focus point (the `Camera Focus` object) on the build level. W, A, S, D or the arrow keys move that point; the mouse wheel changes the camera's distance from it (60 to 600 m, 220 m at the start). The point cannot leave the grid. The camera itself is placed by the Cinemachine package: our virtual camera (the `Isometric Camera` object) follows the focus point at the set distance, with light smoothing (damping) of its movement, and the Cinemachine brain (`CinemachineBrain`) on the real camera (`Main Camera`) copies its position every frame. Our script only says where the point is and how far away the camera should be; Cinemachine does the smooth move there.
-6. **Who connects what.** One object in the scene, `GameBootstrap`, creates storage, the grid, the rules and the controls when the scene starts. It hands storage to the placement rules, the building list to the picker bar, and everything together to the camera, the placement controller and the view. The controller listens for clicks on the bar. No script searches for another one.
+6. **Obstacles and deposits.** At the start `GroundFeaturesView` draws every obstacle as a low dark grey box (4 m) and every deposit as a flat brown tile (0.2 m) on the build level. It draws them once, because they do not change during a game.
+7. **Who connects what.** One object in the scene, `GameBootstrap`, checks the data (the map layout too) and creates storage, the ground, the grid, the rules and the controls when the scene starts. It hands storage to the placement rules, the building list to the picker bar, and everything together to the camera, the placement controller and the view. The controller listens for clicks on the bar. No script searches for another one.
 
 | Class (in `Colony.Game` unless noted) | Job |
 | --- | --- |
@@ -61,7 +69,8 @@ All of these except the two data classes are plain C# with no connection to the 
 | `PrototypeControls` | The keys and mouse buttons of the prototype, read through Unity's Input System. |
 | `BuildSite` | The build level in the scene: pointer on the screen → a footprint or a single cell, and cells → position in the world. |
 | `BuildingPlacementController` | Remembers the chosen building (from a key or from the bar). Every frame: skips the world while the pointer is over the bar, removes a building on a right click, finds the cells under the pointer, shows the preview, places on a left click. |
-| `BuildingPlaceholder` | A box standing in for a building model: sized to the footprint, 8 m tall. |
+| `BuildingPlaceholder` | A box standing in for a model: a building (sized to the footprint, 8 m tall) or an obstacle or deposit (at a given height). |
+| `GroundFeaturesView` | Draws the obstacles and deposits of the map layout as placeholder boxes, once, at the start. |
 | `PlacedBuildingsView` | Listens for `OnBuildingPlaced` and `OnBuildingRemoved`: creates a box for each placed building and destroys the box of a removed one. |
 | `IsometricCameraRig` | Sets the angle of the Cinemachine virtual camera, moves the focus point (pan) and changes the camera's distance (zoom). |
 | `BuildingPickerView` (in `Colony.UI`) | The bar of building buttons: reports clicks, highlights the chosen building, answers whether the pointer is over the bar (see 08). |
@@ -83,31 +92,39 @@ All of these except the two data classes are plain C# with no connection to the 
 | Refunding part of the cost on removal | The game design does not say. The team decided: no refund for now, because it is the simplest rule and has nothing to tune. If that changes, the refund percentage goes into data. |
 | Restoring a save building by building, stopping at the first error | An error halfway would leave half a colony. Checking the whole state on a separate grid before changing anything guarantees that loading either succeeds completely or changes nothing. |
 | Our own script that places the camera itself (as in the prototype before T09) | It worked, but any smoothing, limits or later camera rotation (T09b) would have to be written and tested by us. |
+| Random deposits at the start of a game (GDD section 8) | Not yet: it needs a generator, the random seed or the deposit positions in the save, and tests with a fixed seed. A hand-placed layout is data, so it needs no saving. Random placement can later fill the same `GroundMap` (decided 2026-12-03). |
+| A drill only needs to touch its deposit with one cell | Easier to place, but the rule would be harder to read. "Whole footprint on the deposit" is visible at once (decided 2026-12-03). |
+| Deposits kept for drills only | The GDD does not ask for it; the player decides whether to build over a deposit (decided 2026-12-03). |
+| Obstacles as "buildings" in the registry | The player could remove them with a right click, and the save would have to skip them. An obstacle is part of the terrain, not a building. |
+| **A separate ground (`GroundMap`) under the building grid (chosen)** | The grid keeps one job (which building covers a cell) and the ground has another (what lies underneath). The check when loading builds its trial grid on the same ground, so the obstacle and deposit rules apply there too. |
 | **Cinemachine camera package (chosen, decided 2026-12-01)** | It is Unity's official package: smoothing, distance to the target and lens settings are ready and proven. Our script only moves the focus point and changes the distance. The cost: a new package in the project (recorded in `Docs/ThirdParty.md`) and one new reference in `Colony.Game`. |
 
 Why the cell size and the build level are in a data asset and not in the code: they are design values the team may change (GDD numbers are not final). Changing them is an edit in the Inspector, not a code change.
 
 ## Where it lives
 
-- `Assets/_Project/Scripts/Building/`: `GridCell`, `GridArea`, `GroundPoint`, `PlacementResult`, `BuildGrid`, `BuildGridGeometry`, `PlacedBuilding`, `BuildingRegistry`, `BuildingRegistryState`, `PlacedBuildingState`.
-- `Assets/_Project/Scripts/Data/`: `BuildGridSettings`, `BuildingDefinition`.
+- `Assets/_Project/Scripts/Building/`: `GridCell`, `GridArea`, `GroundPoint`, `GroundMap`, `PlacementResult`, `BuildGrid`, `BuildGridGeometry`, `PlacedBuilding`, `BuildingRegistry`, `BuildingRegistryState`, `PlacedBuildingState`.
+- `Assets/_Project/Scripts/Data/`: `BuildGridSettings`, `BuildingDefinition`, `MapLayout`, `DepositPlacement`.
 - `Assets/_Project/Data/BuildGridSettings.asset`: the grid values.
+- `Assets/_Project/Data/MapLayout.asset`: the obstacles and deposits on the map.
 - `Assets/_Project/Data/Buildings/`: one asset per building type.
 - `Assets/_Project/Tests/EditMode/Building/`: the tests.
-- `Assets/_Project/Scripts/Game/`: `GameBootstrap`, `PrototypeControls`, `BuildSite`, `BuildingPlacementController`, `BuildingPlaceholder`, `PlacedBuildingsView`, `IsometricCameraRig`.
+- `Assets/_Project/Scripts/Game/`: `GameBootstrap`, `PrototypeControls`, `BuildSite`, `BuildingPlacementController`, `BuildingPlaceholder`, `PlacedBuildingsView`, `GroundFeaturesView`, `IsometricCameraRig`.
 - `Assets/_Project/Scripts/UI/BuildingPickerView.cs` and `Assets/_Project/UI/`: the building picker bar (see 08).
-- `Assets/_Project/Scenes/Main.unity`: the main scene (see 04) (the `Main Camera` with `CinemachineBrain`, the `Isometric Camera` virtual camera, the `Camera Focus` point, light, a flat 1 km placeholder ground, `Game Bootstrap`, `Building Placement`, `Placed Buildings`, `Game UI`).
+- `Assets/_Project/Scenes/Main.unity`: the main scene (see 04) (the `Main Camera` with `CinemachineBrain`, the `Isometric Camera` virtual camera, the `Camera Focus` point, light, a flat 1 km placeholder ground, `Game Bootstrap`, `Building Placement`, `Placed Buildings`, `Ground Features`, `Game UI`).
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 103 in total:
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 149 in the `Building` folder:
 
 - `BuildGridGeometryTests`: snapping for odd and even footprints, a pointer exactly on a cell border, a pointer outside the grid, and that the snapped centre is never more than half a cell from the pointer; the cell under a point, also on a cell border and outside the grid.
-- `BuildGridTests`: a footprint touching the grid edge is allowed, one cell past it is refused; overlapping one taken cell is refused; standing next to a building is allowed; vacating a building frees exactly its cells, and vacating a building that does not stand there is an error; finding the building on a taken cell, a free cell and a cell outside the grid.
+- `BuildGridTests`: a footprint touching the grid edge is allowed, one cell past it is refused; overlapping one taken cell is refused; standing next to a building is allowed; a footprint over one obstacle cell gets the answer "obstacle", and standing next to it is allowed; a footprint both outside the grid and over an obstacle gets "outside the grid"; vacating a building frees exactly its cells, and vacating a building that does not stand there is an error; finding the building on a taken cell, a free cell and a cell outside the grid.
 - `BuildingRegistryTests`: placing adds the building, raises the event once and takes the cost exactly once; with a cost equal to what storage holds the building is placed and storage is empty; one unit short and the building is not placed and nothing changes; a second building on the same cells is refused and takes no cost; a spot that is both occupied and too expensive answers "occupied"; a building is found from any of its cells; removing frees the cells, raises the event once and gives nothing back; removing the same building twice, or a building from another registry, is an error; a copied state restored into a new registry gives the same buildings without taking the cost; a state with overlapping buildings, a building outside the grid or an empty entry is rejected and changes nothing; placing, removing and loading a silo changes storage capacity by its bonus (details in 07).
-- `GridAreaTests`: a footprint with zero or negative size is rejected.
+- `GroundMapTests`: obstacles and deposits cover exactly their cells; an obstacle or deposit outside the grid or on cells that already hold something is rejected; an area wholly on a deposit, one cell past it, on another kind of deposit and across two touching deposits of the same kind; ground built from a map layout.
+- `BuildingRegistryGroundTests`: a drill wholly on its deposit is placed and pays once; a drill half on its deposit, on another kind of deposit and on plain ground is refused and pays nothing; a drill on its deposit over another building gets "occupied"; a drill off its deposit with storage short gets "not on the required deposit" first; an ordinary building may stand on a deposit; a building over an obstacle is refused and pays nothing; loading a drill off its deposit or a building on an obstacle is rejected and changes nothing.
+- `GridAreaTests`: a footprint with zero or negative size is rejected; `FromRect` reads the column, row, width and height.
 
-The scene part (pointer, preview, removing, bar, camera) has no automated tests; it is checked by hand:
+The scene part (pointer, preview, removing, bar, camera, obstacles and deposits) has no automated tests; it is checked by hand:
 
 1. Open `Assets/_Project/Scenes/Main.unity` and press Play.
 2. Move the mouse over the ground: a green box follows it in steps of one cell.
@@ -119,6 +136,10 @@ The scene part (pointer, preview, removing, bar, camera) has no automated tests;
 8. Move with W, A, S, D and zoom with the mouse wheel: the camera reaches its new place smoothly, not in a jump. Zoom stops at its limits (60 and 600 m). Move the preview past the edge of the ground: it turns red.
 9. Select any placed box in the Hierarchy: its Y position is always 4 (build level 0 plus half of the 8 m box height), wherever it stands.
 10. Stop, change `Build Level Height Metres` in `BuildGridSettings.asset` to 5, press Play: every box now stands 5 m higher. Set it back to 0.
+11. Press Play and look around the map centre (the camera starts above it): there are three dark grey boxes (obstacles) and two flat brown tiles (iron deposits).
+12. Press 4 (Mining Drill). On plain ground the preview is red. On a brown tile it turns green only when all four cells lie on the tile: the larger tile (3 × 3) has four such places, the smaller one (2 × 2) one. Click: the drill is placed and Iron drops by 15.
+13. Press 1 and point at a brown tile: the Silo preview is green, because ordinary buildings may stand on a deposit.
+14. Point any building at a dark grey box: the preview is red and a click places nothing.
 
 ## Likely questions
 
@@ -155,5 +176,15 @@ The scene part (pointer, preview, removing, bar, camera) has no automated tests;
 **How is a virtual camera different from the real one?** The real camera (`Main Camera`) renders the picture. The virtual camera (`Isometric Camera`) is only a description of where the camera should be and how it should look. The Cinemachine brain on the real camera applies that description to it every frame.
 
 **Why does a click on the bar not place a building behind it?** Every frame the controller first asks the bar whether the pointer is over it. If so, it hides the preview and does nothing else that frame.
+
+**How does the game know where deposits and obstacles are?** From the file `MapLayout.asset`: a designer lays out rectangles of cells in it in the Inspector. At the start the game checks the layout (see 06) and builds the ground from it.
+
+**Why must a drill stand on its deposit with its whole footprint?** The team decided so: the rule is simple and visible on screen at once. If even one cell is off the deposit, the preview is red.
+
+**Can something other than a drill stand on a deposit?** Yes. A deposit matters only to buildings that require it, so the player may build over a deposit if they choose to.
+
+**Are obstacles and deposits in the saved game?** They do not need to be. They come from a data file that is part of the game, so they are the same after loading. If they are ever placed at random, the random seed or their positions will have to be saved.
+
+**Do hills in the terrain block building too?** Not yet. The terrain height is ignored, and the question about the build level is still open. When the team decides, places that are too high can be written into the map layout as obstacles, with no code change.
 
 **Can a placed building be rotated or saved to a file?** Not yet. The state of buildings can be copied and restored, but saving to a file is task T08. Rotating buildings is not in any planned task (T09b only rotates the camera).
