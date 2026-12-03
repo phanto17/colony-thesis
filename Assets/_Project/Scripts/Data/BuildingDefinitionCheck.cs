@@ -4,7 +4,7 @@ namespace Colony.Data
 {
     /// <summary>
     /// The checks every building definition must pass besides its identity: footprint, costs,
-    /// crew and energy, item capacity bonus, upgrade level and required deposit. Used by <see cref="GameDatabase"/>.
+    /// crew and energy, item capacity bonus, production slots, upgrade level and required deposit. Used by <see cref="GameDatabase"/>.
     /// </summary>
     internal static class BuildingDefinitionCheck
     {
@@ -34,6 +34,7 @@ namespace Colony.Data
                 buildingLabel, "item capacity bonus", building.ItemCapacityBonus,
                 BuildingDefinition.MIN_ITEM_CAPACITY_BONUS, problemList);
             ReportUpgrade(buildingLabel, building, knownResourceSet, problemList);
+            ReportProductionSlots(buildingLabel, building, problemList);
             ReportRequiredDeposit(buildingLabel, building, knownDepositSet, problemList);
         }
 
@@ -107,6 +108,59 @@ namespace Colony.Data
 
             ResourceAmountListCheck.ReportProblems(
                 $"{buildingLabel}: upgrade cost", building.UpgradeCost, knownResourceSet, problemList);
+        }
+
+        private static void ReportProductionSlots(
+            string buildingLabel,
+            BuildingDefinition building,
+            List<string> problemList)
+        {
+            int slotsAtLevelOne = building.ProductionSlotsAtLevelOne;
+            int slotsAtLevelTwo = building.ProductionSlotsAtLevelTwo;
+            ReportNumberBelowMinimum(
+                buildingLabel, "production slot count at level 1", slotsAtLevelOne,
+                BuildingDefinition.MIN_PRODUCTION_SLOTS, problemList);
+            ReportNumberBelowMinimum(
+                buildingLabel, "production slot count at level 2", slotsAtLevelTwo,
+                BuildingDefinition.MIN_PRODUCTION_SLOTS, problemList);
+            bool areCountsValid = slotsAtLevelOne >= BuildingDefinition.MIN_PRODUCTION_SLOTS
+                && slotsAtLevelTwo >= BuildingDefinition.MIN_PRODUCTION_SLOTS;
+            if (!areCountsValid)
+            {
+                return;
+            }
+
+            if (building.MaxLevel == BuildingDefinition.MIN_LEVEL)
+            {
+                if (slotsAtLevelTwo > 0)
+                {
+                    problemList.Add(
+                        $"{buildingLabel}: it cannot reach level 2, but it has {slotsAtLevelTwo} " +
+                        "production slot(s) at level 2.");
+                }
+
+                return;
+            }
+
+            // A max level outside 1 or 2 is already reported by the upgrade check.
+            if (building.MaxLevel != BuildingDefinition.MAX_LEVEL)
+            {
+                return;
+            }
+
+            // An upgrade adds throughput (GDD section 9); a level 2 that makes fewer items at
+            // once, or a queue that only appears at level 2, is almost certainly a typing mistake.
+            if (slotsAtLevelTwo < slotsAtLevelOne)
+            {
+                problemList.Add(
+                    $"{buildingLabel}: it has {slotsAtLevelTwo} production slot(s) at level 2, fewer " +
+                    $"than the {slotsAtLevelOne} at level 1.");
+            }
+            else if (slotsAtLevelOne == 0 && slotsAtLevelTwo > 0)
+            {
+                problemList.Add(
+                    $"{buildingLabel}: it has production slots at level 2 but none at level 1.");
+            }
         }
 
         private static void ReportRequiredDeposit(

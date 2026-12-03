@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Colony.Data;
 using NUnit.Framework;
@@ -5,8 +6,8 @@ using NUnit.Framework;
 namespace Colony.Tests.Data
 {
     /// <summary>
-    /// Covers the building checks for crew, energy, item capacity bonus, upgrade level and
-    /// required deposit.
+    /// Covers the building checks for crew, energy, item capacity bonus, upgrade level,
+    /// production slots and required deposit.
     /// Identity, footprint and build cost checks are in <see cref="GameDatabaseTests"/>.
     /// </summary>
     public sealed class GameDatabaseBuildingRulesTests
@@ -172,6 +173,101 @@ namespace Colony.Tests.Data
             Assert.That(problemList[0], Does.Contain("upgrade cost entry 1 uses 'copper'"));
         }
 
+        // Production slots
+
+        [Test]
+        public void Validate_WithOneSlotAtLevelOneAndTwoAtLevelTwo_ReturnsNoProblems()
+        {
+            MakeUpgradeable();
+            _factory.SetProductionSlotsForTests(slotsAtLevelOne: 1, slotsAtLevelTwo: 2);
+
+            Assert.That(CreateDatabase().Validate(), Is.Empty);
+        }
+
+        [Test]
+        public void Validate_WithOneSlotAtLevelOneOnlyAndMaxLevelOne_ReturnsNoProblems()
+        {
+            _factory.SetProductionSlotsForTests(slotsAtLevelOne: 1, slotsAtLevelTwo: 0);
+
+            Assert.That(CreateDatabase().Validate(), Is.Empty);
+        }
+
+        [TestCase(-1, 0, "the production slot count at level 1 is -1; it must be at least 0")]
+        [TestCase(0, -1, "the production slot count at level 2 is -1; it must be at least 0")]
+        public void Validate_WithNegativeProductionSlots_ReportsIt(
+            int slotsAtLevelOne,
+            int slotsAtLevelTwo,
+            string expectedProblem)
+        {
+            MakeUpgradeable();
+            _factory.SetProductionSlotsForTests(slotsAtLevelOne, slotsAtLevelTwo);
+
+            IReadOnlyList<string> problemList = CreateDatabase().Validate();
+
+            Assert.That(problemList, Has.Count.EqualTo(1));
+            Assert.That(problemList[0], Does.Contain(expectedProblem));
+        }
+
+        [Test]
+        public void Validate_WithLevelTwoSlotsAndMaxLevelOne_ReportsIt()
+        {
+            _factory.SetProductionSlotsForTests(slotsAtLevelOne: 1, slotsAtLevelTwo: 2);
+
+            IReadOnlyList<string> problemList = CreateDatabase().Validate();
+
+            Assert.That(problemList, Has.Count.EqualTo(1));
+            Assert.That(problemList[0], Does.Contain("it cannot reach level 2, but it has 2 production slot(s)"));
+        }
+
+        [Test]
+        public void Validate_WithFewerSlotsAtLevelTwo_ReportsIt()
+        {
+            MakeUpgradeable();
+            _factory.SetProductionSlotsForTests(slotsAtLevelOne: 2, slotsAtLevelTwo: 1);
+
+            IReadOnlyList<string> problemList = CreateDatabase().Validate();
+
+            Assert.That(problemList, Has.Count.EqualTo(1));
+            Assert.That(problemList[0], Does.Contain("fewer than the 2 at level 1"));
+        }
+
+        [Test]
+        public void Validate_WithSlotsOnlyAtLevelTwo_ReportsIt()
+        {
+            MakeUpgradeable();
+            _factory.SetProductionSlotsForTests(slotsAtLevelOne: 0, slotsAtLevelTwo: 1);
+
+            IReadOnlyList<string> problemList = CreateDatabase().Validate();
+
+            Assert.That(problemList, Has.Count.EqualTo(1));
+            Assert.That(problemList[0], Does.Contain("production slots at level 2 but none at level 1"));
+        }
+
+        [TestCase(BuildingDefinition.MIN_LEVEL, 1)]
+        [TestCase(BuildingDefinition.MAX_LEVEL, 2)]
+        public void GetProductionSlots_AtEachLevel_ReturnsThatLevelsCount(int level, int expectedSlots)
+        {
+            _factory.SetProductionSlotsForTests(slotsAtLevelOne: 1, slotsAtLevelTwo: 2);
+
+            Assert.That(_factory.GetProductionSlots(level), Is.EqualTo(expectedSlots));
+        }
+
+        [TestCase(0)]
+        [TestCase(3)]
+        public void GetProductionSlots_AtALevelOutsideOneToTwo_Throws(int level)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => _factory.GetProductionSlots(level));
+        }
+
+        [TestCase(0, false)]
+        [TestCase(1, true)]
+        public void HasProductionQueue_FollowsTheLevelOneSlots(int slotsAtLevelOne, bool expectedHasQueue)
+        {
+            _factory.SetProductionSlotsForTests(slotsAtLevelOne, slotsAtLevelTwo: 0);
+
+            Assert.That(_factory.HasProductionQueue, Is.EqualTo(expectedHasQueue));
+        }
+
         [Test]
         public void Validate_WithRequiredDepositMissingFromDatabase_ReportsIt()
         {
@@ -182,6 +278,11 @@ namespace Colony.Tests.Data
 
             Assert.That(problemList, Has.Count.EqualTo(1));
             Assert.That(problemList[0], Does.Contain("it needs the deposit 'ice-deposit'"));
+        }
+
+        private void MakeUpgradeable()
+        {
+            _factory.SetUpgradeForTests(BuildingDefinition.MAX_LEVEL, new[] { new ResourceAmount(_iron, VALID_AMOUNT) });
         }
 
         private GameDatabase CreateDatabase()

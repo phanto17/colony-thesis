@@ -6,8 +6,8 @@ namespace Colony.Data
 {
     /// <summary>
     /// Describes one type of building: its identity, how many grid cells it covers, what it
-    /// costs, the crew and energy it needs, the storage it adds, whether it can be upgraded
-    /// and where it may stand.
+    /// costs, the crew and energy it needs, the storage it adds, how many items it makes at
+    /// once, whether it can be upgraded and where it may stand.
     /// </summary>
     [CreateAssetMenu(fileName = "BuildingDefinition", menuName = "Colony/Building Definition")]
     public sealed class BuildingDefinition : ScriptableObject
@@ -27,6 +27,9 @@ namespace Colony.Data
         /// <summary>Smallest item capacity bonus valid data may hold.</summary>
         public const int MIN_ITEM_CAPACITY_BONUS = 0;
 
+        /// <summary>Smallest number of production slots valid data may hold.</summary>
+        public const int MIN_PRODUCTION_SLOTS = 0;
+
         [SerializeField] private string _id;
         [SerializeField] private string _displayName;
         [SerializeField, Min(MIN_FOOTPRINT_CELLS)] private int _footprintColumns = MIN_FOOTPRINT_CELLS;
@@ -41,6 +44,10 @@ namespace Colony.Data
 
         [Header("Storage")]
         [SerializeField, Min(MIN_ITEM_CAPACITY_BONUS)] private int _itemCapacityBonus;
+
+        [Header("Production")]
+        [SerializeField, Min(MIN_PRODUCTION_SLOTS)] private int _productionSlotsAtLevelOne;
+        [SerializeField, Min(MIN_PRODUCTION_SLOTS)] private int _productionSlotsAtLevelTwo;
 
         [Header("Upgrade")]
         [SerializeField, Range(MIN_LEVEL, MAX_LEVEL)] private int _maxLevel = MIN_LEVEL;
@@ -88,6 +95,18 @@ namespace Colony.Data
         /// </summary>
         public int ItemCapacityBonus => _itemCapacityBonus;
 
+        /// <summary>
+        /// Whether the building has a production queue, like the factory: true when it makes
+        /// at least one item at a time at level 1.
+        /// </summary>
+        public bool HasProductionQueue => _productionSlotsAtLevelOne > 0;
+
+        /// <summary>Items made at the same time at level 1, for example 1 for the factory.</summary>
+        public int ProductionSlotsAtLevelOne => _productionSlotsAtLevelOne;
+
+        /// <summary>Items made at the same time at level 2, for example 2 for the factory (GDD section 9).</summary>
+        public int ProductionSlotsAtLevelTwo => _productionSlotsAtLevelTwo;
+
         /// <summary>1 when the building cannot be upgraded, 2 when it can.</summary>
         public int MaxLevel => _maxLevel;
 
@@ -99,6 +118,21 @@ namespace Colony.Data
 
         /// <summary>Whether the building may stand outside the dome, for example a mining drill.</summary>
         public bool PlaceableOutsideDome => _placeableOutsideDome;
+
+        /// <summary>Items made at the same time at the level: 0 when the building makes nothing.</summary>
+        public int GetProductionSlots(int level)
+        {
+            switch (level)
+            {
+                case MIN_LEVEL:
+                    return _productionSlotsAtLevelOne;
+                case MAX_LEVEL:
+                    return _productionSlotsAtLevelTwo;
+                default:
+                    throw new ArgumentOutOfRangeException(
+                        nameof(level), level, $"A building level is {MIN_LEVEL} or {MAX_LEVEL}.");
+            }
+        }
 
         internal static BuildingDefinition CreateForTests(
             string id,
@@ -131,6 +165,12 @@ namespace Colony.Data
         internal void SetItemCapacityBonusForTests(int itemCapacityBonus)
         {
             _itemCapacityBonus = itemCapacityBonus;
+        }
+
+        internal void SetProductionSlotsForTests(int slotsAtLevelOne, int slotsAtLevelTwo)
+        {
+            _productionSlotsAtLevelOne = slotsAtLevelOne;
+            _productionSlotsAtLevelTwo = slotsAtLevelTwo;
         }
 
         internal void SetUpgradeForTests(int maxLevel, ResourceAmount[] upgradeCostArray)
