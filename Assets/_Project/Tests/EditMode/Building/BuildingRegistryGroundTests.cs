@@ -255,7 +255,8 @@ namespace Colony.Tests.Building
             EnergySettings energySettings = Track(EnergySettings.CreateForTests(
                 _energy, SUNRISE_HOUR, SUNSET_HOUR, NO_WIND_PERCENT, RESTART_ENERGY_AMOUNT));
             PowerSystem power = new PowerSystem(storage, energySettings, new EventBus(), Simulation.DEFAULT_TICK_SECONDS);
-            return new BuildingRegistry(new BuildGrid(_ground), storage, power);
+            ProductionSystem production = new ProductionSystem(storage, power, Simulation.DEFAULT_TICK_SECONDS);
+            return new BuildingRegistry(new BuildGrid(_ground), storage, power, production);
         }
 
         private T Track<T>(T createdObject) where T : Object

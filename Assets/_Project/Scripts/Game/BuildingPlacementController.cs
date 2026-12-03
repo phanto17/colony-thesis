@@ -10,7 +10,8 @@ namespace Colony.Game
     /// Lets the player pick a building with a number key or a button of the picker bar, shows
     /// a preview that snaps to the grid under the pointer, places the building on a click when
     /// the spot is allowed and storage can pay, and removes the building under the pointer on
-    /// a right click. Clicks on the picker bar never reach the world behind it.
+    /// a right click. A click on a factory opens its panel instead of placing. Clicks on the
+    /// picker bar or the factory panel never reach the world behind them.
     /// </summary>
     public sealed class BuildingPlacementController : MonoBehaviour
     {
@@ -23,6 +24,7 @@ namespace Colony.Game
         private BuildSite _site;
         private BuildingRegistry _registry;
         private BuildingPickerView _picker;
+        private FactoryPanelView _factoryPanel;
         private IReadOnlyList<BuildingDefinition> _placeableBuildingList;
         private BuildingDefinition _selectedBuilding;
         private BuildingPlaceholder _preview;
@@ -32,12 +34,14 @@ namespace Colony.Game
             BuildSite site,
             BuildingRegistry registry,
             BuildingPickerView picker,
+            FactoryPanelView factoryPanel,
             IReadOnlyList<BuildingDefinition> placeableBuildingList)
         {
             _controls = controls;
             _site = site;
             _registry = registry;
             _picker = picker;
+            _factoryPanel = factoryPanel;
             _placeableBuildingList = placeableBuildingList;
             _preview = BuildingPlaceholder.Create(PREVIEW_OBJECT_NAME, transform);
             _preview.Hide();
@@ -69,7 +73,7 @@ namespace Colony.Game
             SelectBuildingPickedByKey();
 
             Vector2 pointerPosition = _controls.PointerPosition;
-            if (_picker.IsPointerOverBar(pointerPosition))
+            if (IsPointerOverInterface(pointerPosition))
             {
                 _preview.Hide();
                 return;
@@ -78,6 +82,12 @@ namespace Colony.Game
             if (_controls.WasRemovePressedThisFrame)
             {
                 RemoveBuildingUnderPointer(pointerPosition);
+            }
+
+            if (_controls.WasPlacePressedThisFrame && TryOpenFactoryUnderPointer(pointerPosition))
+            {
+                _preview.Hide();
+                return;
             }
 
             if (!_site.TryGetAreaUnderPointer(pointerPosition, _selectedBuilding, out GridArea area))
@@ -108,6 +118,24 @@ namespace Colony.Game
             {
                 Select(_placeableBuildingList[pickedIndex.Value]);
             }
+        }
+
+        private bool IsPointerOverInterface(Vector2 pointerPosition)
+        {
+            return _picker.IsPointerOverBar(pointerPosition) || _factoryPanel.IsPointerOverPanel(pointerPosition);
+        }
+
+        private bool TryOpenFactoryUnderPointer(Vector2 pointerPosition)
+        {
+            if (!_site.TryGetCellUnderPointer(pointerPosition, out GridCell cell)
+                || !_registry.TryGetBuildingAt(cell, out PlacedBuilding building)
+                || building.ProductionQueue == null)
+            {
+                return false;
+            }
+
+            _factoryPanel.Open(building);
+            return true;
         }
 
         private void RemoveBuildingUnderPointer(Vector2 pointerPosition)

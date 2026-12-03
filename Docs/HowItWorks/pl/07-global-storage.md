@@ -2,7 +2,7 @@
 
 **W jednym zdaniu:** wszystkie surowce kolonii leżą w jednym wspólnym magazynie, w którym każdy surowiec ma własną pojemność; magazyn przyjmuje tylko tyle, ile się zmieści, i wydaje koszt w całości albo wcale.
 
-**Stan:** magazyn powstaje przy starcie gry i dostaje zapas startowy. Stawianie budynków płaci z niego koszt budowy (zob. 05). Jego zawartość widać w HUD (zob. 08). Każdy postawiony silos zwiększa pojemność przedmiotów.
+**Stan:** magazyn powstaje przy starcie gry i dostaje zapas startowy. Stawianie budynków płaci z niego koszt budowy (zob. 05), a fabryki biorą z niego materiały i oddają do niego wyroby (zob. 10). Jego zawartość widać w HUD (zob. 08). Każdy postawiony silos zwiększa pojemność przedmiotów.
 
 ## Po co nam to
 
@@ -18,7 +18,7 @@ Z magazynu będą korzystać prawie wszystkie systemy: stawianie budynków (kosz
 
 1. **Jedna pula.** Magazyn zna wszystkie surowce z bazy danych gry (zob. 06) i dla każdego pamięta jedną liczbę całkowitą: ile sztuk leży w magazynie. Na początku wszystkie są zerami.
 2. **Pojemność surowca.** Każdy surowiec ma własną pojemność, niezależną od innych. Przykład: żelazo mieści się do 500 sztuk, a stal do 400. Pełny magazyn żelaza nie zabiera miejsca stali. Do tego każdy stojący silos zwiększa pojemność każdego przedmiotu (kategoria `Item`, zob. 06) o tę samą stałą wartość; opisuje to podrozdział „Premia do pojemności (silosy)” poniżej.
-3. **Dodawanie.** `Add(surowiec, ilość)` wkłada tyle, ile mieści się w wolnym miejscu tego surowca, i zwraca nadmiar, czyli sztuki, które się nie zmieściły. Przykład: w magazynie jest 180 wody na 200 miejsc, dodajemy 25, więc wchodzi 20, a `Add` zwraca 5. Co zrobić z nadmiarem (zmarnować go czy wstrzymać produkcję), zdecyduje produkcja w zadaniu T06.
+3. **Dodawanie.** `Add(surowiec, ilość)` wkłada tyle, ile mieści się w wolnym miejscu tego surowca, i zwraca nadmiar, czyli sztuki, które się nie zmieściły. Przykład: w magazynie jest 180 wody na 200 miejsc, dodajemy 25, więc wchodzi 20, a `Add` zwraca 5. Fabryka do nadmiaru nie dopuszcza: wstrzymuje oddanie wyrobów, dopóki się nie zmieszczą (zob. 10).
 4. **Sprawdzanie kosztu.** `CanAfford(koszt)` odpowiada, czy w magazynie jest każdy surowiec z listy w wymaganej ilości. Niczego nie zmienia, więc stawianie budynków pyta o to w każdej klatce, żeby pokolorować podgląd (zob. 05).
 5. **Wydawanie „wszystko albo nic”.** `TryRemove(koszt)` najpierw sprawdza całą listę. Jeśli czegokolwiek brakuje, zwraca `false` i niczego nie zabiera. Jeśli wszystko jest, zabiera każdą pozycję i zwraca `true`. Przykład: fabryka kosztuje 30 żelaza i 10 stali, a mamy 100 żelaza i 4 stali. `TryRemove` zwraca `false`, a w magazynie dalej jest 100 żelaza.
    Bilans energii (zob. 09) potrzebuje prostszego wydawania: w każdym ticku zabiera najwyżej kilka jednostek jednego surowca. Służy do tego `Remove(surowiec, ilość)`. Nie zwraca `false`: bilans sam sprawdza wcześniej, czy energii wystarczy, więc próba zabrania więcej, niż jest, to błąd w kodzie i kończy się wyjątkiem. `Remove` nie tworzy listy, więc nie zajmuje pamięci w każdym ticku.
@@ -89,7 +89,7 @@ Pojemność: żelazo 500, stal 400, żywność 200, woda 200, energia 1000. Zapa
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), 86 dla tego dokumentu (495 w całym projekcie):
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 86 dla tego dokumentu (596 w całym projekcie):
 
 - `GlobalStorageTests` (60): nowy magazyn jest pusty; magazyn nie powstanie, gdy surowiec nie ma pojemności; dodawanie z wolnym miejscem, dokładnie do pojemności i ponad nią (nadmiar wraca); pełne żelazo nie blokuje stali; wolne miejsce to pojemność minus ilość; `CanAfford` przy nadmiarze, dokładnie wystarczającej ilości, braku jednej sztuki i pustym koszcie; `TryRemove` zabiera wszystko albo nic i wtedy nie wysyła komunikatów; komunikat ma właściwy surowiec i nową ilość, a dodanie 0 lub do pełnego surowca nie wysyła żadnego; zapas startowy; zapis i wczytanie dają te same ilości; wczytanie ponad pojemność zostawia ilość; błędne dane (nieznany surowiec, ujemna ilość, powtórzony surowiec, brak argumentu) rzucają wyjątek i niczego nie zmieniają; premia do pojemności podnosi pojemność każdego przedmiotu i nie zmienia innych kategorii, dwie premie się sumują, po premii do pełnego przedmiotu da się dołożyć, każda zmiana wysyła jeden komunikat na przedmiot (premia 0 żadnego), zdjęcie premii przywraca pojemność bazową i zostawia zapas ponad nową pojemnością, a ujemna premia i zdjęcie większej premii, niż dodano, rzucają wyjątek; `Remove` zostawia resztę, zabranie wszystkiego daje 0 i jeden komunikat, zabranie 0 nie wysyła komunikatu, a zabranie więcej, niż jest, ujemna ilość i nieznany surowiec rzucają wyjątek.
 - `BuildingRegistryTests` (8 dla tego dokumentu): postawienie silosu podnosi pojemność, dwa silosy podnoszą ją dwa razy; budynek bez premii i odrzucone postawienie jej nie zmieniają; usunięcie silosu ją obniża; wczytanie zapisu liczy premię tylko z wczytanych budynków, także gdy wcześniej stały inne, a błędny zapis jej nie zmienia.
@@ -115,7 +115,7 @@ Sprawdzenie ręczne:
 
 **Dlaczego premii silosów nie ma w zapisie gry?** Bo wynika z budynków, które już są w zapisie. Po wczytaniu rejestr stawia budynki od nowa, a każdy silos dodaje swoją premię. Jedno źródło prawdy oznacza, że premia i budynki nie mogą się rozjechać.
 
-**Co się dzieje, gdy surowiec jest pełny?** `Add` przyjmuje tyle, ile się zmieści, i zwraca resztę. Nic nie znika po cichu: ten, kto dodaje, wie, ile się nie zmieściło. Co zrobi z nadmiarem fabryka albo wiertło, zdecydujemy przy produkcji (T06).
+**Co się dzieje, gdy surowiec jest pełny?** `Add` przyjmuje tyle, ile się zmieści, i zwraca resztę. Nic nie znika po cichu: ten, kto dodaje, wie, ile się nie zmieściło. Fabryka nie dopuszcza do nadmiaru: gotowy przedmiot czeka w swoim miejscu produkcji, aż w magazynie zmieszczą się wszystkie jego wyroby (`GetFreeSpace`), i dopiero wtedy je oddaje (decyzja z 2026-12-03, zob. 10). Co zrobi z nadmiarem wiertnica, zdecydujemy przy wydobyciu.
 
 **Dlaczego budowa nie może zabrać części kosztu?** Bo wtedy przy braku drugiego surowca kolonia straciłaby pierwszy bez budynku. `TryRemove` sprawdza całą listę, zanim cokolwiek zabierze.
 

@@ -2,7 +2,7 @@
 
 **W jednym zdaniu:** w każdym ticku stojące budynki wytwarzają i zużywają energię; nadwyżka trafia do magazynu, niedobór jest z niego pobierany, a gdy magazyn jest pusty, cała kolonia traci zasilanie, dopóki energia znów się nie zbierze.
 
-**Stan:** prototyp. Bilans działa w scenie głównej od pierwszego ticka. Panele słoneczne produkują tylko za dnia, turbiny wiatrowe według stałej siły wiatru z danych (pogoda zmieni ją w fazie 2). Gra wie, czy kolonia ma zasilanie, ale nic jeszcze od tego nie zależy: produkcja w fabryce (zadanie T06) i kopuła zaczną z tego korzystać później.
+**Stan:** prototyp. Bilans działa w scenie głównej od pierwszego ticka. Panele słoneczne produkują tylko za dnia, turbiny wiatrowe według stałej siły wiatru z danych (pogoda zmieni ją w fazie 2). Bez zasilania staje produkcja w fabrykach (zob. 10); kopuła zacznie z tego korzystać później.
 
 ## Po co nam to
 
@@ -27,7 +27,7 @@ Potrzebujemy jednego miejsca, które w każdym ticku:
    3. przenosi całe jednostki: nadwyżkę wkłada do magazynu, a niedobór z niego zabiera. Reszta mniejsza niż jedna jednostka czeka na kolejny tick.
 7. **Pełny magazyn i brak energii.** Nadwyżka, która nie mieści się w magazynie, przepada (zadanie T05: „nadwyżka ograniczona pojemnością”). Gdy magazyn nie ma całej potrzebnej jednostki, bilans niczego nie zabiera, kasuje dług i ustawia stan „brak zasilania” dla całej kolonii. Od tej chwili żaden budynek nie pobiera energii, a produkcja (jeśli jest) napełnia magazyn.
 8. **Powrót zasilania.** Kolonia bez zasilania odzyskuje je na początku ticka, gdy spełniony jest jeden z dwóch warunków: magazyn ma co najmniej **próg ponownego włączenia** (wartość zastępcza 50 jednostek) albo sama produkcja pokrywa zużycie (np. gracz postawił turbinę). Bez progu kolonia włączałaby się i wyłączała co kilka ticków: pierwsza zebrana jednostka od razu zostałaby zużyta i zasilanie znów by zniknęło.
-9. **Komunikat o zmianie.** Każda zmiana stanu zasilania wysyła przez szynę zdarzeń (zob. 03) komunikat `PowerStateChanged` (czy kolonia ma teraz zasilanie). HUD pokazuje wtedy albo chowa czerwony napis „No power” (zob. 08). Przyszłe systemy, np. produkcja, mogą słuchać tego samego komunikatu albo pytać o `IsPowered`.
+9. **Komunikat o zmianie.** Każda zmiana stanu zasilania wysyła przez szynę zdarzeń (zob. 03) komunikat `PowerStateChanged` (czy kolonia ma teraz zasilanie). HUD pokazuje wtedy albo chowa czerwony napis „No power” (zob. 08). System produkcji (zob. 10) w każdym ticku pyta o `IsPowered`. Jest dodany do symulacji po bilansie energii, więc widzi stan zasilania już z tego samego ticka. Przyszłe systemy mogą słuchać komunikatu albo pytać tak samo.
 10. **Kolonia bez odbiorców.** Gdy nic nie zużywa energii, produkcja zawsze pokrywa zużycie (0), więc kolonia ma zasilanie.
 11. **Stan do zapisu gry.** `CaptureState()` zwraca dwie rzeczy: czy kolonia ma zasilanie oraz oczekujące cząstki (mniej niż jedna jednostka w jedną albo drugą stronę). `Restore(stan)` je przywraca, a resztę większą niż jedna jednostka odrzuca jako błąd. Sum zużycia i produkcji nie zapisujemy, bo wynikają z budynków, które są w zapisie (zob. 05). Sama energia w magazynie jest zapisana razem z magazynem (zob. 07).
 
@@ -92,7 +92,7 @@ Wszystkie te liczby są w plikach danych i można je zmienić w Inspectorze bez 
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), 75 dla tego dokumentu (495 w całym projekcie). Testy bilansu przesuwają czas przez `Simulation.Step` przy dniu długości 240 s, więc wschód słońca to tick 600, a zachód tick 1800.
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 75 dla tego dokumentu (596 w całym projekcie). Testy bilansu przesuwają czas przez `Simulation.Step` przy dniu długości 240 s, więc wschód słońca to tick 600, a zachód tick 1800.
 
 - `PowerSystemTests` (47): stała nadwyżka przez sekundę daje dokładnie tyle jednostek, ile wynosi moc; pół jednostki jeszcze nie trafia do magazynu; nadwyżka zatrzymuje się na pojemności; zużycie przez pół sekundy jeszcze nic nie zabiera, a przez sekundę zabiera jedną jednostkę; równa produkcja i zużycie nie zmieniają magazynu; panel w nocy nic nie daje, tuż przed wschodem nic, o wschodzie i tuż przed zachodem pełną moc, o zachodzie nic, a przez sekundę dnia daje 10 jednostek; turbina przy 50% wiatru ma moc 1,5 i w dwie sekundy daje 3 jednostki, a bez wiatru nic; noc bez wiatru wyczerpuje magazyn, a kolonia ma zasilanie, dopóki zapas trwa; niedobór bez zapasu wyłącza zasilanie; bez zasilania nic nie jest pobierane, a produkcja napełnia magazyn; poniżej progu zasilanie nie wraca, przy progu wraca, a gdy produkcja pokryje zużycie, wraca od razu; kolonia bez budynków ma zasilanie; utrata i powrót zasilania wysyłają po jednym komunikacie; sumy rosną przy dodaniu i maleją przy usunięciu budynku, a usunięcie budynku, którego nie dodano, rzuca wyjątek; podział jednostki na cząstki przy 10 i 4 tickach na sekundę; błędne argumenty konstruktora i długość ticka, przy której sekunda nie jest całą liczbą ticków, rzucają wyjątek; zapis i wczytanie zachowują resztę cząstek; wczytanie stanu bez zasilania wysyła komunikat, a reszta równa jednej jednostce lub większa jest odrzucana i niczego nie zmienia.
 - `EnergySettingsTests` (22): poprawne ustawienia nie dają problemów; brak surowca, surowiec spoza bazy i surowiec innej kategorii; wschód i zachód w złej kolejności, równe, poza dobą albo niebędące liczbą; wiatr 0 i 100% jest poprawny, a −1 i 101% nie; próg 1 i równy pojemności jest poprawny, a 0, ujemny i większy niż pojemność nie; wszystkie liczby błędne naraz dają trzy problemy; brak argumentu rzuca wyjątek.
@@ -110,7 +110,7 @@ Sprawdzenie ręczne:
 
 ## Pytania, które mogą paść
 
-**Co znaczy „brak zasilania”?** Że magazyn nie miał energii na zużycie budynków. Wtedy cała kolonia jest bez zasilania naraz: żaden budynek nie pobiera energii, a produkcja zbiera się w magazynie. Na razie żaden system nie przestaje przez to działać; fabryka (T06) i kopuła będą sprawdzać `IsPowered`.
+**Co znaczy „brak zasilania”?** Że magazyn nie miał energii na zużycie budynków. Wtedy cała kolonia jest bez zasilania naraz: żaden budynek nie pobiera energii, a produkcja zbiera się w magazynie. Fabryki wtedy stoją: nic nie zaczynają, nie robią postępu i nie oddają wyrobów, ale zachowują postęp (zob. 10). Kopuła też będzie sprawdzać `IsPowered`.
 
 **Dlaczego cała kolonia naraz, a nie budynek po budynku?** To najprostsza zasada do wyjaśnienia i do sprawdzenia. Zespół rozważył współczynnik zasilania i kolejność ważności (tabela wyżej) i wybrał ją świadomie (3 grudnia 2026).
 

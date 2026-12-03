@@ -2,7 +2,7 @@
 
 **In one sentence:** all of the colony's resources sit in one shared storage in which every resource has its own capacity; storage takes in only what fits and spends a cost in full or not at all.
 
-**Status:** storage is created when the game starts and receives the starting stock. Building placement pays the build cost from it (see 05). Its contents are shown in the HUD (see 08). Every silo placed raises the capacity of items.
+**Status:** storage is created when the game starts and receives the starting stock. Building placement pays the build cost from it (see 05), and factories take materials from it and put products into it (see 10). Its contents are shown in the HUD (see 08). Every silo placed raises the capacity of items.
 
 ## Why we need it
 
@@ -18,7 +18,7 @@ Almost every system will use storage: building placement (costs), production (ma
 
 1. **One pool.** Storage knows every resource from the game database (see 06) and keeps one whole number for each: how many units are in storage. At the start all of them are zero.
 2. **Resource capacity.** Every resource has its own capacity, independent of the others. Example: iron fits up to 500 units and steel up to 400. A full iron store takes no room from steel. On top of that, every standing silo raises the capacity of every item (category `Item`, see 06) by the same fixed amount; the section "Capacity bonus (silos)" below describes this.
-3. **Adding.** `Add(resource, amount)` puts in as much as fits into that resource's free space and returns the overflow: the units that did not fit. Example: storage holds 180 water out of 200, we add 25, so 20 go in and `Add` returns 5. What to do with the overflow (waste it or pause production) will be decided by production in task T06.
+3. **Adding.** `Add(resource, amount)` puts in as much as fits into that resource's free space and returns the overflow: the units that did not fit. Example: storage holds 180 water out of 200, we add 25, so 20 go in and `Add` returns 5. A factory never lets it come to an overflow: it holds back its products until they fit (see 10).
 4. **Checking a cost.** `CanAfford(cost)` answers whether storage holds every resource on the list in the required amount. It changes nothing, so building placement asks it every frame to colour the preview (see 05).
 5. **Spending "all or nothing".** `TryRemove(cost)` first checks the whole list. If anything is short, it returns `false` and takes nothing. If everything is there, it takes every entry and returns `true`. Example: a factory costs 30 iron and 10 steel, and we have 100 iron and 4 steel. `TryRemove` returns `false`, and storage still holds 100 iron.
    The energy balance (see 09) needs simpler spending: every tick it takes at most a few units of one resource. That is what `Remove(resource, amount)` is for. It does not return `false`: the balance checks beforehand whether there is enough energy, so trying to take more than is there is a mistake in the code and ends with an exception. `Remove` builds no list, so it takes no memory every tick.
@@ -89,7 +89,7 @@ Capacity: iron 500, steel 400, food 200, water 200, energy 1000. Starting stock:
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 86 for this document (495 in the whole project):
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 86 for this document (596 in the whole project):
 
 - `GlobalStorageTests` (60): new storage is empty; storage is not created when a resource has no capacity; adding with free space, exactly up to capacity and beyond it (the overflow comes back); full iron does not block steel; free space is capacity minus amount; `CanAfford` with plenty, with exactly enough, one unit short and with an empty cost; `TryRemove` takes everything or nothing, and in the second case sends no messages; the message carries the right resource and the new amount, and adding 0 or to a full resource sends none; starting stock; saving and loading give the same amounts; loading above capacity keeps the amount; wrong data (unknown resource, negative amount, repeated resource, missing argument) throws an exception and changes nothing; the capacity bonus raises the capacity of every item and leaves other categories unchanged, two bonuses add up, after a bonus a full item takes more, every change sends one message per item (a bonus of 0 sends none), removing the bonus restores the base capacity and keeps stock above the new capacity, and a negative bonus or removing more bonus than was added throws an exception; `Remove` leaves the rest, taking everything leaves 0 and sends one message, taking 0 sends no message, and taking more than is there, a negative amount and an unknown resource throw an exception.
 - `BuildingRegistryTests` (8 for this document): placing a silo raises capacity, two silos raise it twice; a building without a bonus and a refused placement leave it unchanged; removing the silo lowers it; loading a save counts the bonus only from the loaded buildings, also when others stood before, and an invalid save leaves it unchanged.
@@ -115,7 +115,7 @@ Manual check:
 
 **Why is the silo bonus not in the save file?** Because it follows from the buildings, which are already in the save. After loading, the registry places the buildings again, and each silo adds its bonus. One source of truth means the bonus and the buildings cannot drift apart.
 
-**What happens when a resource is full?** `Add` takes as much as fits and returns the rest. Nothing disappears silently: whoever adds knows how much did not fit. What a factory or drill does with the overflow will be decided with production (T06).
+**What happens when a resource is full?** `Add` takes as much as fits and returns the rest. Nothing disappears silently: whoever adds knows how much did not fit. A factory never causes an overflow: a finished item waits in its production slot until all its products fit in storage (`GetFreeSpace`), and only then hands them over (decided 2026-12-03, see 10). What a mining drill does with the overflow will be decided with mining.
 
 **Why can a construction not take part of the cost?** Because then, if the second resource were short, the colony would lose the first one without getting a building. `TryRemove` checks the whole list before taking anything.
 

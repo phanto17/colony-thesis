@@ -27,8 +27,9 @@ Each document answers the same questions, in this order:
 | 07 | [Global storage](07-global-storage.md) | One pool of resources, a separate capacity for every resource, capacity bonus from silos, overflow, "all or nothing" spending, starting stock, state for saving |
 | 08 | [Player interface](08-player-interface.md) | UI Toolkit, layout in UXML and look in USS, scaling to the screen, the building picker bar, clicks on the bar that do not reach the world, the HUD with day, hour, resources and power |
 | 09 | [Energy balance](09-energy-balance.md) | Energy production and use every tick, surplus into storage and deficit from storage, colony-wide loss of power and the restart amount, solar panels by day, turbines by wind strength, energy pieces instead of fractions |
+| 10 | [Production queue](10-production-queue.md) | Each factory's queue of orders, production slots by level, inputs taken when an item starts, time in ticks, strict order, waiting for storage space, paused without power, the factory panel, state for saving |
 
-New documents are added as systems are built (production, colonists, saving, weather, dome, grass, raids, expeditions, tutorial).
+New documents are added as systems are built (colonists, saving, weather, dome, grass, raids, expeditions, tutorial).
 
 ## Glossary
 
@@ -49,6 +50,7 @@ New documents are added as systems are built (production, colonists, saving, wea
 | Energy piece | A thousandth of an energy unit (with 0.1 s ticks). The energy balance counts in pieces so that fractions, e.g. 1.5 units per second from a turbine, are not lost to rounding; only whole units go into storage. |
 | Energy source | What a building's energy production depends on: constant (`Steady`), daytime only (`Solar`) or the wind strength (`Wind`). In code: `EnergySource`. |
 | Event | A message one part of the game sends ("the dome was activated") that other parts can react to. |
+| Factory panel | The window on the right of the screen that opens when the player clicks a factory: picking a recipe and a number of items, adding and cancelling orders, the progress of the production slots. In code: `FactoryPanelView`. |
 | Focus point | An invisible point on the build level that the camera looks at. The player moves it with W, A, S, D, and the camera follows it. In the scene: the `Camera Focus` object. |
 | Footprint | The rectangle of grid cells a building covers, for example 2 × 2. |
 | Frame | One picture drawn on the screen. Frames take a varying amount of time; ticks do not. |
@@ -64,10 +66,13 @@ New documents are added as systems are built (production, colonists, saving, wea
 | Map layout | A data file that says where on the grid obstacles and deposits lie (rectangles of cells). Laid out by hand in the Inspector. In code: `MapLayout`. |
 | Mining drill | A building that extracts a resource from the deposit it stands on (GDD, section 3). |
 | Obstacle | Grid cells no building may stand on, for example a rock. They are in the map layout and show as dark grey boxes in the game. |
+| Order | The player's instruction to a factory: a recipe and a number of items, e.g. 3 × Steel. The inputs of each item are taken only when that item starts. In code: `ProductionOrder`. |
 | Overflow | The part of an added amount that did not fit into storage because the resource reached its capacity. Storage does not take it; it only reports how much it was. |
 | Package | A ready-made part of Unity added to the project, for example the Input System for keyboard and mouse. The package list is in `Packages/manifest.json`. |
 | Placeholder | A simple stand-in (a plain box) used until the real model exists. |
 | Power | The state of the whole colony: it has power or it does not. The colony loses power when storage cannot cover an energy deficit, and gets it back at the restart amount or when production alone covers use. |
+| Production queue | One factory's list of orders, in the order they were added, together with the production slots where items are made. Every factory has its own. In code: `ProductionQueue`. |
+| Production slot | A place in a factory where one item is made at a time. A level 1 factory has one, a level 2 factory two. A slot is free, making an item, or holding a finished item that has no room in storage yet. In code: `ProductionSlot`. |
 | Pull request | A request to merge a branch into `main`, where changes are reviewed first. |
 | Ray | An imaginary straight line from the camera through the mouse pointer, used to find what the player points at. |
 | Recipe | A description of one item the factory can make: what it takes from storage (inputs), what it puts into storage (outputs) and how many game seconds it takes. In code: `RecipeDefinition`. |

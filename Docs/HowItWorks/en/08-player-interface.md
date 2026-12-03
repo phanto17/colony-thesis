@@ -1,8 +1,8 @@
 # 08 · Player interface
 
-**In one sentence:** everything the player sees on the screen apart from the game world itself (the bar of building buttons at the bottom of the screen and the HUD with the day, the hour, the resources and energy in the top left corner) is built with UI Toolkit, where a UXML file describes the layout of the elements and a USS file describes their look.
+**In one sentence:** everything the player sees on the screen apart from the game world itself (the bar of building buttons at the bottom of the screen the HUD with the day, the hour, the resources and energy in the top left corner, and the factory panel on the right) is built with UI Toolkit, where a UXML file describes the layout of the elements and a USS file describes their look.
 
-**Status:** prototype. There are two elements: the building picker bar and the HUD. The HUD only shows the game state; pause and game speed buttons come in task T10b.
+**Status:** prototype. There are three elements: the building picker bar, the HUD and the factory panel. The HUD only shows the game state; pause and game speed buttons come in task T10b.
 
 ## Why we need it
 
@@ -34,6 +34,13 @@ Steps 10–16 describe the HUD.
 15. **The HUD does not catch clicks.** Every HUD element ignores the pointer. The building placement controller does not ask the HUD about the pointer the way it asks the bar (step 7), so a click over the HUD panel places or removes a building under it. For now that is fine, because there is nothing to click in the panel; when T10b adds pause and speed buttons, the HUD gets the same question as the bar.
 16. **Energy.** Below the resources is the energy balance line (see 09), e.g. "Power +1.5/s · use 1/s": how much energy all buildings produce per second (with one decimal, because wind gives fractions) and how much they use. Production changes at sunrise and sunset, and there is no message for that, so the HUD reads both numbers every frame and makes new text only when one of them changes, as with the hour (step 13). Below this line is a red "No power" line, visible only while the colony has no power. The HUD switches it on and off on the `PowerStateChanged` message.
 
+Steps 17–20 describe the factory panel. What the panel shows and how the queue itself works is described in document 10.
+
+17. **A third document.** The panel is a separate scene object, `Factory Panel`, with its own `UIDocument`, layout `FactoryPanel.uxml` and look `FactoryPanel.uss`, on the same `ColonyPanelSettings` as the bar and the HUD. Its drawing order (Sort Order) is 1, so it lies above the other documents. When the game starts it is hidden (`display: none`).
+18. **Opening and closing.** On a left click on a factory, the placement controller (see 05) calls `Open` with that factory, and the panel shows. The "×" button, or removing that factory (the `OnBuildingRemoved` message from the building registry), closes it. The recipe buttons are made from the game database in `Start`, like the bar's buttons (step 5).
+19. **Read every frame, new text only on a change.** The queue sends no messages, so the open panel reads every production slot's state, the percentage and the list of orders every frame. It remembers what it showed last and changes a text only when something has changed, and it rebuilds the order rows only when the list or an item count has changed. The texts are made by a separate class, `FactoryPanelText`, which needs no scene, so it has Edit Mode tests (like `HudText`).
+20. **A click on the panel does not reach the world.** The panel answers the same question as the bar (step 7): `IsPointerOverPanel`, with the same flip of the height. A hidden panel always answers "no".
+
 ### Key classes and files
 
 | Class or file | Job |
@@ -47,9 +54,12 @@ Steps 10–16 describe the HUD.
 | `BuildingPlacementController` (in `Colony.Game`) | Remembers the chosen building; listens to the bar and tells it what to highlight (see 05). |
 | `HudView` (in `Colony.UI`) | The HUD: makes the resource rows, listens for `StoredAmountChanged`, `StorageCapacityChanged` and `PowerStateChanged`, reads the calendar and the energy balance every frame and changes the text only on a change. |
 | `HudText` (in `Colony.UI`) | Turns numbers into HUD text: the day counted from 1, the hour from the day progress, "amount / capacity", energy production and use. It needs no scene, so it has Edit Mode tests. |
+| `FactoryPanelView` (in `Colony.UI`) | The factory panel: makes the recipe buttons, opens for one factory (`Open`), closes (`Close`), adds and cancels orders through the queue's public methods, reads the queue every frame and changes texts only on a change, answers whether the pointer is over the panel (`IsPointerOverPanel`). |
+| `FactoryPanelText` (in `Colony.UI`) | Turns the queue's state into the panel's texts: the title with the level, a recipe ("2 Iron → 1 Steel · 10 s"), a production slot, an order, the warning. Has Edit Mode tests. |
+| `FactoryPanel.uxml`, `FactoryPanel.uss` | Layout and look of the factory panel on the right of the screen. |
 | `Hud.uxml`, `Hud.uss` | Layout and look of the HUD: a panel in the top left corner, with the day and hour in it, an empty list for the resource rows below them, and at the bottom the energy line and a hidden "No power" line. |
 
-The `Colony.UI` assembly can see the game data and rules (e.g. `BuildingDefinition`, `GlobalStorage`), but not `Colony.Game`. It is `Colony.Game` that knows the bar and the HUD and connects them to the rest, not the other way round. The bar can only report what the player clicked. The HUD is handed storage and the calendar, but only reads from them.
+The `Colony.UI` assembly can see the game data and rules (e.g. `BuildingDefinition`, `GlobalStorage`), but not `Colony.Game`. It is `Colony.Game` that knows the bar, the HUD and the factory panel and connects them to the rest, not the other way round. The bar can only report what the player clicked. The HUD is handed storage and the calendar, but only reads from them. The factory panel changes the queue, but only through its public methods, which enforce the rules themselves.
 
 ## Why this approach
 
@@ -82,11 +92,14 @@ For the HUD:
 - `Assets/_Project/Scripts/UI/HudView.cs`, `HudText.cs`: the HUD and turning numbers into its text.
 - `Assets/_Project/UI/Hud.uxml`, `Hud.uss`: layout and look of the HUD.
 - `Assets/_Project/Tests/EditMode/UI/HudTextTests.cs`: tests of the HUD text.
-- `Assets/_Project/Scenes/Main.unity`: the objects `Game UI` (`UIDocument` and `BuildingPickerView` components) and `HUD` (`UIDocument` and `HudView` components).
+- `Assets/_Project/Scripts/UI/FactoryPanelView.cs`, `FactoryPanelText.cs`: the factory panel and its text.
+- `Assets/_Project/UI/FactoryPanel.uxml`, `FactoryPanel.uss`: layout and look of the factory panel.
+- `Assets/_Project/Tests/EditMode/UI/FactoryPanelTextTests.cs`: tests of the factory panel text.
+- `Assets/_Project/Scenes/Main.unity`: the objects `Game UI` (`UIDocument` and `BuildingPickerView` components), `HUD` (`UIDocument` and `HudView` components) and `Factory Panel` (`UIDocument` and `FactoryPanelView` components).
 
 ## How we know it works
 
-The bar and `HudView` are presentation, so they are checked by hand. The HUD text (`HudText`) has 25 Edit Mode tests in `HudTextTests`: the first day is "Day 1", midnight, noon and the last minute of the day, rounding down, leading zeros ("06:05"), an amount above capacity after loading a game, the energy line with whole and fractional production and with zeros, and invalid values (negative day, progress outside the day, minute outside the day, negative or not-a-number production, negative use). All 495 tests of the project pass.
+The bar and `HudView` are presentation, so they are checked by hand. The HUD text (`HudText`) has 25 Edit Mode tests in `HudTextTests`: the first day is "Day 1", midnight, noon and the last minute of the day, rounding down, leading zeros ("06:05"), an amount above capacity after loading a game, the energy line with whole and fractional production and with zeros, and invalid values (negative day, progress outside the day, minute outside the day, negative or not-a-number production, negative use). The factory panel text (`FactoryPanelText`) has 18 tests in `FactoryPanelTextTests`: the title with the level, a recipe with one and with several inputs, a duration with a fraction of a second, a missing recipe, every production slot state, the percentage rounded down (also with 0 ticks needed), an order, and the warning, in which no power comes before missing materials. All 596 tests of the project pass.
 
 The bar:
 
@@ -107,6 +120,10 @@ The HUD:
 12. Left-click over the HUD panel: a building is placed under the panel (see step 15 in "How it works"). This is a known limitation until task T10b.
 13. Place a residential building, then a wind turbine: the energy line changes to "use 1/s", after about a second "No power" appears, and after the turbine is placed the line shows "+1.5/s" and the warning disappears (details in 09).
 
+Factory panel:
+
+14. Place a factory (key 3) and left click its base: the "Factory · level 1" panel opens on the right. A click on the panel does not place a building behind it. The "×" button closes the panel. The full steps for checking the queue are in 10.
+
 ## Likely questions
 
 **What is the difference between UXML and USS?** UXML describes which elements are on the screen and what sits inside what. USS describes how they look: colours, sizes, spacing. It is the same split as HTML and CSS on web pages.
@@ -121,7 +138,7 @@ The HUD:
 
 **How does the interface look on a different screen?** Panel Settings scales it against a 1920 × 1080 screen, so it takes the same part of the picture on every screen.
 
-**Can the interface change the game state?** The bar cannot: it is never handed the building registry or storage, it only reports a click, and the controller in `Colony.Game` decides. The HUD is handed storage, but only reads from it (`GetAmount`, `GetCapacity`). The compiler would not stop it, because storage also has methods that change its state; code review guards this. If that ever becomes a problem, the HUD can be handed a narrower read-only interface.
+**Can the interface change the game state?** The factory panel can, but only as the player could: it adds and cancels orders through the queue's public methods, which check the rules themselves. The bar cannot: it is never handed the building registry or storage, it only reports a click, and the controller in `Colony.Game` decides. The HUD is handed storage, but only reads from it (`GetAmount`, `GetCapacity`). The compiler would not stop it, because storage also has methods that change its state; code review guards this. If that ever becomes a problem, the HUD can be handed a narrower read-only interface.
 
 **How does the HUD know that a resource amount changed?** From the `StoredAmountChanged` message on the event bus. Storage does not know the HUD exists; the HUD listens to it.
 
