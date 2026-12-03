@@ -19,3 +19,11 @@ MonoBehaviour:
   _buildCostArray:
   - _resource: {fileID: 11400000, guid: 2fe9c5459b59cf047ac548400623ee4b, type: 2}
     _amount: 10
+  _crewRequired: 0
+  _energyUsePerSecond: 0
+  _energyProductionPerSecond: 0
+  _itemCapacityBonus: 200
+  _maxLevel: 1
+  _upgradeCostArray: []
+  _requiredDeposit: {fileID: 0}
+  _placeableOutsideDome: 0
