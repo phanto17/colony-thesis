@@ -30,6 +30,7 @@ namespace Colony.Tests.Building
         private ResourceDefinition _energy;
         private GlobalStorage _storage;
         private PowerSystem _power;
+        private ProductionSystem _production;
         private BuildingRegistry _registry;
         private BuildingDefinition _twoByTwoBuilding;
         private BuildingDefinition _silo;
@@ -48,6 +49,7 @@ namespace Colony.Tests.Building
             _removedEventCount = 0;
             _storage = CreateStorage(STARTING_IRON);
             _power = CreatePowerSystem(_storage);
+            _production = new ProductionSystem(_storage, _power, Simulation.DEFAULT_TICK_SECONDS);
             _registry = CreateRegistry(_storage, _power);
         }
 
@@ -67,21 +69,28 @@ namespace Colony.Tests.Building
         [Test]
         public void Constructor_WithoutAGrid_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => new BuildingRegistry(null, _storage, _power));
+            Assert.Throws<ArgumentNullException>(() => new BuildingRegistry(null, _storage, _power, _production));
         }
 
         [Test]
         public void Constructor_WithoutStorage_Throws()
         {
             Assert.Throws<ArgumentNullException>(
-                () => new BuildingRegistry(new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), null, _power));
+                () => new BuildingRegistry(new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), null, _power, _production));
         }
 
         [Test]
         public void Constructor_WithoutAPowerSystem_Throws()
         {
             Assert.Throws<ArgumentNullException>(
-                () => new BuildingRegistry(new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), _storage, null));
+                () => new BuildingRegistry(new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), _storage, null, _production));
+        }
+
+        [Test]
+        public void Constructor_WithoutAProductionSystem_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(
+                () => new BuildingRegistry(new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), _storage, _power, null));
         }
 
         // TryPlace
@@ -736,7 +745,8 @@ namespace Colony.Tests.Building
             BuildingRegistry registry = new BuildingRegistry(
                 new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS),
                 storage,
-                power);
+                power,
+                new ProductionSystem(storage, power, Simulation.DEFAULT_TICK_SECONDS));
             registry.OnBuildingPlaced += CountPlacedEvent;
             registry.OnBuildingRemoved += CountRemovedEvent;
             return registry;

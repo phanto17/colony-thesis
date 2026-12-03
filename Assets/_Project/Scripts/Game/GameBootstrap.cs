@@ -64,6 +64,10 @@ namespace Colony.Game
                 _simulation.Clock.TickSeconds);
             _simulation.AddSystem(power);
 
+            // After the power balance, so a tick that cuts the power stops production at once.
+            ProductionSystem production = new ProductionSystem(storage, power, _simulation.Clock.TickSeconds);
+            _simulation.AddSystem(production);
+
             BuildGridGeometry geometry = new BuildGridGeometry(
                 _buildGridSettings.CellSizeMetres,
                 _buildGridSettings.ColumnCount,
@@ -73,7 +77,7 @@ namespace Colony.Game
                 _buildGridSettings.ColumnCount,
                 _buildGridSettings.RowCount);
             BuildGrid grid = new BuildGrid(ground);
-            BuildingRegistry registry = new BuildingRegistry(grid, storage, power);
+            BuildingRegistry registry = new BuildingRegistry(grid, storage, power, production);
             BuildSite site = new BuildSite(_camera, geometry, _buildGridSettings.BuildLevelHeightMetres);
 
             _controls = new PrototypeControls();

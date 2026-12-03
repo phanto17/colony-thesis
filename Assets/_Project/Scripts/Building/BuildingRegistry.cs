@@ -10,20 +10,27 @@ namespace Colony.Building
     /// A building needs free cells without obstacles, and a mining drill also needs every
     /// cell on its deposit. Placing a building takes its build cost from global storage,
     /// exactly once. While a building stands, its item capacity bonus (a silo's) is added
-    /// to storage, and its energy use and production count in the power balance.
+    /// to storage, its energy use and production count in the power balance, and a factory's
+    /// production queue runs.
     /// </summary>
     public sealed class BuildingRegistry
     {
         private readonly BuildGrid _grid;
         private readonly GlobalStorage _storage;
         private readonly PowerSystem _power;
+        private readonly ProductionSystem _production;
         private readonly List<PlacedBuilding> _placedBuildingList = new List<PlacedBuilding>();
 
-        public BuildingRegistry(BuildGrid grid, GlobalStorage storage, PowerSystem power)
+        public BuildingRegistry(
+            BuildGrid grid,
+            GlobalStorage storage,
+            PowerSystem power,
+            ProductionSystem production)
         {
             _grid = grid ?? throw new ArgumentNullException(nameof(grid));
             _storage = storage ?? throw new ArgumentNullException(nameof(storage));
             _power = power ?? throw new ArgumentNullException(nameof(power));
+            _production = production ?? throw new ArgumentNullException(nameof(production));
         }
 
         /// <summary>Raised after a building has been added to the grid, also when a save is restored.</summary>
@@ -70,7 +77,7 @@ namespace Colony.Building
                 return false;
             }
 
-            AddBuilding(new PlacedBuilding(definition, area));
+            AddBuilding(CreateBuilding(definition, area, BuildingDefinition.MIN_LEVEL));
             return true;
         }
 
@@ -85,8 +92,8 @@ namespace Colony.Building
 
         /// <summary>
         /// Takes the building off the grid and frees its cells. Nothing is given back to
-        /// storage (decided 2026-12-01). Removing a building that is not standing here is a
-        /// programming error.
+        /// storage (decided 2026-12-01): a factory's orders and the materials in its slots are
+        /// lost with it. Removing a building that is not standing here is a programming error.
         /// </summary>
         public void Remove(PlacedBuilding building)
         {
@@ -112,7 +119,11 @@ namespace Colony.Building
             for (int i = 0; i < _placedBuildingList.Count; i++)
             {
                 PlacedBuilding building = _placedBuildingList[i];
-                placedBuildingStateList.Add(new PlacedBuildingState(building.Definition, building.Area.Origin));
+                placedBuildingStateList.Add(new PlacedBuildingState(
+                    building.Definition,
+                    building.Area.Origin,
+                    building.Level,
+                    building.ProductionQueue?.CaptureState()));
             }
 
             return new BuildingRegistryState(placedBuildingStateList);
@@ -121,10 +132,11 @@ namespace Colony.Building
         /// <summary>
         /// Replaces every building with the ones in a saved state. Checks the whole state
         /// first and changes nothing if it is invalid: an empty entry, a building outside the
-        /// grid, on an obstacle or on the same cell as another, or a mining drill off its
-        /// deposit. Build costs are not taken again; they were
-        /// paid before the game was saved. Item capacity bonuses follow the buildings: the old
-        /// buildings take theirs away and the restored ones add theirs.
+        /// grid, on an obstacle or on the same cell as another, a mining drill off its deposit,
+        /// a level the building does not have, or a production queue that is missing, not
+        /// expected or broken. Build costs are not taken again; they were paid before the game
+        /// was saved. Item capacity bonuses, energy totals and production queues follow the
+        /// buildings: the old buildings take theirs away and the restored ones add theirs.
         /// </summary>
         public void Restore(BuildingRegistryState state)
         {
@@ -138,6 +150,27 @@ namespace Colony.Building
             for (int i = 0; i < restoredBuildingList.Count; i++)
             {
                 AddBuilding(restoredBuildingList[i]);
+            }
+        }
+
+        private static void RequireValidSavedLevelAndQueue(PlacedBuildingState entry, int entryNumber, string parameterName)
+        {
+            BuildingDefinition definition = entry.Definition;
+            if (entry.Level < BuildingDefinition.MIN_LEVEL || entry.Level > definition.MaxLevel)
+            {
+                throw new ArgumentException(
+                    $"Saved building {entryNumber} ('{definition.name}') has level {entry.Level}; it has " +
+                    $"levels {BuildingDefinition.MIN_LEVEL} to {definition.MaxLevel}.",
+                    parameterName);
+            }
+
+            bool hasSavedQueue = entry.Production != null;
+            if (hasSavedQueue != definition.HasProductionQueue)
+            {
+                string problem = hasSavedQueue
+                    ? "has a saved production queue, but it makes nothing"
+                    : "makes items, but has no saved production queue";
+                throw new ArgumentException($"Saved building {entryNumber} ('{definition.name}') {problem}.", parameterName);
             }
         }
 
@@ -184,9 +217,12 @@ namespace Colony.Building
                     throw new ArgumentException($"Saved building {i + 1} has no definition.", nameof(state));
                 }
 
-                PlacedBuilding building = new PlacedBuilding(
+                RequireValidSavedLevelAndQueue(entry, i + 1, nameof(state));
+                PlacedBuilding building = CreateBuilding(
                     entry.Definition,
-                    GetFootprintArea(entry.Definition, entry.Origin));
+                    GetFootprintArea(entry.Definition, entry.Origin),
+                    entry.Level);
+                RestoreQueue(building, entry.Production, i + 1, nameof(state));
                 PlacementResult result = CheckCells(checkGrid, entry.Definition, building.Area);
                 if (result != PlacementResult.Allowed)
                 {
@@ -203,14 +239,55 @@ namespace Colony.Building
             return checkedBuildingList;
         }
 
+        // A restored queue is filled before its building is added, so a broken queue stops the
+        // whole restore before anything has changed.
+        private static void RestoreQueue(
+            PlacedBuilding building,
+            ProductionQueueState savedQueue,
+            int entryNumber,
+            string parameterName)
+        {
+            if (savedQueue == null)
+            {
+                return;
+            }
+
+            try
+            {
+                building.ProductionQueue.Restore(savedQueue);
+            }
+            catch (ArgumentException exception)
+            {
+                throw new ArgumentException(
+                    $"Saved building {entryNumber} ('{building.Definition.name}'): {exception.Message}",
+                    parameterName,
+                    exception);
+            }
+        }
+
+        // A factory gets an empty queue with the slots of its level; it starts running only
+        // when the building is added.
+        private PlacedBuilding CreateBuilding(BuildingDefinition definition, GridArea area, int level)
+        {
+            ProductionQueue productionQueue = definition.HasProductionQueue
+                ? _production.CreateQueue(definition.GetProductionSlots(level))
+                : null;
+            return new PlacedBuilding(definition, area, level, productionQueue);
+        }
+
         // Every placement, removal and restore passes through these two methods, so the item
-        // capacity bonus in storage and the totals of the power balance always match the
-        // buildings standing. Bonus and totals are changed first: if one throws, the grid and
-        // the list are still unchanged.
+        // capacity bonus in storage, the totals of the power balance and the running production
+        // queues always match the buildings standing. They are changed first: if one throws,
+        // the grid and the list are still unchanged.
         private void AddBuilding(PlacedBuilding building)
         {
             _storage.AddItemCapacityBonus(building.Definition.ItemCapacityBonus);
             _power.AddBuilding(building.Definition);
+            if (building.ProductionQueue != null)
+            {
+                _production.AddQueue(building.ProductionQueue);
+            }
+
             _grid.Occupy(building);
             _placedBuildingList.Add(building);
             OnBuildingPlaced?.Invoke(building);
@@ -229,6 +306,11 @@ namespace Colony.Building
             PlacedBuilding building = _placedBuildingList[index];
             _storage.RemoveItemCapacityBonus(building.Definition.ItemCapacityBonus);
             _power.RemoveBuilding(building.Definition);
+            if (building.ProductionQueue != null)
+            {
+                _production.RemoveQueue(building.ProductionQueue);
+            }
+
             _grid.Vacate(building);
             _placedBuildingList.RemoveAt(index);
             OnBuildingRemoved?.Invoke(building);
