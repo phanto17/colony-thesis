@@ -35,6 +35,7 @@ namespace Colony.UI
         private IReadOnlyList<ResourceDefinition> _resourceList;
         private EventBus _eventBus;
         private Action<StoredAmountChanged> _storedAmountChangedHandler;
+        private Action<StorageCapacityChanged> _storageCapacityChangedHandler;
 
         private Label _dayLabel;
         private Label _timeLabel;
@@ -83,6 +84,8 @@ namespace Colony.UI
             // Kept in a field so Unsubscribe receives the same delegate that was subscribed.
             _storedAmountChangedHandler = ShowStoredAmount;
             _eventBus.Subscribe(_storedAmountChangedHandler);
+            _storageCapacityChangedHandler = ShowCapacity;
+            _eventBus.Subscribe(_storageCapacityChangedHandler);
         }
 
         private void Update()
@@ -114,6 +117,11 @@ namespace Colony.UI
             if (_storedAmountChangedHandler != null)
             {
                 _eventBus.Unsubscribe(_storedAmountChangedHandler);
+            }
+
+            if (_storageCapacityChangedHandler != null)
+            {
+                _eventBus.Unsubscribe(_storageCapacityChangedHandler);
             }
         }
 
@@ -158,6 +166,14 @@ namespace Colony.UI
             if (_amountLabelByResource.TryGetValue(change.Resource, out Label amountLabel))
             {
                 amountLabel.text = HudText.FormatStoredAmount(change.Amount, _storage.GetCapacity(change.Resource));
+            }
+        }
+
+        private void ShowCapacity(StorageCapacityChanged change)
+        {
+            if (_amountLabelByResource.TryGetValue(change.Resource, out Label amountLabel))
+            {
+                amountLabel.text = HudText.FormatStoredAmount(_storage.GetAmount(change.Resource), change.Capacity);
             }
         }
     }
