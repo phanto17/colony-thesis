@@ -10,18 +10,20 @@ namespace Colony.Building
     /// A building needs free cells without obstacles, and a mining drill also needs every
     /// cell on its deposit. Placing a building takes its build cost from global storage,
     /// exactly once. While a building stands, its item capacity bonus (a silo's) is added
-    /// to storage.
+    /// to storage, and its energy use and production count in the power balance.
     /// </summary>
     public sealed class BuildingRegistry
     {
         private readonly BuildGrid _grid;
         private readonly GlobalStorage _storage;
+        private readonly PowerSystem _power;
         private readonly List<PlacedBuilding> _placedBuildingList = new List<PlacedBuilding>();
 
-        public BuildingRegistry(BuildGrid grid, GlobalStorage storage)
+        public BuildingRegistry(BuildGrid grid, GlobalStorage storage, PowerSystem power)
         {
             _grid = grid ?? throw new ArgumentNullException(nameof(grid));
             _storage = storage ?? throw new ArgumentNullException(nameof(storage));
+            _power = power ?? throw new ArgumentNullException(nameof(power));
         }
 
         /// <summary>Raised after a building has been added to the grid, also when a save is restored.</summary>
@@ -202,11 +204,13 @@ namespace Colony.Building
         }
 
         // Every placement, removal and restore passes through these two methods, so the item
-        // capacity bonus in storage always matches the buildings standing. The bonus is changed
-        // first: if it throws, the grid and the list are still unchanged.
+        // capacity bonus in storage and the totals of the power balance always match the
+        // buildings standing. Bonus and totals are changed first: if one throws, the grid and
+        // the list are still unchanged.
         private void AddBuilding(PlacedBuilding building)
         {
             _storage.AddItemCapacityBonus(building.Definition.ItemCapacityBonus);
+            _power.AddBuilding(building.Definition);
             _grid.Occupy(building);
             _placedBuildingList.Add(building);
             OnBuildingPlaced?.Invoke(building);
@@ -224,6 +228,7 @@ namespace Colony.Building
         {
             PlacedBuilding building = _placedBuildingList[index];
             _storage.RemoveItemCapacityBonus(building.Definition.ItemCapacityBonus);
+            _power.RemoveBuilding(building.Definition);
             _grid.Vacate(building);
             _placedBuildingList.RemoveAt(index);
             OnBuildingRemoved?.Invoke(building);

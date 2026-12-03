@@ -16,11 +16,20 @@ namespace Colony.Tests.Building
         private const int STARTING_IRON = 100;
         private const int BUILD_COST_IRON = 30;
         private const int SILO_BONUS = 200;
+        private const int ENERGY_CAPACITY = 100;
+        private const float SUNRISE_HOUR = 6f;
+        private const float SUNSET_HOUR = 18f;
+        private const int NO_WIND_PERCENT = 0;
+        private const int RESTART_ENERGY_AMOUNT = 1;
+        private const int GENERATOR_USE_PER_SECOND = 1;
+        private const int GENERATOR_PRODUCTION_PER_SECOND = 4;
 
         private readonly List<Object> _createdObjectList = new List<Object>();
 
         private ResourceDefinition _iron;
+        private ResourceDefinition _energy;
         private GlobalStorage _storage;
+        private PowerSystem _power;
         private BuildingRegistry _registry;
         private BuildingDefinition _twoByTwoBuilding;
         private BuildingDefinition _silo;
@@ -31,13 +40,15 @@ namespace Colony.Tests.Building
         public void CreateEmptyRegistry()
         {
             _iron = Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
+            _energy = Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
             _twoByTwoBuilding = CreateBuilding("two-by-two", BUILD_COST_IRON);
             _silo = CreateBuilding("silo", BUILD_COST_IRON);
             _silo.SetItemCapacityBonusForTests(SILO_BONUS);
             _placedEventCount = 0;
             _removedEventCount = 0;
             _storage = CreateStorage(STARTING_IRON);
-            _registry = CreateRegistry(_storage);
+            _power = CreatePowerSystem(_storage);
+            _registry = CreateRegistry(_storage, _power);
         }
 
         [TearDown]
@@ -56,14 +67,21 @@ namespace Colony.Tests.Building
         [Test]
         public void Constructor_WithoutAGrid_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => new BuildingRegistry(null, _storage));
+            Assert.Throws<ArgumentNullException>(() => new BuildingRegistry(null, _storage, _power));
         }
 
         [Test]
         public void Constructor_WithoutStorage_Throws()
         {
             Assert.Throws<ArgumentNullException>(
-                () => new BuildingRegistry(new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), null));
+                () => new BuildingRegistry(new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), null, _power));
+        }
+
+        [Test]
+        public void Constructor_WithoutAPowerSystem_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(
+                () => new BuildingRegistry(new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), _storage, null));
         }
 
         // TryPlace
@@ -589,7 +607,82 @@ namespace Colony.Tests.Building
             Assert.That(_storage.GetCapacity(_iron), Is.EqualTo(IRON_CAPACITY + SILO_BONUS));
         }
 
+        // Power balance
+
+        [Test]
+        public void TryPlace_BuildingUsingAndProducingEnergy_AddsBothToThePowerBalance()
+        {
+            BuildingDefinition generator = CreateEnergyBuilding();
+
+            _registry.TryPlace(generator, new GridCell(0, 0));
+
+            Assert.That(_power.UsePerSecond, Is.EqualTo(GENERATOR_USE_PER_SECOND));
+            Assert.That(_power.ProductionPerSecond, Is.EqualTo(GENERATOR_PRODUCTION_PER_SECOND));
+        }
+
+        [Test]
+        public void TryPlace_Rejected_LeavesThePowerBalanceUnchanged()
+        {
+            BuildingDefinition generator = CreateEnergyBuilding();
+            _registry.TryPlace(generator, new GridCell(0, 0));
+
+            _registry.TryPlace(generator, new GridCell(1, 1));
+
+            Assert.That(_power.UsePerSecond, Is.EqualTo(GENERATOR_USE_PER_SECOND));
+        }
+
+        [Test]
+        public void Remove_BuildingUsingAndProducingEnergy_TakesBothOffThePowerBalance()
+        {
+            BuildingDefinition generator = CreateEnergyBuilding();
+            _registry.TryPlace(generator, new GridCell(0, 0));
+
+            _registry.Remove(_registry.PlacedBuildings[0]);
+
+            Assert.That(_power.UsePerSecond, Is.Zero);
+            Assert.That(_power.ProductionPerSecond, Is.Zero);
+        }
+
+        [Test]
+        public void Restore_OverStandingEnergyBuildings_CountsOnlyTheRestoredOnes()
+        {
+            BuildingDefinition generator = CreateEnergyBuilding();
+            _registry.TryPlace(generator, new GridCell(0, 0));
+            _registry.TryPlace(generator, new GridCell(5, 5));
+            BuildingRegistryState state = CreateState(new PlacedBuildingState(generator, new GridCell(3, 3)));
+
+            _registry.Restore(state);
+
+            Assert.That(_power.UsePerSecond, Is.EqualTo(GENERATOR_USE_PER_SECOND));
+        }
+
+        [Test]
+        public void Restore_IntoNewRegistry_AddsTheBuildingsToItsPowerBalance()
+        {
+            BuildingDefinition generator = CreateEnergyBuilding();
+            _registry.TryPlace(generator, new GridCell(0, 0));
+            BuildingRegistryState state = _registry.CaptureState();
+            GlobalStorage loadedStorage = CreateStorage(STARTING_IRON);
+            PowerSystem loadedPower = CreatePowerSystem(loadedStorage);
+            BuildingRegistry loadedRegistry = CreateRegistry(loadedStorage, loadedPower);
+
+            loadedRegistry.Restore(state);
+
+            Assert.That(loadedPower.UsePerSecond, Is.EqualTo(GENERATOR_USE_PER_SECOND));
+            Assert.That(loadedPower.ProductionPerSecond, Is.EqualTo(GENERATOR_PRODUCTION_PER_SECOND));
+        }
+
         // Helpers
+
+        private BuildingDefinition CreateEnergyBuilding()
+        {
+            BuildingDefinition generator = CreateBuilding("generator", BUILD_COST_IRON);
+            generator.SetCrewAndEnergyForTests(
+                crewRequired: 0,
+                energyUsePerSecond: GENERATOR_USE_PER_SECOND,
+                energyProductionPerSecond: GENERATOR_PRODUCTION_PER_SECOND);
+            return generator;
+        }
 
         private static BuildingRegistryState CreateState(params PlacedBuildingState[] entryArray)
         {
@@ -619,18 +712,31 @@ namespace Colony.Tests.Building
         private GlobalStorage CreateStorage(int startingIron)
         {
             StorageSettings settings = Track(StorageSettings.CreateForTests(
-                new[] { new ResourceAmount(_iron, IRON_CAPACITY) },
+                new[] { new ResourceAmount(_iron, IRON_CAPACITY), new ResourceAmount(_energy, ENERGY_CAPACITY) },
                 new[] { new ResourceAmount(_iron, startingIron) }));
-            GlobalStorage storage = new GlobalStorage(new[] { _iron }, settings, new EventBus());
+            GlobalStorage storage = new GlobalStorage(new[] { _iron, _energy }, settings, new EventBus());
             storage.AddStartingStock();
             return storage;
         }
 
+        private PowerSystem CreatePowerSystem(GlobalStorage storage)
+        {
+            EnergySettings settings = Track(EnergySettings.CreateForTests(
+                _energy, SUNRISE_HOUR, SUNSET_HOUR, NO_WIND_PERCENT, RESTART_ENERGY_AMOUNT));
+            return new PowerSystem(storage, settings, new EventBus(), Simulation.DEFAULT_TICK_SECONDS);
+        }
+
         private BuildingRegistry CreateRegistry(GlobalStorage storage)
+        {
+            return CreateRegistry(storage, CreatePowerSystem(storage));
+        }
+
+        private BuildingRegistry CreateRegistry(GlobalStorage storage, PowerSystem power)
         {
             BuildingRegistry registry = new BuildingRegistry(
                 new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS),
-                storage);
+                storage,
+                power);
             registry.OnBuildingPlaced += CountPlacedEvent;
             registry.OnBuildingRemoved += CountRemovedEvent;
             return registry;
