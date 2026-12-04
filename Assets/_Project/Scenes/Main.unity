@@ -236,6 +236,7 @@ MonoBehaviour:
   _gameDatabase: {fileID: 11400000, guid: 94f1afab2ad44294496cab6ceb5e5e8b, type: 2}
   _storageSettings: {fileID: 11400000, guid: 05b1340f037c87142a8fc1a882371170, type: 2}
   _energySettings: {fileID: 11400000, guid: 07b47b74f6cf0be4faa892ec7725b6da, type: 2}
+  _populationSettings: {fileID: 11400000, guid: 484549f7737de6540b4fdce96db309bc, type: 2}
   _buildGridSettings: {fileID: 11400000, guid: 54cf323882cf26742a68bb2403461322, type: 2}
   _mapLayout: {fileID: 11400000, guid: cbc75fc74b10dc04e9f79f09c0377e18, type: 2}
   _camera: {fileID: 1688027441}

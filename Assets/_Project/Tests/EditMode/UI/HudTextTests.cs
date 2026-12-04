@@ -138,5 +138,19 @@ namespace Colony.Tests.UI
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => HudText.FormatPowerBalance(0f, -1));
         }
+
+        [TestCase(10, "Colonists 10")]
+        [TestCase(1, "Colonists 1")]
+        [TestCase(0, "Colonists 0")]
+        public void FormatColonists_Count_ShowsTheCount(int colonistCount, string expectedText)
+        {
+            Assert.That(HudText.FormatColonists(colonistCount), Is.EqualTo(expectedText));
+        }
+
+        [Test]
+        public void FormatColonists_NegativeCount_Throws()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => HudText.FormatColonists(-1));
+        }
     }
 }

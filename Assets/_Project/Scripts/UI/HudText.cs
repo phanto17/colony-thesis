@@ -17,6 +17,7 @@ namespace Colony.UI
         private const string TIME_FORMAT = "{0:00}:{1:00}";
         private const string STORED_AMOUNT_FORMAT = "{0} / {1}";
         private const string POWER_BALANCE_FORMAT = "Power +{0:0.0}/s \u00b7 use {1}/s";
+        private const string COLONISTS_FORMAT = "Colonists {0}";
 
         /// <summary>
         /// The day as players count it: "Day 1" during the first day. The calendar counts
@@ -97,6 +98,17 @@ namespace Colony.UI
             }
 
             return string.Format(CultureInfo.InvariantCulture, POWER_BALANCE_FORMAT, productionPerSecond, usePerSecond);
+        }
+
+        /// <summary>How many colonists are alive, for example "Colonists 10".</summary>
+        public static string FormatColonists(int colonistCount)
+        {
+            if (colonistCount < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(colonistCount), colonistCount, "A colonist count cannot be negative.");
+            }
+
+            return string.Format(CultureInfo.InvariantCulture, COLONISTS_FORMAT, colonistCount);
         }
     }
 }

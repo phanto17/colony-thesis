@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Colony.Core;
 using Colony.Data;
 using Colony.Economy;
+using Colony.Population;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -10,9 +11,9 @@ namespace Colony.UI
 {
     /// <summary>
     /// The panel in the top left corner: the day, the time of day, every resource with how
-    /// much is stored out of how much fits, the energy produced and used each second, and a
-    /// warning while the colony has no power. It only reads the game's state; nothing on it can
-    /// be clicked yet.
+    /// much is stored out of how much fits, the energy produced and used each second, a warning
+    /// while the colony has no power, how many colonists are alive, and a message once the
+    /// colony is lost. It only reads the game's state; nothing on it can be clicked yet.
     /// </summary>
     public sealed class HudView : MonoBehaviour
     {
@@ -25,6 +26,8 @@ namespace Colony.UI
         private const string RESOURCE_AMOUNT_CLASS = "resource-amount";
         private const string POWER_LABEL_NAME = "power-label";
         private const string NO_POWER_LABEL_NAME = "no-power-label";
+        private const string COLONISTS_LABEL_NAME = "colonists-label";
+        private const string COLONY_LOST_LABEL_NAME = "colony-lost-label";
 
         private const int NOTHING_SHOWN_YET = -1;
         private const float NO_PRODUCTION_SHOWN_YET = -1f;
@@ -38,15 +41,20 @@ namespace Colony.UI
         private GlobalStorage _storage;
         private IReadOnlyList<ResourceDefinition> _resourceList;
         private PowerSystem _power;
+        private PopulationSystem _population;
         private EventBus _eventBus;
         private Action<StoredAmountChanged> _storedAmountChangedHandler;
         private Action<StorageCapacityChanged> _storageCapacityChangedHandler;
         private Action<PowerStateChanged> _powerStateChangedHandler;
+        private Action<ColonistCountChanged> _colonistCountChangedHandler;
+        private Action<ColonyLost> _colonyLostHandler;
 
         private Label _dayLabel;
         private Label _timeLabel;
         private Label _powerLabel;
         private Label _noPowerLabel;
+        private Label _colonistsLabel;
+        private Label _colonyLostLabel;
         private int _shownDayIndex = NOTHING_SHOWN_YET;
         private int _shownMinuteOfDay = NOTHING_SHOWN_YET;
         private float _shownProductionPerSecond = NO_PRODUCTION_SHOWN_YET;
@@ -62,12 +70,14 @@ namespace Colony.UI
             GlobalStorage storage,
             IReadOnlyList<ResourceDefinition> resources,
             PowerSystem power,
+            PopulationSystem population,
             EventBus eventBus)
         {
             _calendar = calendar ?? throw new ArgumentNullException(nameof(calendar));
             _storage = storage ?? throw new ArgumentNullException(nameof(storage));
             _resourceList = resources ?? throw new ArgumentNullException(nameof(resources));
             _power = power ?? throw new ArgumentNullException(nameof(power));
+            _population = population ?? throw new ArgumentNullException(nameof(population));
             _eventBus = eventBus ?? throw new ArgumentNullException(nameof(eventBus));
         }
 
@@ -84,7 +94,8 @@ namespace Colony.UI
                 Debug.LogError(
                     $"{nameof(HudView)}: assign a UI Document whose layout has the elements " +
                     $"'{DAY_LABEL_NAME}', '{TIME_LABEL_NAME}', '{RESOURCE_LIST_NAME}', " +
-                    $"'{POWER_LABEL_NAME}' and '{NO_POWER_LABEL_NAME}'.",
+                    $"'{POWER_LABEL_NAME}', '{NO_POWER_LABEL_NAME}', '{COLONISTS_LABEL_NAME}' " +
+                    $"and '{COLONY_LOST_LABEL_NAME}'.",
                     this);
                 return;
             }
@@ -102,6 +113,12 @@ namespace Colony.UI
             _powerStateChangedHandler = ShowPowerState;
             _eventBus.Subscribe(_powerStateChangedHandler);
             ShowPowerState(new PowerStateChanged(_power.IsPowered));
+            _colonistCountChangedHandler = ShowColonistCount;
+            _eventBus.Subscribe(_colonistCountChangedHandler);
+            _colonyLostHandler = ShowColonyLost;
+            _eventBus.Subscribe(_colonyLostHandler);
+            ShowColonistCount(new ColonistCountChanged(_population.ColonistCount));
+            _colonyLostLabel.style.display = _population.IsLost ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private void Update()
@@ -154,6 +171,16 @@ namespace Colony.UI
             {
                 _eventBus.Unsubscribe(_powerStateChangedHandler);
             }
+
+            if (_colonistCountChangedHandler != null)
+            {
+                _eventBus.Unsubscribe(_colonistCountChangedHandler);
+            }
+
+            if (_colonyLostHandler != null)
+            {
+                _eventBus.Unsubscribe(_colonyLostHandler);
+            }
         }
 
         private bool TryFindLabels(out VisualElement resourceListElement)
@@ -170,11 +197,15 @@ namespace Colony.UI
             resourceListElement = root.Q<VisualElement>(RESOURCE_LIST_NAME);
             _powerLabel = root.Q<Label>(POWER_LABEL_NAME);
             _noPowerLabel = root.Q<Label>(NO_POWER_LABEL_NAME);
+            _colonistsLabel = root.Q<Label>(COLONISTS_LABEL_NAME);
+            _colonyLostLabel = root.Q<Label>(COLONY_LOST_LABEL_NAME);
             return _dayLabel != null
                 && _timeLabel != null
                 && resourceListElement != null
                 && _powerLabel != null
-                && _noPowerLabel != null;
+                && _noPowerLabel != null
+                && _colonistsLabel != null
+                && _colonyLostLabel != null;
         }
 
         private void AddResourceRow(VisualElement resourceListElement, ResourceDefinition resource)
@@ -209,6 +240,16 @@ namespace Colony.UI
         private void ShowPowerState(PowerStateChanged change)
         {
             _noPowerLabel.style.display = change.IsPowered ? DisplayStyle.None : DisplayStyle.Flex;
+        }
+
+        private void ShowColonistCount(ColonistCountChanged change)
+        {
+            _colonistsLabel.text = HudText.FormatColonists(change.ColonistCount);
+        }
+
+        private void ShowColonyLost(ColonyLost lost)
+        {
+            _colonyLostLabel.style.display = DisplayStyle.Flex;
         }
 
         private void ShowCapacity(StorageCapacityChanged change)

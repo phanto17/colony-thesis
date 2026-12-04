@@ -67,3 +67,24 @@
     -unity-font-style: bold;
     color: rgb(240, 90, 80);
 }
+
+.hud-population {
+    padding-top: 6px;
+    margin-top: 6px;
+    border-top-width: 1px;
+    border-top-color: rgb(70, 80, 96);
+}
+
+.hud-colonists {
+    font-size: 16px;
+    color: rgb(230, 235, 240);
+}
+
+/* Shown once the colony is lost; HudView switches it on. */
+.hud-colony-lost {
+    display: none;
+    margin-top: 4px;
+    font-size: 18px;
+    -unity-font-style: bold;
+    color: rgb(240, 90, 80);
+}

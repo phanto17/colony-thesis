@@ -11,6 +11,10 @@
                 <ui:Label name="power-label" class="hud-power-balance" text="Power +0.0/s · use 0/s" picking-mode="Ignore" />
                 <ui:Label name="no-power-label" class="hud-no-power" text="No power" picking-mode="Ignore" />
             </ui:VisualElement>
+            <ui:VisualElement name="population" class="hud-population" picking-mode="Ignore">
+                <ui:Label name="colonists-label" class="hud-colonists" text="Colonists 0" picking-mode="Ignore" />
+                <ui:Label name="colony-lost-label" class="hud-colony-lost" text="Colony lost" picking-mode="Ignore" />
+            </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>
