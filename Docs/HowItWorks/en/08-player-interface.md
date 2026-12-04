@@ -1,6 +1,6 @@
 # 08 · Player interface
 
-**In one sentence:** everything the player sees on the screen apart from the game world itself (the bar of building buttons at the bottom of the screen the HUD with the day, the hour, the resources and energy in the top left corner, and the factory panel on the right) is built with UI Toolkit, where a UXML file describes the layout of the elements and a USS file describes their look.
+**In one sentence:** everything the player sees on the screen apart from the game world itself (the bar of building buttons at the bottom of the screen the HUD with the day, the hour, the resources, energy and colonists in the top left corner, and the factory panel on the right) is built with UI Toolkit, where a UXML file describes the layout of the elements and a USS file describes their look.
 
 **Status:** prototype. There are three elements: the building picker bar, the HUD and the factory panel. The HUD only shows the game state; pause and game speed buttons come in task T10b.
 
@@ -32,7 +32,7 @@ Steps 10–16 describe the HUD.
 13. **Day and hour: read every frame, new text only on a change.** The calendar (see 03) does not send a message every game minute, so every frame the HUD reads the day number (`DayIndex`) and the day progress (`DayProgress`, from 0 to just below 1) from it. That is only reading two numbers. New text is made only when the day or the whole game minute changes. Making text takes memory, so we do it rarely: with a 2880-second day, one game minute lasts 2 seconds of real time.
 14. **A 24-hour clock.** The day progress is multiplied by 24 hours of 60 minutes and rounded down to a whole minute: 0 is "00:00", half the day is "12:00", the last moment of the day is "23:59". The code counts days from 0 and the player from 1, so the HUD adds one: the first day is "Day 1". These calculations are in a separate class, `HudText`, which needs no scene, so Edit Mode tests check them.
 15. **The HUD does not catch clicks.** Every HUD element ignores the pointer. The building placement controller does not ask the HUD about the pointer the way it asks the bar (step 7), so a click over the HUD panel places or removes a building under it. For now that is fine, because there is nothing to click in the panel; when T10b adds pause and speed buttons, the HUD gets the same question as the bar.
-16. **Energy.** Below the resources is the energy balance line (see 09), e.g. "Power +1.5/s · use 1/s": how much energy all buildings produce per second (with one decimal, because wind gives fractions) and how much they use. Production changes at sunrise and sunset, and there is no message for that, so the HUD reads both numbers every frame and makes new text only when one of them changes, as with the hour (step 13). Below this line is a red "No power" line, visible only while the colony has no power. The HUD switches it on and off on the `PowerStateChanged` message.
+16. **Energy and colonists.** Below the resources is the energy balance line (see 09), e.g. "Power +1.5/s · use 1/s": how much energy all buildings produce per second (with one decimal, because wind gives fractions) and how much they use. Production changes at sunrise and sunset, and there is no message for that, so the HUD reads both numbers every frame and makes new text only when one of them changes, as with the hour (step 13). Below this line is a red "No power" line, visible only while the colony has no power. The HUD switches it on and off on the `PowerStateChanged` message. At the very bottom is a "Colonists 10" line (see 11), updated on the `ColonistCountChanged` message, and a hidden red "Colony lost" label that appears on the `ColonyLost` message.
 
 Steps 17–20 describe the factory panel. What the panel shows and how the queue itself works is described in document 10.
 
@@ -53,11 +53,11 @@ Steps 17–20 describe the factory panel. What the panel shows and how the queue
 | `UIDocument` (Unity component) | On the `Game UI` object: builds the tree of elements from the UXML and draws it on the screen. |
 | `BuildingPlacementController` (in `Colony.Game`) | Remembers the chosen building; listens to the bar and tells it what to highlight (see 05). |
 | `HudView` (in `Colony.UI`) | The HUD: makes the resource rows, listens for `StoredAmountChanged`, `StorageCapacityChanged` and `PowerStateChanged`, reads the calendar and the energy balance every frame and changes the text only on a change. |
-| `HudText` (in `Colony.UI`) | Turns numbers into HUD text: the day counted from 1, the hour from the day progress, "amount / capacity", energy production and use. It needs no scene, so it has Edit Mode tests. |
+| `HudText` (in `Colony.UI`) | Turns numbers into HUD text: the day counted from 1, the hour from the day progress, "amount / capacity", energy production and use, the number of colonists. It needs no scene, so it has Edit Mode tests. |
 | `FactoryPanelView` (in `Colony.UI`) | The factory panel: makes the recipe buttons, opens for one factory (`Open`), closes (`Close`), adds and cancels orders through the queue's public methods, reads the queue every frame and changes texts only on a change, answers whether the pointer is over the panel (`IsPointerOverPanel`). |
 | `FactoryPanelText` (in `Colony.UI`) | Turns the queue's state into the panel's texts: the title with the level, a recipe ("2 Iron → 1 Steel · 10 s"), a production slot, an order, the warning. Has Edit Mode tests. |
 | `FactoryPanel.uxml`, `FactoryPanel.uss` | Layout and look of the factory panel on the right of the screen. |
-| `Hud.uxml`, `Hud.uss` | Layout and look of the HUD: a panel in the top left corner, with the day and hour in it, an empty list for the resource rows below them, and at the bottom the energy line and a hidden "No power" line. |
+| `Hud.uxml`, `Hud.uss` | Layout and look of the HUD: a panel in the top left corner, with the day and hour in it, an empty list for the resource rows below them, below them the energy line and a hidden "No power" line, and at the bottom the colonists line and a hidden "Colony lost" label. |
 
 The `Colony.UI` assembly can see the game data and rules (e.g. `BuildingDefinition`, `GlobalStorage`), but not `Colony.Game`. It is `Colony.Game` that knows the bar, the HUD and the factory panel and connects them to the rest, not the other way round. The bar can only report what the player clicked. The HUD is handed storage and the calendar, but only reads from them. The factory panel changes the queue, but only through its public methods, which enforce the rules themselves.
 
@@ -99,7 +99,7 @@ For the HUD:
 
 ## How we know it works
 
-The bar and `HudView` are presentation, so they are checked by hand. The HUD text (`HudText`) has 25 Edit Mode tests in `HudTextTests`: the first day is "Day 1", midnight, noon and the last minute of the day, rounding down, leading zeros ("06:05"), an amount above capacity after loading a game, the energy line with whole and fractional production and with zeros, and invalid values (negative day, progress outside the day, minute outside the day, negative or not-a-number production, negative use). The factory panel text (`FactoryPanelText`) has 18 tests in `FactoryPanelTextTests`: the title with the level, a recipe with one and with several inputs, a duration with a fraction of a second, a missing recipe, every production slot state, the percentage rounded down (also with 0 ticks needed), an order, and the warning, in which no power comes before missing materials. All 596 tests of the project pass.
+The bar and `HudView` are presentation, so they are checked by hand. The HUD text (`HudText`) has 29 Edit Mode tests in `HudTextTests`: the first day is "Day 1", midnight, noon and the last minute of the day, rounding down, leading zeros ("06:05"), an amount above capacity after loading a game, the energy line with whole and fractional production and with zeros, the colonists line (10, 1 and 0), and invalid values (negative day, progress outside the day, minute outside the day, negative or not-a-number production, negative use, negative number of colonists). The factory panel text (`FactoryPanelText`) has 18 tests in `FactoryPanelTextTests`: the title with the level, a recipe with one and with several inputs, a duration with a fraction of a second, a missing recipe, every production slot state, the percentage rounded down (also with 0 ticks needed), an order, and the warning, in which no power comes before missing materials. All 639 tests of the project pass.
 
 The bar:
 
@@ -113,7 +113,7 @@ The bar:
 
 The HUD:
 
-8. After pressing Play, a panel is in the top left corner: "Day 1" and an hour that starts at "00:00" and goes up by a minute about every 2 seconds. Below: "Iron 100 / 500", "Steel 20 / 400", "Food 50 / 200", "Water 50 / 200", "Energy 0 / 1000", and at the bottom "Power +0.0/s · use 0/s".
+8. After pressing Play, a panel is in the top left corner: "Day 1" and an hour that starts at "00:00" and goes up by a minute about every 2 seconds. Below: "Iron 100 / 500", "Steel 20 / 400", "Food 50 / 200", "Water 50 / 200", "Energy 0 / 1000", below them "Power +0.0/s · use 0/s", and at the bottom "Colonists 10".
 9. Place a silo: the Iron row changes to "90 / 700" and the Steel row to "20 / 600" (the silo took 10 Iron and added 200 room for every item). The Food, Water and Energy rows do not change.
 10. Place a residential building: Iron drops by 20, Steel by 5. Remove it with the right button: the numbers do not change (the cost is not refunded, see 05).
 11. Change the size of the Game window: the panel changes size with the window and stays in the top left corner.

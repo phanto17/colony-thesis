@@ -30,8 +30,9 @@ Nazwy klas, plików, folderów i pozycji menu Unity zostają po angielsku, bo ta
 | 08 | [Interfejs gracza](08-player-interface.md) | UI Toolkit, układ w UXML i wygląd w USS, skalowanie do ekranu, pasek wyboru budynku, kliknięcia w pasek, które nie trafiają w świat, HUD z dniem, godziną, surowcami i zasilaniem |
 | 09 | [Bilans energii](09-energy-balance.md) | Produkcja i zużycie energii co tick, nadwyżka do magazynu i niedobór z magazynu, brak zasilania całej kolonii i próg ponownego włączenia, panele słoneczne za dnia, turbiny według siły wiatru, cząstki energii zamiast ułamków |
 | 10 | [Kolejka produkcji](10-production-queue.md) | Kolejka zleceń każdej fabryki, miejsca produkcji zależne od poziomu, wejścia pobierane przy zaczęciu przedmiotu, czas w tickach, ścisła kolejność, czekanie na miejsce w magazynie, pauza bez zasilania, panel fabryki, stan do zapisu gry |
+| 11 | [Koloniści, żywność i woda](11-colonists-food-and-water.md) | Liczba kolonistów, codzienne utrzymanie po rozpoczęciu dnia, budżet żywnościowy z żywności i wody, głód, przegrana kolonii i pauza, wiersz kolonistów w HUD, stan do zapisu gry |
 
-Kolejne dokumenty powstają razem z kolejnymi systemami (koloniści, zapis gry, pogoda, kopuła, trawa, najazdy, ekspedycje, samouczek).
+Kolejne dokumenty powstają razem z kolejnymi systemami (zapis gry, budynki mieszkalne i wzywanie kolonistów, pogoda, kopuła, trawa, najazdy, ekspedycje, samouczek).
 
 ## Słowniczek
 
@@ -40,17 +41,20 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (koloniści, zapis gry, 
 | Assembly | Osobno kompilowana część kodu. Każdy nasz moduł to jedno assembly. |
 | Baza danych gry | Jeden plik danych z listami wszystkich surowców, złóż, przepisów i budynków w grze. Przed startem gry sprawdza, czy dane są kompletne i spójne. W kodzie: `GameDatabase`. |
 | Bilans energii | Reguła, która w każdym ticku zestawia energię wytwarzaną i zużywaną przez stojące budynki: nadwyżkę wkłada do magazynu, niedobór z niego bierze. W kodzie: `PowerSystem`. |
+| Budżet żywnościowy | Liczba kolonistów, których na początku dnia wykarmi i napoi zapas z magazynu: najmniejsza z trzech liczb (żyjący koloniści, ilu wykarmi żywność, ilu napoi woda). Koloniści spoza budżetu umierają tego dnia. |
 | Commit | Zapisana w gicie migawka zmian razem z opisem, co zmieniono. |
 | Czas nieskalowany | Czas klatki, którego Unity nie mnoży przez własną prędkość czasu. Symulacja dostaje właśnie ten czas, bo ma własną pauzę i prędkość. W kodzie: `Time.unscaledDeltaTime`. |
 | Cząstka energii | Tysięczna część jednostki energii (przy ticku 0,1 s). Bilans energii liczy w cząstkach, żeby ułamki, np. 1,5 jednostki na sekundę z turbiny, nie ginęły przy zaokrąglaniu; do magazynu trafiają tylko całe jednostki. |
 | Dzień w grze | Stała liczba ticków (28 800, czyli 48 minut gry przy normalnej prędkości; wartość do potwierdzenia). Reguły dzienne uruchamiają się, gdy zaczyna się nowy dzień. |
+| Głód | Śmierć kolonistów spoza budżetu żywnościowego. Następuje raz dziennie, na początku dnia (GDD, rozdziały 6 i 15). |
 | Godzina w grze | Jedna dwudziesta czwarta dnia w grze. Istnieje tylko na ekranie (zegar w HUD); reguły gry liczą ticki. Przy obecnej długości dnia trwa 2 minuty czasu rzeczywistego. |
-| HUD | Stały panel nad obrazem gry z najważniejszymi informacjami: dniem, godziną, surowcami w magazynie i bilansem energii (z napisem „No power”, gdy kolonia nie ma zasilania). Na razie tylko je pokazuje. W kodzie: `HudView`. |
+| HUD | Stały panel nad obrazem gry z najważniejszymi informacjami: dniem, godziną, surowcami w magazynie, bilansem energii (z napisem „No power”, gdy kolonia nie ma zasilania) i liczbą kolonistów (z napisem „Colony lost” po przegranej). Na razie tylko je pokazuje. W kodzie: `HudView`. |
 | Identyfikator | Krótki, stały tekst nazywający surowiec, złoże, przepis albo budynek w danych i w zapisie gry, np. `iron`. Gracz go nie widzi. W kodzie: id. |
 | Kamera wirtualna | Opis tego, gdzie kamera ma być i jak ma patrzeć, bez rysowania obrazu. Pakiet Cinemachine co klatkę przenosi ten opis na prawdziwą kamerę. W kodzie i w scenie: `CinemachineCamera`, obiekt `Isometric Camera`. |
 | Kategoria surowca | Rodzaj surowca: przedmioty, żywność, woda albo energia. Służy regułom dla całego rodzaju, np. silos zwiększa pojemność każdego przedmiotu. |
 | Klatka | Jeden obraz narysowany na ekranie. Klatki trwają różnie długo, ticki zawsze tyle samo. |
 | Kolejka produkcji | Lista zleceń jednej fabryki, w kolejności dodania, razem z miejscami produkcji, w których powstają przedmioty. Każda fabryka ma własną. W kodzie: `ProductionQueue`. |
+| Kolonista | Mieszkaniec kolonii. Na razie koloniści są tylko liczbą, którą pamięta system populacji; każdy zjada i wypija dzienną porcję. W kodzie: colonist, `PopulationSystem.ColonistCount`. |
 | Komórka siatki | Jeden kwadrat niewidocznej siatki budowania (10 m × 10 m). |
 | Kopuła | Elektromagnetyczna kopuła ochronna nad środkiem kolonii, wytwarzana przez centrum dowodzenia (GDD, rozdział 4). Większość budynków musi stać pod nią; w danych budynku mówi o tym pole `PlaceableOutsideDome`. W kodzie: dome. |
 | Koszt budowy | Lista surowców i ich ilości, które trzeba wydać, żeby postawić budynek, np. 20 żelaza i 5 stali. |
@@ -71,6 +75,7 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (koloniści, zapis gry, 
 | Prędkość gry | Ile razy szybciej niż normalnie działają reguły. Zmienia liczbę ticków na sekundę czasu rzeczywistego, a nie to, co dzieje się w jednym ticku. |
 | Promień | Wyobrażona linia prosta od kamery przez wskaźnik myszy. Pozwala ustalić, na co wskazuje gracz. |
 | Próg ponownego włączenia | Ilość energii w magazynie, przy której kolonia bez zasilania znów je dostaje (wartość zastępcza 50). Dzięki niemu zasilanie nie miga, włączając się i wyłączając co chwilę. W kodzie: `RestartEnergyAmount`. |
+| Przegrana kolonii | Koniec gry, gdy głód zostawi tylu kolonistów albo mniej, ile mówi liczba w danych (wartość zastępcza 0, czyli „nikt nie został”). HUD pokazuje wtedy „Colony lost”, a czas staje. W kodzie: `ColonyLost`, `IsLost`. |
 | Przepis | Opis jednego przedmiotu, który może zrobić fabryka: co bierze z magazynu (wejścia), co do niego oddaje (wyjścia) i ile sekund gry to trwa. W kodzie: recipe, `RecipeDefinition`. |
 | Przeszkoda | Komórki siatki, na których nie może stanąć żaden budynek, np. skała. Leżą w układzie mapy i w grze są ciemnoszarymi pudełkami. W kodzie: obstacle. |
 | Przyciąganie do siatki | Przesunięcie wskazanego miejsca do najbliższego dozwolonego, tutaj do całych komórek siatki. W kodzie: snapping. |
@@ -89,6 +94,7 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (koloniści, zapis gry, 
 | UI Toolkit | System Unity do budowania interfejsu gracza (przyciski, paski, okna). Układ opisuje się w plikach UXML, a wygląd w plikach USS. |
 | Układ mapy | Plik danych, który mówi, gdzie na siatce leżą przeszkody i złoża (prostokąty komórek). Ułożony ręcznie w Inspectorze. W kodzie: `MapLayout`. |
 | USS | Plik z wyglądem interfejsu w UI Toolkit: kolory, rozmiary, odstępy. Działa jak CSS na stronach internetowych. |
+| Utrzymanie | Codzienne zużycie żywności i wody przez kolonistów, pobierane z magazynu na początku każdego dnia. W kodzie: upkeep. |
 | UXML | Plik z układem interfejsu w UI Toolkit: jakie elementy są na ekranie i co w czym leży. Działa jak HTML na stronach internetowych. |
 | Wiertnica | Budynek, który wydobywa surowiec ze złoża, na którym stoi (GDD, rozdział 3). W GDD: Mining Drill. |
 | Wschód i zachód słońca | Godziny, między którymi panele słoneczne produkują energię (wartości zastępcze 6:00 i 18:00). Ustawione w `EnergySettings.asset`. |

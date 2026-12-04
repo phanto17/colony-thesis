@@ -12,7 +12,7 @@ W naszej grze nie ma transportu między budynkami (GDD, rozdział 7). Wiertło w
 - nie można wydać czegoś, czego nie ma;
 - budowa nie może zabrać połowy kosztu i utknąć, bo zabrakło drugiego surowca.
 
-Z magazynu będą korzystać prawie wszystkie systemy: stawianie budynków (koszty), produkcja (materiały i wyroby), energia (zapas na noc, zob. 09) i koloniści (codzienna żywność i woda). Dlatego musi działać pewnie i być dobrze przetestowany.
+Z magazynu będą korzystać prawie wszystkie systemy: stawianie budynków (koszty), produkcja (materiały i wyroby), energia (zapas na noc, zob. 09) i koloniści (codzienna żywność i woda, zob. 11). Dlatego musi działać pewnie i być dobrze przetestowany.
 
 ## Jak to działa
 
@@ -89,7 +89,7 @@ Pojemność: żelazo 500, stal 400, żywność 200, woda 200, energia 1000. Zapa
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), 86 dla tego dokumentu (596 w całym projekcie):
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 86 dla tego dokumentu (639 w całym projekcie):
 
 - `GlobalStorageTests` (60): nowy magazyn jest pusty; magazyn nie powstanie, gdy surowiec nie ma pojemności; dodawanie z wolnym miejscem, dokładnie do pojemności i ponad nią (nadmiar wraca); pełne żelazo nie blokuje stali; wolne miejsce to pojemność minus ilość; `CanAfford` przy nadmiarze, dokładnie wystarczającej ilości, braku jednej sztuki i pustym koszcie; `TryRemove` zabiera wszystko albo nic i wtedy nie wysyła komunikatów; komunikat ma właściwy surowiec i nową ilość, a dodanie 0 lub do pełnego surowca nie wysyła żadnego; zapas startowy; zapis i wczytanie dają te same ilości; wczytanie ponad pojemność zostawia ilość; błędne dane (nieznany surowiec, ujemna ilość, powtórzony surowiec, brak argumentu) rzucają wyjątek i niczego nie zmieniają; premia do pojemności podnosi pojemność każdego przedmiotu i nie zmienia innych kategorii, dwie premie się sumują, po premii do pełnego przedmiotu da się dołożyć, każda zmiana wysyła jeden komunikat na przedmiot (premia 0 żadnego), zdjęcie premii przywraca pojemność bazową i zostawia zapas ponad nową pojemnością, a ujemna premia i zdjęcie większej premii, niż dodano, rzucają wyjątek; `Remove` zostawia resztę, zabranie wszystkiego daje 0 i jeden komunikat, zabranie 0 nie wysyła komunikatu, a zabranie więcej, niż jest, ujemna ilość i nieznany surowiec rzucają wyjątek.
 - `BuildingRegistryTests` (8 dla tego dokumentu): postawienie silosu podnosi pojemność, dwa silosy podnoszą ją dwa razy; budynek bez premii i odrzucone postawienie jej nie zmieniają; usunięcie silosu ją obniża; wczytanie zapisu liczy premię tylko z wczytanych budynków, także gdy wcześniej stały inne, a błędny zapis jej nie zmienia.

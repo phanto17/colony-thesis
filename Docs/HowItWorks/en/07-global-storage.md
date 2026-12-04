@@ -12,7 +12,7 @@ Our game has no transport between buildings (GDD, section 7). A drill extracts i
 - it cannot spend what it does not have;
 - a construction cannot take half the cost and get stuck because the second resource ran out.
 
-Almost every system will use storage: building placement (costs), production (materials and products), energy (reserves for the night, see 09) and colonists (daily food and water). So it must be reliable and well tested.
+Almost every system will use storage: building placement (costs), production (materials and products), energy (reserves for the night, see 09) and colonists (daily food and water, see 11). So it must be reliable and well tested.
 
 ## How it works
 
@@ -89,7 +89,7 @@ Capacity: iron 500, steel 400, food 200, water 200, energy 1000. Starting stock:
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 86 for this document (596 in the whole project):
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 86 for this document (639 in the whole project):
 
 - `GlobalStorageTests` (60): new storage is empty; storage is not created when a resource has no capacity; adding with free space, exactly up to capacity and beyond it (the overflow comes back); full iron does not block steel; free space is capacity minus amount; `CanAfford` with plenty, with exactly enough, one unit short and with an empty cost; `TryRemove` takes everything or nothing, and in the second case sends no messages; the message carries the right resource and the new amount, and adding 0 or to a full resource sends none; starting stock; saving and loading give the same amounts; loading above capacity keeps the amount; wrong data (unknown resource, negative amount, repeated resource, missing argument) throws an exception and changes nothing; the capacity bonus raises the capacity of every item and leaves other categories unchanged, two bonuses add up, after a bonus a full item takes more, every change sends one message per item (a bonus of 0 sends none), removing the bonus restores the base capacity and keeps stock above the new capacity, and a negative bonus or removing more bonus than was added throws an exception; `Remove` leaves the rest, taking everything leaves 0 and sends one message, taking 0 sends no message, and taking more than is there, a negative amount and an unknown resource throw an exception.
 - `BuildingRegistryTests` (8 for this document): placing a silo raises capacity, two silos raise it twice; a building without a bonus and a refused placement leave it unchanged; removing the silo lowers it; loading a save counts the bonus only from the loaded buildings, also when others stood before, and an invalid save leaves it unchanged.

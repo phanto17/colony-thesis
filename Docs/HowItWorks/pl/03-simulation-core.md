@@ -2,7 +2,7 @@
 
 **W jednym zdaniu:** reguły gry posuwają się naprzód równymi, małymi krokami zwanymi tickami (dziesięć na sekundę czasu gry); steruje nimi jeden zegar, kalendarz liczy dni w grze, a tablica ogłoszeń pozwala modułom reagować na siebie nawzajem.
 
-**Stan:** pętla istnieje i jest przetestowana. Działa w scenie głównej (zob. 04). Pierwsza reguła gry, która na niej działa, to bilans energii (zob. 09); kolejne (produkcja, utrzymanie) dodadzą następne zadania.
+**Stan:** pętla istnieje i jest przetestowana. Działa w scenie głównej (zob. 04). Pierwsza reguła gry, która na niej działa, to bilans energii (zob. 09), po nim produkcja (zob. 10). Pierwsza reguła dzienna, która słucha `OnDayStarted`, to utrzymanie kolonistów (zob. 11).
 
 ## Po co nam to
 

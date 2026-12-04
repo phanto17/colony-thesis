@@ -28,8 +28,9 @@ Each document answers the same questions, in this order:
 | 08 | [Player interface](08-player-interface.md) | UI Toolkit, layout in UXML and look in USS, scaling to the screen, the building picker bar, clicks on the bar that do not reach the world, the HUD with day, hour, resources and power |
 | 09 | [Energy balance](09-energy-balance.md) | Energy production and use every tick, surplus into storage and deficit from storage, colony-wide loss of power and the restart amount, solar panels by day, turbines by wind strength, energy pieces instead of fractions |
 | 10 | [Production queue](10-production-queue.md) | Each factory's queue of orders, production slots by level, inputs taken when an item starts, time in ticks, strict order, waiting for storage space, paused without power, the factory panel, state for saving |
+| 11 | [Colonists, food and water](11-colonists-food-and-water.md) | The number of colonists, daily upkeep when a day starts, the food budget from food and water, starvation, losing the colony and the pause, the colonists line in the HUD, save state |
 
-New documents are added as systems are built (colonists, saving, weather, dome, grass, raids, expeditions, tutorial).
+New documents are added as systems are built (saving, residential buildings and summoning colonists, weather, dome, grass, raids, expeditions, tutorial).
 
 ## Glossary
 
@@ -40,6 +41,8 @@ New documents are added as systems are built (colonists, saving, weather, dome, 
 | Build level | The single height at which every building stands, whatever the terrain below looks like. |
 | Building level | How far a building is developed: 1 when placed, 2 after an upgrade. Not every building can be upgraded; its max level (1 or 2) says so. In code: level, `MaxLevel`. |
 | Capacity bonus | The amount by which a standing building raises the storage capacity for every item. The silo has one (200, a placeholder value); other buildings have 0. When the building goes, the bonus goes too. In code: `ItemCapacityBonus`. |
+| Colonist | An inhabitant of the colony. For now colonists are only a number that the population system remembers; each one eats and drinks a daily share. In code: colonist, `PopulationSystem.ColonistCount`. |
+| Colony lost | The end of the game when starvation leaves as many colonists as the number in the data or fewer (placeholder 0, meaning "nobody is left"). The HUD then shows "Colony lost" and time stops. In code: `ColonyLost`, `IsLost`. |
 | Commit | A saved snapshot of changes in git, with a message describing them. |
 | Crew | The number of colonists that must be assigned to a building for it to work (GDD, section 6). In code: `CrewRequired`. |
 | Damping | Smoothing of the camera's movement: instead of jumping to a new place, the camera reaches it smoothly within a fraction of a second. |
@@ -52,6 +55,7 @@ New documents are added as systems are built (colonists, saving, weather, dome, 
 | Event | A message one part of the game sends ("the dome was activated") that other parts can react to. |
 | Factory panel | The window on the right of the screen that opens when the player clicks a factory: picking a recipe and a number of items, adding and cancelling orders, the progress of the production slots. In code: `FactoryPanelView`. |
 | Focus point | An invisible point on the build level that the camera looks at. The player moves it with W, A, S, D, and the camera follows it. In the scene: the `Camera Focus` object. |
+| Food budget | The number of colonists that the stock in storage can feed and serve water to at the start of a day: the smallest of three numbers (colonists alive, how many the food can feed, how many the water can serve). Colonists outside the budget die that day. |
 | Footprint | The rectangle of grid cells a building covers, for example 2 × 2. |
 | Frame | One picture drawn on the screen. Frames take a varying amount of time; ticks do not. |
 | Game database | One data file listing every resource, deposit, recipe and building in the game. Before the game starts, it checks that the data is complete and consistent. In code: `GameDatabase`. |
@@ -59,7 +63,7 @@ New documents are added as systems are built (colonists, saving, weather, dome, 
 | Game speed | How many times faster than normal the rules run. It changes how many ticks run per real second, not what a tick does. |
 | Global storage | One shared pool of all the colony's resources, with no transport between buildings. In code: `GlobalStorage`. |
 | Grid cell | One square of the invisible building grid (10 m × 10 m). |
-| HUD | A fixed panel over the game picture with the most important information: the day, the hour, the resources in storage and the energy balance (with a "No power" label while the colony has no power). For now it only shows them. In code: `HudView`. |
+| HUD | A fixed panel over the game picture with the most important information: the day, the hour, the resources in storage, the energy balance (with a "No power" label while the colony has no power) and the number of colonists (with a "Colony lost" label after the loss). For now it only shows them. In code: `HudView`. |
 | Id | A short, fixed piece of text naming a resource, deposit, recipe or building in the data and in save files, e.g. `iron`. The player never sees it. |
 | In-game day | A fixed number of ticks (28 800, which is 48 minutes of play at normal speed; to be confirmed). Daily rules run when a new one starts. |
 | LFS | Git Large File Storage: keeps big binary files (models, textures, audio) outside normal git history. |
@@ -86,12 +90,14 @@ New documents are added as systems are built (colonists, saving, weather, dome, 
 | Snapping | Moving a pointed position to the nearest allowed one, here to whole grid cells. |
 | Solar panel | A building that produces energy only in daytime, from sunrise to sunset (GDD, section 10). |
 | Starting stock | The resources storage receives when a new game starts, e.g. 100 Iron. They are not added when a saved game is loaded. |
+| Starvation | The death of the colonists outside the food budget. It happens once a day, at the start of the day (GDD, sections 6 and 15). |
 | Storage capacity | The largest amount of one resource storage can hold, e.g. 500 Iron. Every resource has its own. |
 | Sunrise and sunset | The hours between which solar panels produce energy (placeholders 6:00 and 18:00). Set in `EnergySettings.asset`. |
 | Tick | One fixed step of the simulation (0.1 s of game time). |
 | UI Toolkit | Unity's system for building the player interface (buttons, bars, windows). The layout is described in UXML files and the look in USS files. |
 | Unscaled time | Frame time that Unity does not multiply by its own time scale. The simulation receives this time because it has its own pause and speed. In code: `Time.unscaledDeltaTime`. |
 | Upgrade cost | The list of resources and amounts that must be spent to upgrade a building to level 2. Only buildings with max level 2 have one. |
+| Upkeep | The colonists' daily use of food and water, taken from storage at the start of every day. |
 | USS | A file with the look of an interface in UI Toolkit: colours, sizes, spacing. It works like CSS on web pages. |
 | UXML | A file with the layout of an interface in UI Toolkit: which elements are on the screen and what sits inside what. It works like HTML on web pages. |
 | Virtual camera | A description of where the camera should be and how it should look, without drawing a picture. The Cinemachine package applies this description to the real camera every frame. In code and in the scene: `CinemachineCamera`, the `Isometric Camera` object. |
