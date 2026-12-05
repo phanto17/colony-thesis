@@ -152,5 +152,29 @@ namespace Colony.Tests.UI
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => HudText.FormatColonists(-1));
         }
+
+        [Test]
+        public void FormatSaveFailed_Reason_ShowsTheReason()
+        {
+            Assert.That(HudText.FormatSaveFailed("disk full"), Is.EqualTo("Could not save: disk full"));
+        }
+
+        [Test]
+        public void FormatLoadFailed_Reason_ShowsTheReason()
+        {
+            Assert.That(HudText.FormatLoadFailed("no saved game"), Is.EqualTo("Could not load: no saved game"));
+        }
+
+        [Test]
+        public void FormatSaveFailed_NullReason_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => HudText.FormatSaveFailed(null));
+        }
+
+        [Test]
+        public void FormatLoadFailed_NullReason_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => HudText.FormatLoadFailed(null));
+        }
     }
 }

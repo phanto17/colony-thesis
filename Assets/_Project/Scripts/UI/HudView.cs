@@ -12,8 +12,9 @@ namespace Colony.UI
     /// <summary>
     /// The panel in the top left corner: the day, the time of day, every resource with how
     /// much is stored out of how much fits, the energy produced and used each second, a warning
-    /// while the colony has no power, how many colonists are alive, and a message once the
-    /// colony is lost. It only reads the game's state; nothing on it can be clicked yet.
+    /// while the colony has no power, how many colonists are alive, a message once the colony
+    /// is lost, and a short message after a quick save or load. It only reads the game's state;
+    /// nothing on it can be clicked yet.
     /// </summary>
     public sealed class HudView : MonoBehaviour
     {
@@ -28,9 +29,11 @@ namespace Colony.UI
         private const string NO_POWER_LABEL_NAME = "no-power-label";
         private const string COLONISTS_LABEL_NAME = "colonists-label";
         private const string COLONY_LOST_LABEL_NAME = "colony-lost-label";
+        private const string MESSAGE_LABEL_NAME = "message-label";
 
         private const int NOTHING_SHOWN_YET = -1;
         private const float NO_PRODUCTION_SHOWN_YET = -1f;
+        private const float MESSAGE_SHOWN_SECONDS = 4f;
 
         [SerializeField] private UIDocument _document;
 
@@ -55,6 +58,8 @@ namespace Colony.UI
         private Label _noPowerLabel;
         private Label _colonistsLabel;
         private Label _colonyLostLabel;
+        private Label _messageLabel;
+        private float? _messageHideTime;
         private int _shownDayIndex = NOTHING_SHOWN_YET;
         private int _shownMinuteOfDay = NOTHING_SHOWN_YET;
         private float _shownProductionPerSecond = NO_PRODUCTION_SHOWN_YET;
@@ -81,6 +86,28 @@ namespace Colony.UI
             _eventBus = eventBus ?? throw new ArgumentNullException(nameof(eventBus));
         }
 
+        /// <summary>
+        /// Shows a short message, such as "Game saved", under the colonists for a few seconds.
+        /// A new message replaces the one shown.
+        /// </summary>
+        public void ShowMessage(string message)
+        {
+            if (message == null)
+            {
+                throw new ArgumentNullException(nameof(message));
+            }
+
+            if (_messageLabel == null)
+            {
+                return;
+            }
+
+            _messageLabel.text = message;
+            _messageLabel.style.display = DisplayStyle.Flex;
+            // Unscaled, like the simulation clock: the message must also go away while the game is paused.
+            _messageHideTime = Time.unscaledTime + MESSAGE_SHOWN_SECONDS;
+        }
+
         private void Start()
         {
             if (_calendar == null)
@@ -94,8 +121,8 @@ namespace Colony.UI
                 Debug.LogError(
                     $"{nameof(HudView)}: assign a UI Document whose layout has the elements " +
                     $"'{DAY_LABEL_NAME}', '{TIME_LABEL_NAME}', '{RESOURCE_LIST_NAME}', " +
-                    $"'{POWER_LABEL_NAME}', '{NO_POWER_LABEL_NAME}', '{COLONISTS_LABEL_NAME}' " +
-                    $"and '{COLONY_LOST_LABEL_NAME}'.",
+                    $"'{POWER_LABEL_NAME}', '{NO_POWER_LABEL_NAME}', '{COLONISTS_LABEL_NAME}', " +
+                    $"'{COLONY_LOST_LABEL_NAME}' and '{MESSAGE_LABEL_NAME}'.",
                     this);
                 return;
             }
@@ -118,7 +145,6 @@ namespace Colony.UI
             _colonyLostHandler = ShowColonyLost;
             _eventBus.Subscribe(_colonyLostHandler);
             ShowColonistCount(new ColonistCountChanged(_population.ColonistCount));
-            _colonyLostLabel.style.display = _population.IsLost ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private void Update()
@@ -153,6 +179,8 @@ namespace Colony.UI
                 _shownUsePerSecond = usePerSecond;
                 _powerLabel.text = HudText.FormatPowerBalance(productionPerSecond, usePerSecond);
             }
+
+            HideMessageWhenTimeIsUp();
         }
 
         private void OnDestroy()
@@ -199,13 +227,15 @@ namespace Colony.UI
             _noPowerLabel = root.Q<Label>(NO_POWER_LABEL_NAME);
             _colonistsLabel = root.Q<Label>(COLONISTS_LABEL_NAME);
             _colonyLostLabel = root.Q<Label>(COLONY_LOST_LABEL_NAME);
+            _messageLabel = root.Q<Label>(MESSAGE_LABEL_NAME);
             return _dayLabel != null
                 && _timeLabel != null
                 && resourceListElement != null
                 && _powerLabel != null
                 && _noPowerLabel != null
                 && _colonistsLabel != null
-                && _colonyLostLabel != null;
+                && _colonyLostLabel != null
+                && _messageLabel != null;
         }
 
         private void AddResourceRow(VisualElement resourceListElement, ResourceDefinition resource)
@@ -242,14 +272,31 @@ namespace Colony.UI
             _noPowerLabel.style.display = change.IsPowered ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
+        // Loading a game announces the restored count but no ColonyLost, so the lost label is
+        // read from the population here too: a loaded colony can be lost or alive again.
         private void ShowColonistCount(ColonistCountChanged change)
         {
             _colonistsLabel.text = HudText.FormatColonists(change.ColonistCount);
+            ShowWhetherColonyIsLost();
         }
 
         private void ShowColonyLost(ColonyLost lost)
         {
-            _colonyLostLabel.style.display = DisplayStyle.Flex;
+            ShowWhetherColonyIsLost();
+        }
+
+        private void ShowWhetherColonyIsLost()
+        {
+            _colonyLostLabel.style.display = _population.IsLost ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        private void HideMessageWhenTimeIsUp()
+        {
+            if (_messageHideTime.HasValue && Time.unscaledTime >= _messageHideTime.Value)
+            {
+                _messageHideTime = null;
+                _messageLabel.style.display = DisplayStyle.None;
+            }
         }
 
         private void ShowCapacity(StorageCapacityChanged change)
