@@ -4,6 +4,7 @@ using Colony.Building;
 using Colony.Core;
 using Colony.Data;
 using Colony.Economy;
+using Colony.Population;
 using Colony.UI;
 using UnityEngine;
 
@@ -21,6 +22,7 @@ namespace Colony.Game
         [SerializeField] private GameDatabase _gameDatabase;
         [SerializeField] private StorageSettings _storageSettings;
         [SerializeField] private EnergySettings _energySettings;
+        [SerializeField] private PopulationSettings _populationSettings;
         [SerializeField] private BuildGridSettings _buildGridSettings;
         [SerializeField] private MapLayout _mapLayout;
         [SerializeField] private Camera _camera;
@@ -69,6 +71,14 @@ namespace Colony.Game
             ProductionSystem production = new ProductionSystem(storage, power, _simulation.Clock.TickSeconds);
             _simulation.AddSystem(production);
 
+            PopulationSystem population = new PopulationSystem(
+                _simulation.Calendar,
+                storage,
+                _populationSettings,
+                _simulation.EventBus);
+            // The event bus belongs to this object, so the subscription ends with it.
+            _simulation.EventBus.Subscribe<ColonyLost>(PauseWhenColonyLost);
+
             BuildGridGeometry geometry = new BuildGridGeometry(
                 _buildGridSettings.CellSizeMetres,
                 _buildGridSettings.ColumnCount,
@@ -88,7 +98,13 @@ namespace Colony.Game
             _groundFeaturesView.Initialize(_mapLayout, site);
             _placedBuildingsView.Initialize(registry, site);
             _buildingPicker.Initialize(_gameDatabase.Buildings);
-            _hud.Initialize(_simulation.Calendar, storage, _gameDatabase.Resources, power, _simulation.EventBus);
+            _hud.Initialize(
+                _simulation.Calendar,
+                storage,
+                _gameDatabase.Resources,
+                power,
+                population,
+                _simulation.EventBus);
             _factoryPanel.Initialize(registry, production, _gameDatabase.Recipes);
             _placementController.Initialize(
                 _controls,
@@ -111,6 +127,15 @@ namespace Colony.Game
             _controls?.Dispose();
         }
 
+        /// <summary>
+        /// The game is over (GDD section 15): time stops, so the "Colony lost" message on the HUD
+        /// stays over a frozen colony.
+        /// </summary>
+        private void PauseWhenColonyLost(ColonyLost lost)
+        {
+            _simulation.Clock.Pause();
+        }
+
         private bool AreReferencesAssigned()
         {
             return _simulationSettings != null
@@ -118,6 +143,7 @@ namespace Colony.Game
                 && _gameDatabase.Buildings.Count > 0
                 && _storageSettings != null
                 && _energySettings != null
+                && _populationSettings != null
                 && _buildGridSettings != null
                 && _mapLayout != null
                 && _camera != null
@@ -135,6 +161,7 @@ namespace Colony.Game
             List<string> problemList = new List<string>(_gameDatabase.Validate());
             problemList.AddRange(_storageSettings.Validate(_gameDatabase.Resources));
             problemList.AddRange(_energySettings.Validate(_gameDatabase.Resources, _storageSettings));
+            problemList.AddRange(_populationSettings.Validate(_gameDatabase.Resources));
             problemList.AddRange(_mapLayout.Validate(_gameDatabase, _buildGridSettings));
             return problemList;
         }

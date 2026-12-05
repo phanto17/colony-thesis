@@ -98,7 +98,7 @@ We describe recipes, deposits and the new building fields now, before the rules 
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 95 for this document (596 in the whole project):
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 95 for this document (639 in the whole project):
 
 - `GameDatabaseTests` (22): valid data and an empty database give no problems; each kind of resource and building mistake (empty entry, empty id including only spaces and no value, repeated resource id and building id, footprint 0 and below, cost without a resource, amount 0 and negative, resource outside the database, the same resource twice in one cost) gives exactly one problem with the right description; an amount of 1 is valid; the same id for a resource and a building is allowed; the same resource in the costs of two buildings is allowed; several mistakes at once give several descriptions.
 - `GameDatabaseDepositTests` (7): a valid deposit gives no problems; an empty entry, an empty and a repeated id, a deposit without a resource and a deposit with a resource outside the database give one problem each; two deposits of the same resource are allowed.

@@ -95,7 +95,7 @@ The panel only calls the queue's public methods (`AddOrder`, `CancelOrder`) and 
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 101 for this document (596 in the whole project). The tests move time with `Simulation.Step`. The Steel recipe in the tests takes 2 Iron and makes 1 Steel in 100 ticks.
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 101 for this document (639 in the whole project). The tests move time with `Simulation.Step`. The Steel recipe in the tests takes 2 Iron and makes 1 Steel in 100 ticks.
 
 - `ProductionQueueTests` (33): adding an order takes nothing; an order for 0 or −1 items, without a recipe or with a recipe lasting 0 or "not a number" throws; the first tick takes the inputs of one item; the tick before the end has no steel yet, and on the hundredth tick the steel is in storage and the slot is free; an order of 3 gives one steel every 100 ticks; two slots make two items at once; orders are made in the order added; a recipe shorter than a tick takes 1 tick, and 0.26 s takes 3 ticks; missing inputs take nothing and set "waiting for materials"; a later order does not jump ahead of the first; resources added later let the item start; an empty queue is not waiting for materials; full storage holds the finished item back with nothing lost, and when space frees up the item goes into storage and the next one starts on the same tick; cancelling removes the items not started, and the started one finishes; cancelling another queue's order or no order throws; capture and restore give the same queue; a state with a different number of slots, an order without a recipe or with fewer than one item, impossible ticks, or ticks in an idle slot is rejected; a restored finished item keeps waiting for space.
 - `ProductionSystemTests` (17): wrong constructor arguments; a queue with 1 and 2 slots, and one with 0 slots throws; a queue created but not added does not run; adding twice and removing one not added throws; a removed queue stops; with power production is not paused; without power progress stands still but is kept, and nothing starts; after power returns the item carries on from the same tick; with two factories the one added first gets the resources.
@@ -136,4 +136,4 @@ Manual check:
 
 **Is production in the saved game?** Yes: each factory's queue, with the progress of every slot, is saved with the factory (see 05). Turning it into a save file comes in task T08.
 
-**Why does the factory's crew change nothing?** Because there are no colonists yet. When they exist (T07), production will also check that the factory has its crew.
+**Why does the factory's crew change nothing?** Because colonists are only a number for now (see 11) and cannot be assigned to buildings yet. Once assigning exists, production will also check that the factory has its crew.

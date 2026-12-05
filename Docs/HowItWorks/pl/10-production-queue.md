@@ -95,7 +95,7 @@ Panel tylko woła publiczne metody kolejki (`AddOrder`, `CancelOrder`) i czyta j
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), 101 dla tego dokumentu (596 w całym projekcie). Testy przesuwają czas przez `Simulation.Step`. Przepis stal w testach to 2 żelaza na 1 stal w 100 tickach.
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 101 dla tego dokumentu (639 w całym projekcie). Testy przesuwają czas przez `Simulation.Step`. Przepis stal w testach to 2 żelaza na 1 stal w 100 tickach.
 
 - `ProductionQueueTests` (33): dodanie zlecenia niczego nie pobiera; zlecenie na 0 albo −1 sztuk, bez przepisu albo z przepisem o czasie 0 lub „nie liczba” rzuca wyjątek; pierwszy tick zabiera wejścia jednej sztuki; tick przed końcem nie ma jeszcze stali, a w setnym ticku stal jest w magazynie i miejsce jest wolne; zlecenie 3 sztuk daje jedną stal co 100 ticków; dwa miejsca robią dwie sztuki naraz; zlecenia są robione w kolejności dodania; przepis krótszy niż tick trwa 1 tick, a 0,26 s trwa 3 ticki; brak wejść nic nie pobiera i ustawia „czeka na materiały”; późniejsze zlecenie nie przeskakuje pierwszego; surowce dodane później pozwalają zacząć; pusta kolejka nie czeka na materiały; pełny magazyn zatrzymuje gotowy przedmiot bez strat, a gdy zwolni się miejsce, przedmiot trafia do magazynu i następny zaczyna się w tym samym ticku; anulowanie usuwa niezaczęte sztuki, a zaczęta się kończy; anulowanie cudzego albo pustego zlecenia rzuca wyjątek; zapis i odtworzenie dają tę samą kolejkę; stan z inną liczbą miejsc, zleceniem bez przepisu albo z mniej niż jedną sztuką, niemożliwymi tickami albo tickami w wolnym miejscu jest odrzucany; odtworzony gotowy przedmiot dalej czeka na miejsce.
 - `ProductionSystemTests` (17): błędne argumenty konstruktora; kolejka z 1 i 2 miejscami, a z 0 miejsc rzuca wyjątek; kolejka utworzona, ale niedodana nie działa; dodanie dwa razy i usunięcie niedodanej rzuca wyjątek; usunięta kolejka przestaje działać; z zasilaniem produkcja nie jest wstrzymana; bez zasilania postęp stoi, ale nie przepada, i nic się nie zaczyna; po powrocie zasilania przedmiot jest robiony dalej od tego samego ticka; przy dwóch fabrykach surowce dostaje ta dodana wcześniej.
@@ -136,4 +136,4 @@ Sprawdzenie ręczne:
 
 **Czy produkcja jest w zapisie gry?** Tak: kolejka każdej fabryki, z postępem każdego miejsca, zapisuje się razem z fabryką (zob. 05). Zamiana na plik zapisu powstanie w zadaniu T08.
 
-**Dlaczego załoga fabryki nic nie zmienia?** Bo nie ma jeszcze kolonistów. Gdy powstaną (T07), produkcja będzie też sprawdzać, czy fabryka ma załogę.
+**Dlaczego załoga fabryki nic nie zmienia?** Bo koloniści są na razie tylko liczbą (zob. 11) i nie da się ich jeszcze przydzielić do budynków. Gdy powstanie przydział, produkcja będzie też sprawdzać, czy fabryka ma załogę.

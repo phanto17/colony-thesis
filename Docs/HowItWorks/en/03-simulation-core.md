@@ -2,7 +2,7 @@
 
 **In one sentence:** the game's rules advance in equal small steps called ticks (ten per second of game time), driven by one clock, with a calendar that counts in-game days and a message board that lets modules react to each other.
 
-**Status:** the loop exists and is tested. It runs in the main scene (see 04). The first game rule running on it is the energy balance (see 09); the next ones (production, upkeep) are added by later tasks.
+**Status:** the loop exists and is tested. It runs in the main scene (see 04). The first game rule running on it is the energy balance (see 09), followed by production (see 10). The first daily rule, which listens to `OnDayStarted`, is colonist upkeep (see 11).
 
 ## Why we need it
 

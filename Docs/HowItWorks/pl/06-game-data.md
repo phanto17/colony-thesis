@@ -98,7 +98,7 @@ Przepisy, złoża i nowe pola budynku opisujemy już teraz, przed regułami, kt�
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), 95 dla tego dokumentu (596 w całym projekcie):
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 95 dla tego dokumentu (639 w całym projekcie):
 
 - `GameDatabaseTests` (22): poprawne dane i pusta baza nie dają problemów; każdy rodzaj błędu surowca i budynku (pusta pozycja, pusty identyfikator, w tym sam odstęp i brak wartości, powtórzony identyfikator surowca i budynku, obrys 0 i mniejszy, koszt bez surowca, ilość 0 i ujemna, surowiec spoza bazy, ten sam surowiec dwa razy w jednym koszcie) daje dokładnie jeden problem z właściwym opisem; ilość 1 jest poprawna; ten sam identyfikator surowca i budynku jest dozwolony; ten sam surowiec w kosztach dwóch budynków jest dozwolony; kilka błędów naraz daje kilka opisów.
 - `GameDatabaseDepositTests` (7): poprawne złoże nie daje problemów; pusta pozycja, pusty i powtórzony identyfikator, złoże bez surowca i złoże z surowcem spoza bazy dają po jednym problemie; dwa złoża tego samego surowca są dozwolone.

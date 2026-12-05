@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 988273e899e860e44aa7035c96e6e5d9, type: 3}
+  m_Name: PopulationSettings
+  m_EditorClassIdentifier: Colony.Data::Colony.Data.PopulationSettings
+  _foodResource: {fileID: 11400000, guid: 4932e23a1b32e7e47bd568ae549ab172, type: 2}
+  _waterResource: {fileID: 11400000, guid: 4b7d4f58f437a1b46880874e773c2196, type: 2}
+  _startingColonistCount: 10
+  _foodPerColonistPerDay: 1
+  _waterPerColonistPerDay: 1
+  _lostAtColonistCount: 0
