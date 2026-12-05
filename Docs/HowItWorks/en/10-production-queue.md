@@ -134,6 +134,6 @@ Manual check:
 
 **How does a factory know what it can make?** Every factory can make every recipe in the game database (see 06). When the laboratory starts unlocking recipes (Phase 3), this list will get shorter.
 
-**Is production in the saved game?** Yes: each factory's queue, with the progress of every slot, is saved with the factory (see 05). Turning it into a save file comes in task T08.
+**Is production in the saved game?** Yes: each factory's queue, with the progress of every slot, is saved with the factory (see 05). In the save file the recipes are written as ids, and an idle slot has an empty id (see 12).
 
 **Why does the factory's crew change nothing?** Because colonists are only a number for now (see 11) and cannot be assigned to buildings yet. Once assigning exists, production will also check that the factory has its crew.

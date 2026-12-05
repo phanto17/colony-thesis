@@ -15,6 +15,7 @@
                 <ui:Label name="colonists-label" class="hud-colonists" text="Colonists 0" picking-mode="Ignore" />
                 <ui:Label name="colony-lost-label" class="hud-colony-lost" text="Colony lost" picking-mode="Ignore" />
             </ui:VisualElement>
+            <ui:Label name="message-label" class="hud-message" text="Game saved" picking-mode="Ignore" />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

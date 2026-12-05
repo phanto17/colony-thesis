@@ -1,6 +1,6 @@
 # 08 · Interfejs gracza
 
-**W jednym zdaniu:** wszystko, co gracz widzi na ekranie poza samym światem gry (pasek przycisków wyboru budynku u dołu ekranu HUD z dniem, godziną, surowcami, energią i kolonistami w lewym górnym rogu oraz panel fabryki po prawej), jest zbudowane w UI Toolkit, w którym układ elementów opisuje plik UXML, a wygląd plik USS.
+**W jednym zdaniu:** wszystko, co gracz widzi na ekranie poza samym światem gry (pasek przycisków wyboru budynku u dołu ekranu HUD z dniem, godziną, surowcami, energią, kolonistami i krótkimi komunikatami w lewym górnym rogu oraz panel fabryki po prawej), jest zbudowane w UI Toolkit, w którym układ elementów opisuje plik UXML, a wygląd plik USS.
 
 **Stan:** prototyp. Są trzy elementy: pasek wyboru budynku, HUD i panel fabryki. HUD tylko pokazuje stan gry; przyciski pauzy i prędkości gry dojdą w zadaniu T10b.
 
@@ -32,7 +32,7 @@ Kroki 10–16 opisują HUD.
 13. **Dzień i godzina: odczyt co klatkę, nowy napis tylko przy zmianie.** Kalendarz (zob. 03) nie wysyła komunikatu co minutę gry, więc HUD w każdej klatce odczytuje z niego numer dnia (`DayIndex`) i postęp dnia (`DayProgress`, od 0 do prawie 1). To tylko odczyt dwóch liczb. Nowy napis powstaje dopiero wtedy, gdy zmieni się dzień albo pełna minuta gry. Tworzenie napisu zajmuje pamięć, więc robimy to rzadko: przy dniu trwającym 2880 sekund jedna minuta gry trwa 2 sekundy czasu rzeczywistego.
 14. **Zegar 24-godzinny.** Postęp dnia jest mnożony przez 24 godziny po 60 minut i zaokrąglany w dół do pełnej minuty: 0 to „00:00”, połowa dnia to „12:00”, ostatnia chwila dnia to „23:59”. Dzień liczymy w kodzie od 0, a gracz od 1, więc HUD dodaje jedynkę: pierwszy dzień to „Day 1”. Te obliczenia są w osobnej klasie `HudText`, która nie potrzebuje sceny, więc sprawdzają je testy Edit Mode.
 15. **HUD nie łapie kliknięć.** Wszystkie elementy HUD ignorują wskaźnik. Kontroler stawiania budynków nie pyta HUD o wskaźnik tak jak paska (krok 7), więc kliknięcie nad panelem HUD stawia albo usuwa budynek pod nim. Na razie to w porządku, bo w panelu nie ma czego kliknąć; gdy w T10b dojdą przyciski pauzy i prędkości, HUD dostanie takie samo pytanie jak pasek.
-16. **Energia i koloniści.** Pod surowcami jest wiersz bilansu energii (zob. 09), np. „Power +1.5/s · use 1/s”: ile energii wszystkie budynki produkują na sekundę (z jedną cyfrą po przecinku, bo wiatr daje ułamki) i ile zużywają. Produkcja zmienia się o wschodzie i zachodzie słońca, a na to nie ma komunikatu, więc HUD odczytuje obie liczby w każdej klatce i tworzy nowy napis tylko wtedy, gdy któraś się zmieni, tak jak przy godzinie (krok 13). Pod tym wierszem jest czerwony napis „No power”, widoczny tylko wtedy, gdy kolonia nie ma zasilania. HUD włącza go i wyłącza po komunikacie `PowerStateChanged`. Na samym dole jest wiersz „Colonists 10” (zob. 11), zmieniany po komunikacie `ColonistCountChanged`, i ukryty czerwony napis „Colony lost”, który pojawia się po komunikacie `ColonyLost`.
+16. **Energia i koloniści.** Pod surowcami jest wiersz bilansu energii (zob. 09), np. „Power +1.5/s · use 1/s”: ile energii wszystkie budynki produkują na sekundę (z jedną cyfrą po przecinku, bo wiatr daje ułamki) i ile zużywają. Produkcja zmienia się o wschodzie i zachodzie słońca, a na to nie ma komunikatu, więc HUD odczytuje obie liczby w każdej klatce i tworzy nowy napis tylko wtedy, gdy któraś się zmieni, tak jak przy godzinie (krok 13). Pod tym wierszem jest czerwony napis „No power”, widoczny tylko wtedy, gdy kolonia nie ma zasilania. HUD włącza go i wyłącza po komunikacie `PowerStateChanged`. Na samym dole jest wiersz „Colonists 10” (zob. 11), zmieniany po komunikacie `ColonistCountChanged`, i ukryty czerwony napis „Colony lost”, który pojawia się po komunikacie `ColonyLost`. Po komunikacie `ColonistCountChanged` HUD też sprawdza, czy kolonia przegrała, i chowa albo pokazuje ten napis, bo wczytanie gry wysyła tylko nową liczbę kolonistów, a nie `ColonyLost` (zob. 12). Pod spodem jest ukryty wiersz komunikatu: po szybkim zapisie (F5) albo wczytaniu (F9) `GameBootstrap` wywołuje `ShowMessage`, a HUD na 4 sekundy pokazuje „Game saved”, „Game loaded” albo powód błędu. Długi komunikat zawija się do kolejnej linii, zamiast poszerzać panel. Czas mierzy zegar Unity bez skalowania, więc komunikat znika także w czasie pauzy.
 
 Kroki 17–20 opisują panel fabryki. Co panel pokazuje i jak działa sama kolejka, opisuje dokument 10.
 
@@ -52,12 +52,12 @@ Kroki 17–20 opisują panel fabryki. Co panel pokazuje i jak działa sama kolej
 | `ColonyRuntimeTheme.tss` | Motyw: dołącza domyślny wygląd kontrolek Unity. |
 | `UIDocument` (komponent Unity) | Na obiekcie `Game UI`: buduje drzewo elementów z UXML i rysuje je na ekranie. |
 | `BuildingPlacementController` (w `Colony.Game`) | Pamięta wybrany budynek; nasłuchuje paska i mówi mu, co podświetlić (zob. 05). |
-| `HudView` (w `Colony.UI`) | HUD: tworzy wiersze surowców, słucha `StoredAmountChanged`, `StorageCapacityChanged` i `PowerStateChanged`, co klatkę odczytuje kalendarz i bilans energii i zmienia napisy tylko przy zmianie. |
-| `HudText` (w `Colony.UI`) | Zamienia liczby na napisy HUD: dzień liczony od 1, godzina z postępu dnia, „ilość / pojemność”, produkcja i zużycie energii, liczba kolonistów. Nie potrzebuje sceny, więc ma testy Edit Mode. |
+| `HudView` (w `Colony.UI`) | HUD: tworzy wiersze surowców, słucha `StoredAmountChanged`, `StorageCapacityChanged` i `PowerStateChanged`, co klatkę odczytuje kalendarz i bilans energii i zmienia napisy tylko przy zmianie; `ShowMessage` pokazuje komunikat na 4 sekundy. |
+| `HudText` (w `Colony.UI`) | Zamienia liczby na napisy HUD: dzień liczony od 1, godzina z postępu dnia, „ilość / pojemność”, produkcja i zużycie energii, liczba kolonistów, komunikaty o zapisie i wczytaniu gry. Nie potrzebuje sceny, więc ma testy Edit Mode. |
 | `FactoryPanelView` (w `Colony.UI`) | Panel fabryki: tworzy przyciski przepisów, otwiera się dla jednej fabryki (`Open`), zamyka (`Close`), dodaje i anuluje zlecenia przez publiczne metody kolejki, co klatkę odczytuje kolejkę i zmienia napisy tylko przy zmianie, odpowiada, czy wskaźnik jest nad panelem (`IsPointerOverPanel`). |
 | `FactoryPanelText` (w `Colony.UI`) | Zamienia stan kolejki na napisy panelu: tytuł z poziomem, przepis („2 Iron → 1 Steel · 10 s”), miejsce produkcji, zlecenie, ostrzeżenie. Ma testy Edit Mode. |
 | `FactoryPanel.uxml`, `FactoryPanel.uss` | Układ i wygląd panelu fabryki po prawej stronie ekranu. |
-| `Hud.uxml`, `Hud.uss` | Układ i wygląd HUD: panel w lewym górnym rogu, w nim dzień i godzina, pod nimi pusta lista na wiersze surowców, pod nimi wiersz energii i ukryty napis „No power”, a na dole wiersz kolonistów i ukryty napis „Colony lost”. |
+| `Hud.uxml`, `Hud.uss` | Układ i wygląd HUD: panel w lewym górnym rogu, w nim dzień i godzina, pod nimi pusta lista na wiersze surowców, pod nimi wiersz energii i ukryty napis „No power”, pod nimi wiersz kolonistów i ukryty napis „Colony lost”, a na dole ukryty wiersz komunikatu. |
 
 Assembly `Colony.UI` widzi dane i reguły gry (np. `BuildingDefinition`, `GlobalStorage`), ale nie widzi `Colony.Game`. To `Colony.Game` zna pasek, HUD i panel fabryki i łączy je z resztą, a nie odwrotnie. Pasek może tylko zgłosić, co kliknął gracz. HUD dostaje magazyn i kalendarz, ale tylko z nich czyta. Panel fabryki zmienia kolejkę, ale tylko przez jej publiczne metody, które same pilnują reguł.
 
@@ -99,7 +99,7 @@ Dla HUD:
 
 ## Skąd wiemy, że działa
 
-Pasek i `HudView` to warstwa prezentacji, więc sprawdza się je ręcznie. Napisy HUD (`HudText`) mają 29 testów Edit Mode w `HudTextTests`: pierwszy dzień to „Day 1”, północ, południe i ostatnia minuta dnia, zaokrąglanie w dół, zera z przodu („06:05”), ilość powyżej pojemności po wczytaniu gry, wiersz energii z całą i ułamkową produkcją oraz zerami, wiersz kolonistów (10, 1 i 0), a także błędne wartości (ujemny dzień, postęp spoza dnia, minuta spoza doby, ujemna produkcja albo niebędąca liczbą, ujemne zużycie, ujemna liczba kolonistów). Napisy panelu fabryki (`FactoryPanelText`) mają 18 testów w `FactoryPanelTextTests`: tytuł z poziomem, przepis z jednym i z kilkoma wejściami, czas z ułamkiem sekundy, brak przepisu, każdy stan miejsca produkcji, procent zaokrąglany w dół (także przy 0 potrzebnych ticków), zlecenie oraz ostrzeżenie, w którym brak zasilania ma pierwszeństwo przed brakiem materiałów. Wszystkie 639 testów projektu przechodzą.
+Pasek i `HudView` to warstwa prezentacji, więc sprawdza się je ręcznie. Napisy HUD (`HudText`) mają 33 testy Edit Mode w `HudTextTests`: pierwszy dzień to „Day 1”, północ, południe i ostatnia minuta dnia, zaokrąglanie w dół, zera z przodu („06:05”), ilość powyżej pojemności po wczytaniu gry, wiersz energii z całą i ułamkową produkcją oraz zerami, wiersz kolonistów (10, 1 i 0), komunikaty „Could not save: …” i „Could not load: …”, a także błędne wartości (ujemny dzień, postęp spoza dnia, minuta spoza doby, ujemna produkcja albo niebędąca liczbą, ujemne zużycie, ujemna liczba kolonistów, brak powodu błędu). Napisy panelu fabryki (`FactoryPanelText`) mają 18 testów w `FactoryPanelTextTests`: tytuł z poziomem, przepis z jednym i z kilkoma wejściami, czas z ułamkiem sekundy, brak przepisu, każdy stan miejsca produkcji, procent zaokrąglany w dół (także przy 0 potrzebnych ticków), zlecenie oraz ostrzeżenie, w którym brak zasilania ma pierwszeństwo przed brakiem materiałów. Wszystkie 695 testów projektu przechodzą.
 
 Pasek:
 
@@ -120,9 +120,11 @@ HUD:
 12. Kliknij lewym przyciskiem nad panelem HUD: budynek staje pod panelem (zob. krok 15 w „Jak to działa”). To znane ograniczenie do zadania T10b.
 13. Postaw budynek mieszkalny, a potem turbinę wiatrową: wiersz energii zmienia się na „use 1/s”, po około sekundzie pojawia się „No power”, a po postawieniu turbiny wiersz pokazuje „+1.5/s” i napis znika (szczegóły w 09).
 
+14. Wciśnij F5: pod kolonistami pojawia się „Game saved” i znika po 4 sekundach. Pełne kroki sprawdzenia zapisu i wczytania są w 12.
+
 Panel fabryki:
 
-14. Postaw fabrykę (klawisz 3) i kliknij lewym przyciskiem jej podstawę: po prawej otwiera się panel „Factory · level 1”. Kliknięcie w panel nie stawia budynku za nim. Przycisk „×” zamyka panel. Pełne kroki sprawdzenia kolejki są w 10.
+15. Postaw fabrykę (klawisz 3) i kliknij lewym przyciskiem jej podstawę: po prawej otwiera się panel „Factory · level 1”. Kliknięcie w panel nie stawia budynku za nim. Przycisk „×” zamyka panel. Pełne kroki sprawdzenia kolejki są w 10.
 
 ## Pytania, które mogą paść
 

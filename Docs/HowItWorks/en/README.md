@@ -29,8 +29,9 @@ Each document answers the same questions, in this order:
 | 09 | [Energy balance](09-energy-balance.md) | Energy production and use every tick, surplus into storage and deficit from storage, colony-wide loss of power and the restart amount, solar panels by day, turbines by wind strength, energy pieces instead of fractions |
 | 10 | [Production queue](10-production-queue.md) | Each factory's queue of orders, production slots by level, inputs taken when an item starts, time in ticks, strict order, waiting for storage space, paused without power, the factory panel, state for saving |
 | 11 | [Colonists, food and water](11-colonists-food-and-water.md) | The number of colonists, daily upkeep when a day starts, the food budget from food and water, starvation, losing the colony and the pause, the colonists line in the HUD, save state |
+| 12 | [Saving and loading](12-saving-and-loading.md) | Quick save (F5) and quick load (F9), the colony snapshot, ids instead of Unity assets, a JSON file with a format version, writing through a temporary file, the order in which systems are restored, load rollback, the message in the HUD |
 
-New documents are added as systems are built (saving, residential buildings and summoning colonists, weather, dome, grass, raids, expeditions, tutorial).
+New documents are added as systems are built (residential buildings and summoning colonists, weather, dome, grass, raids, expeditions, tutorial).
 
 ## Glossary
 
@@ -43,6 +44,7 @@ New documents are added as systems are built (saving, residential buildings and 
 | Capacity bonus | The amount by which a standing building raises the storage capacity for every item. The silo has one (200, a placeholder value); other buildings have 0. When the building goes, the bonus goes too. In code: `ItemCapacityBonus`. |
 | Colonist | An inhabitant of the colony. For now colonists are only a number that the population system remembers; each one eats and drinks a daily share. In code: colonist, `PopulationSystem.ColonistCount`. |
 | Colony lost | The end of the game when starvation leaves as many colonists as the number in the data or fewer (placeholder 0, meaning "nobody is left"). The HUD then shows "Colony lost" and time stops. In code: `ColonyLost`, `IsLost`. |
+| Colony snapshot | The state of the whole colony at one moment: the number of ticks and the save states of all systems (storage, buildings, power, colonists). It is made when saving and restored when loading. In code: `ColonySnapshot`. |
 | Commit | A saved snapshot of changes in git, with a message describing them. |
 | Crew | The number of colonists that must be assigned to a building for it to work (GDD, section 6). In code: `CrewRequired`. |
 | Damping | Smoothing of the camera's movement: instead of jumping to a new place, the camera reaches it smoothly within a fraction of a second. |
@@ -57,16 +59,19 @@ New documents are added as systems are built (saving, residential buildings and 
 | Focus point | An invisible point on the build level that the camera looks at. The player moves it with W, A, S, D, and the camera follows it. In the scene: the `Camera Focus` object. |
 | Food budget | The number of colonists that the stock in storage can feed and serve water to at the start of a day: the smallest of three numbers (colonists alive, how many the food can feed, how many the water can serve). Colonists outside the budget die that day. |
 | Footprint | The rectangle of grid cells a building covers, for example 2 × 2. |
+| Format version | A number at the start of the save file that says which layout the file was written in (now 1). The game reads only files of its own version and rejects others with an explanation. In code: `SaveFile.CURRENT_FORMAT_VERSION`. |
 | Frame | One picture drawn on the screen. Frames take a varying amount of time; ticks do not. |
 | Game database | One data file listing every resource, deposit, recipe and building in the game. Before the game starts, it checks that the data is complete and consistent. In code: `GameDatabase`. |
 | Game hour | One twenty-fourth of an in-game day. It exists only on the screen (the clock in the HUD); the game rules count ticks. With the current day length it lasts 2 minutes of real time. |
 | Game speed | How many times faster than normal the rules run. It changes how many ticks run per real second, not what a tick does. |
 | Global storage | One shared pool of all the colony's resources, with no transport between buildings. In code: `GlobalStorage`. |
 | Grid cell | One square of the invisible building grid (10 m × 10 m). |
-| HUD | A fixed panel over the game picture with the most important information: the day, the hour, the resources in storage, the energy balance (with a "No power" label while the colony has no power) and the number of colonists (with a "Colony lost" label after the loss). For now it only shows them. In code: `HudView`. |
+| HUD | A fixed panel over the game picture with the most important information: the day, the hour, the resources in storage, the energy balance (with a "No power" label while the colony has no power) and the number of colonists (with a "Colony lost" label after the loss), and for a few seconds after saving or loading a short message. For now it only shows them. In code: `HudView`. |
 | Id | A short, fixed piece of text naming a resource, deposit, recipe or building in the data and in save files, e.g. `iron`. The player never sees it. |
 | In-game day | A fixed number of ticks (28 800, which is 48 minutes of play at normal speed; to be confirmed). Daily rules run when a new one starts. |
+| JSON | A simple text format for storing data: field names in quotes, values after a colon, lists in square brackets. Both a computer and a person can read it. The save file is in this format. |
 | LFS | Git Large File Storage: keeps big binary files (models, textures, audio) outside normal git history. |
+| Load rollback | Putting back the colony from before the load when one of the systems refuses its part of the save. Thanks to it a load either succeeds completely or changes nothing. In code: `ColonySaver.Apply`. |
 | Map layout | A data file that says where on the grid obstacles and deposits lie (rectangles of cells). Laid out by hand in the Inspector. In code: `MapLayout`. |
 | Mining drill | A building that extracts a resource from the deposit it stands on (GDD, section 3). |
 | Obstacle | Grid cells no building may stand on, for example a rock. They are in the map layout and show as dark grey boxes in the game. |
@@ -78,14 +83,17 @@ New documents are added as systems are built (saving, residential buildings and 
 | Production queue | One factory's list of orders, in the order they were added, together with the production slots where items are made. Every factory has its own. In code: `ProductionQueue`. |
 | Production slot | A place in a factory where one item is made at a time. A level 1 factory has one, a level 2 factory two. A slot is free, making an item, or holding a finished item that has no room in storage yet. In code: `ProductionSlot`. |
 | Pull request | A request to merge a branch into `main`, where changes are reviewed first. |
+| Quick save and quick load | Saving the colony to one file with one key (F5) and loading it back with another (F9), without a menu. A new save replaces the previous one. |
 | Ray | An imaginary straight line from the camera through the mouse pointer, used to find what the player points at. |
 | Recipe | A description of one item the factory can make: what it takes from storage (inputs), what it puts into storage (outputs) and how many game seconds it takes. In code: `RecipeDefinition`. |
 | Resource | Anything the colony keeps in storage: items (e.g. Iron, Steel), food, water and energy. |
 | Resource category | The kind of resource: items, food, water or energy. Rules for a whole kind use it, e.g. a silo raises the capacity of every item. |
 | Restart amount | The amount of energy in storage at which a colony without power gets it back (placeholder 50). It keeps power from flickering on and off. In code: `RestartEnergyAmount`. |
+| Save file | A JSON text file on the player's disk that holds the saved colony (`colony-save.json`). Resources, buildings and recipes are written in it as ids. In code: `SaveFile`, `SaveFileStore`. |
 | Save state | A copy of one system's data at one moment, from which the system can be put back when a game is loaded, e.g. the list of placed buildings or the contents of storage. Restoring checks the whole state first and changes nothing on an error. In code: classes ending in `State`, e.g. `BuildingRegistryState`, and the methods `CaptureState` and `Restore`. |
 | Scene | A Unity file holding the objects of one place in the game (camera, light, ground, game objects). Our game has one main scene, `Main.unity`. |
 | ScriptableObject | A Unity asset that stores data (e.g. a building's cost) editable in the Inspector. |
+| Serialization | Turning data in the game's memory into text (or another written form) that can be kept in a file, and turning the text back into data. For us, `JsonUtility`, a tool built into Unity, does it. |
 | Simulation | The part of the code that holds the game rules and state, independent of what is drawn on screen. |
 | Snapping | Moving a pointed position to the nearest allowed one, here to whole grid cells. |
 | Solar panel | A building that produces energy only in daytime, from sunrise to sunset (GDD, section 10). |

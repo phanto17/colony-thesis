@@ -88,3 +88,17 @@
     -unity-font-style: bold;
     color: rgb(240, 90, 80);
 }
+
+/* Shown for a few seconds after a quick save or load; HudView switches it on and off.
+   Long failure messages wrap instead of widening the panel. */
+.hud-message {
+    display: none;
+    max-width: 320px;
+    padding-top: 6px;
+    margin-top: 6px;
+    border-top-width: 1px;
+    border-top-color: rgb(70, 80, 96);
+    font-size: 14px;
+    white-space: normal;
+    color: rgb(230, 235, 240);
+}

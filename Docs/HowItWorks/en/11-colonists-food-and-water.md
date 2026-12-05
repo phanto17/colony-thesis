@@ -26,7 +26,7 @@ We need one place that:
 7. **Losing the colony.** After eating, the system checks whether at most as many colonists are alive as the lost-at number in the data (placeholder 0, meaning "nobody is left"). If so, the colony is lost: `IsLost` becomes true, and from then on upkeep stops. Nothing is eaten and nobody else dies, even if food appears in storage again.
 8. **Messages.** Every upkeep sends a `DailyUpkeepDone` message over the event bus (see 03): which day, how many colonists ate and how many died. When someone died, `ColonistCountChanged` with the new number goes too. When the colony is lost, one `ColonyLost` message goes.
 9. **What the player sees.** The HUD (see 08) has a "Colonists 10" line below the energy line, updated on the `ColonistCountChanged` message. On the `ColonyLost` message a red "Colony lost" label appears. `GameBootstrap` receives the same message and pauses the simulation clock (see 03). Time stops, so the label stays over a frozen colony. There are no pause and speed buttons yet (task T10b), so the player cannot switch the pause off.
-10. **Save state.** `CaptureState()` returns the number of colonists and whether the colony is lost. `Restore(state)` puts them back and sends `ColonistCountChanged`, so the HUD shows the loaded number. It rejects a negative number of colonists as an error and then changes nothing. Loading does not run upkeep for days that have already passed (see 03). Turning this state into a save file comes in task T08.
+10. **Save state.** `CaptureState()` returns the number of colonists and whether the colony is lost. `Restore(state)` puts them back and sends `ColonistCountChanged`, so the HUD shows the loaded number. It rejects a negative number of colonists as an error and then changes nothing. Loading does not run upkeep for days that have already passed (see 03). Both fields go into the save file (see 12).
 
 ### Example with the placeholder values
 
@@ -124,6 +124,6 @@ Checking by hand:
 
 **Where are residential buildings and summoning?** Those are separate tasks. For now the number of colonists can only go down. Residential building capacity, summoning from the mothership for a fee and assigning to buildings (crew, see 06) come later.
 
-**What happens to colonists after loading a game?** The number of colonists and the loss come back with `Restore`, and food and water with storage (see 07). Upkeep for days that already passed is not counted a second time. Turning this data into a save file comes in task T08.
+**What happens to colonists after loading a game?** The number of colonists and the loss come back with `Restore`, and food and water with storage (see 07). Upkeep for days that already passed is not counted a second time. If the loaded colony is lost, time stays stopped and the HUD shows "Colony lost"; if it is alive, time runs (see 12).
 
 **Where does a designer change the share or the starting number?** In `Assets/_Project/Data/PopulationSettings.asset`, in the Inspector. The change needs no programmer.

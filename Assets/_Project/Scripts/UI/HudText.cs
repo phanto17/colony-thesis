@@ -12,12 +12,16 @@ namespace Colony.UI
         public const int HOURS_PER_DAY = 24;
         public const int MINUTES_PER_HOUR = 60;
         public const int MINUTES_PER_DAY = HOURS_PER_DAY * MINUTES_PER_HOUR;
+        public const string GAME_SAVED_MESSAGE = "Game saved";
+        public const string GAME_LOADED_MESSAGE = "Game loaded";
 
         private const string DAY_FORMAT = "Day {0}";
         private const string TIME_FORMAT = "{0:00}:{1:00}";
         private const string STORED_AMOUNT_FORMAT = "{0} / {1}";
         private const string POWER_BALANCE_FORMAT = "Power +{0:0.0}/s \u00b7 use {1}/s";
         private const string COLONISTS_FORMAT = "Colonists {0}";
+        private const string SAVE_FAILED_FORMAT = "Could not save: {0}";
+        private const string LOAD_FAILED_FORMAT = "Could not load: {0}";
 
         /// <summary>
         /// The day as players count it: "Day 1" during the first day. The calendar counts
@@ -109,6 +113,28 @@ namespace Colony.UI
             }
 
             return string.Format(CultureInfo.InvariantCulture, COLONISTS_FORMAT, colonistCount);
+        }
+
+        /// <summary>Why a quick save failed, for example "Could not save: the disk is full".</summary>
+        public static string FormatSaveFailed(string reason)
+        {
+            return FormatFailure(SAVE_FAILED_FORMAT, reason);
+        }
+
+        /// <summary>Why a quick load failed; the game that was running goes on.</summary>
+        public static string FormatLoadFailed(string reason)
+        {
+            return FormatFailure(LOAD_FAILED_FORMAT, reason);
+        }
+
+        private static string FormatFailure(string format, string reason)
+        {
+            if (reason == null)
+            {
+                throw new ArgumentNullException(nameof(reason));
+            }
+
+            return string.Format(CultureInfo.InvariantCulture, format, reason);
         }
     }
 }
