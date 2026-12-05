@@ -1,0 +1,131 @@
+using Colony.Building;
+using Colony.Data;
+using Colony.Economy;
+using Colony.Persistence;
+using NUnit.Framework;
+
+namespace Colony.Tests.Persistence
+{
+    /// <summary>
+    /// The colony written as JSON text and read back through <see cref="SaveFileConverter"/>:
+    /// everything survives the text, including what JsonUtility cannot write directly (a
+    /// building with no queue, an idle slot), and text that is not a save file of this version
+    /// is rejected.
+    /// </summary>
+    public sealed class SaveFileJsonTests
+    {
+        private SaveTestDefinitions _definitions;
+        private SaveFileConverter _converter;
+
+        [SetUp]
+        public void CreateConverter()
+        {
+            _definitions = new SaveTestDefinitions();
+            _converter = new SaveFileConverter(_definitions.Database);
+        }
+
+        [TearDown]
+        public void DestroyDefinitions()
+        {
+            _definitions.DestroyAll();
+        }
+
+        // Through the text
+
+        [Test]
+        public void FromJson_TextFromToJson_KeepsTickCountPowerAndColonists()
+        {
+            ColonySnapshot restored = ThroughText(SaveTestSnapshots.Create(_definitions));
+
+            Assert.That(restored.TickCount, Is.EqualTo(SaveTestSnapshots.TICK_COUNT));
+            Assert.That(restored.Power.IsPowered, Is.True);
+            Assert.That(restored.Power.PendingEnergyPieces, Is.EqualTo(SaveTestSnapshots.PENDING_ENERGY_PIECES));
+            Assert.That(restored.Population.ColonistCount, Is.EqualTo(SaveTestSnapshots.COLONIST_COUNT));
+        }
+
+        [Test]
+        public void FromJson_TextFromToJson_KeepsStoredAmounts()
+        {
+            ColonySnapshot restored = ThroughText(SaveTestSnapshots.Create(_definitions));
+
+            Assert.That(restored.Storage.StoredAmounts.Count, Is.EqualTo(2));
+            Assert.That(restored.Storage.StoredAmounts[0].Resource, Is.SameAs(_definitions.Iron));
+            Assert.That(restored.Storage.StoredAmounts[0].Amount, Is.EqualTo(SaveTestSnapshots.IRON_AMOUNT));
+        }
+
+        [Test]
+        public void FromJson_TextFromToJson_KeepsBuildingsAndQueue()
+        {
+            ColonySnapshot restored = ThroughText(SaveTestSnapshots.Create(_definitions));
+
+            PlacedBuildingState factory = restored.Buildings.PlacedBuildings[0];
+            Assert.That(factory.Definition, Is.SameAs(_definitions.Factory));
+            Assert.That(factory.Origin, Is.EqualTo(SaveTestSnapshots.FACTORY_CELL));
+            Assert.That(factory.Level, Is.EqualTo(BuildingDefinition.MAX_LEVEL));
+            Assert.That(factory.Production.Orders[0].ItemsLeftToStart, Is.EqualTo(SaveTestSnapshots.ORDER_ITEMS));
+            Assert.That(factory.Production.Slots[0].TicksDone, Is.EqualTo(SaveTestSnapshots.SLOT_TICKS_DONE));
+        }
+
+        [Test]
+        public void FromJson_BuildingWithoutQueue_HasNoQueue()
+        {
+            ColonySnapshot restored = ThroughText(SaveTestSnapshots.Create(_definitions));
+
+            Assert.That(restored.Buildings.PlacedBuildings[1].Production, Is.Null);
+        }
+
+        [Test]
+        public void FromJson_IdleSlot_StaysIdle()
+        {
+            ColonySnapshot restored = ThroughText(SaveTestSnapshots.Create(_definitions));
+
+            ProductionSlotState idleSlot = restored.Buildings.PlacedBuildings[0].Production.Slots[1];
+            Assert.That(idleSlot.Recipe, Is.Null);
+        }
+
+        // Text that is not a save file of this version
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("   ")]
+        public void FromJson_NoText_ThrowsSaveFileException(string json)
+        {
+            Assert.Throws<SaveFileException>(() => _converter.FromJson(json));
+        }
+
+        [Test]
+        public void FromJson_NotJson_ThrowsSaveFileException()
+        {
+            Assert.Throws<SaveFileException>(() => _converter.FromJson("this is not a saved game"));
+        }
+
+        [Test]
+        public void FromJson_EmptyObject_ThrowsSaveFileException()
+        {
+            Assert.Throws<SaveFileException>(() => _converter.FromJson("{}"));
+        }
+
+        [Test]
+        public void FromJson_OtherFormatVersion_ThrowsSaveFileExceptionNamingBothVersions()
+        {
+            int nextVersion = SaveFile.CURRENT_FORMAT_VERSION + 1;
+            string json = SaveFileJson.ToJson(new SaveFile(
+                nextVersion,
+                tickCount: 0,
+                new SavedResourceAmount[0],
+                new SavedBuilding[0],
+                new SavedPower(isPowered: true, pendingEnergyPieces: 0),
+                new SavedPopulation(colonistCount: 1, isLost: false)));
+
+            SaveFileException exception = Assert.Throws<SaveFileException>(() => _converter.FromJson(json));
+            Assert.That(
+                exception.Message,
+                Does.Contain(nextVersion.ToString()).And.Contain(SaveFile.CURRENT_FORMAT_VERSION.ToString()));
+        }
+
+        private ColonySnapshot ThroughText(ColonySnapshot snapshot)
+        {
+            return _converter.FromJson(_converter.ToJson(snapshot));
+        }
+    }
+}
