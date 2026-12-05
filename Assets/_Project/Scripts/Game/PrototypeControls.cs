@@ -6,7 +6,8 @@ namespace Colony.Game
 {
     /// <summary>
     /// The player's controls in the prototype, read through the Input System:
-    /// camera pan and zoom, the pointer, placing and removing a building and picking which one.
+    /// camera pan and zoom, the pointer, placing and removing a building, picking which one,
+    /// and quick save and quick load.
     /// </summary>
     public sealed class PrototypeControls : IDisposable
     {
@@ -14,6 +15,8 @@ namespace Colony.Game
         private const string PLACE_BINDING = "<Mouse>/leftButton";
         private const string REMOVE_BINDING = "<Mouse>/rightButton";
         private const string ZOOM_BINDING = "<Mouse>/scroll/y";
+        private const string QUICK_SAVE_BINDING = "<Keyboard>/f5";
+        private const string QUICK_LOAD_BINDING = "<Keyboard>/f9";
         private const string TWO_AXIS_COMPOSITE = "2DVector";
         private const string COMPOSITE_UP = "Up";
         private const string COMPOSITE_DOWN = "Down";
@@ -38,6 +41,8 @@ namespace Colony.Game
         private readonly InputAction _removeAction;
         private readonly InputAction _zoomAction;
         private readonly InputAction _panAction;
+        private readonly InputAction _quickSaveAction;
+        private readonly InputAction _quickLoadAction;
         private readonly InputAction[] _pickBuildingActionArray;
 
         public PrototypeControls()
@@ -59,6 +64,14 @@ namespace Colony.Game
                 InputActionType.PassThrough,
                 ZOOM_BINDING);
             _panAction = CreatePanAction();
+            _quickSaveAction = new InputAction(
+                nameof(WasQuickSavePressedThisFrame),
+                InputActionType.Button,
+                QUICK_SAVE_BINDING);
+            _quickLoadAction = new InputAction(
+                nameof(WasQuickLoadPressedThisFrame),
+                InputActionType.Button,
+                QUICK_LOAD_BINDING);
             _pickBuildingActionArray = CreatePickBuildingActions();
         }
 
@@ -68,6 +81,10 @@ namespace Colony.Game
         public bool WasPlacePressedThisFrame => _placeAction.WasPressedThisFrame();
 
         public bool WasRemovePressedThisFrame => _removeAction.WasPressedThisFrame();
+
+        public bool WasQuickSavePressedThisFrame => _quickSaveAction.WasPressedThisFrame();
+
+        public bool WasQuickLoadPressedThisFrame => _quickLoadAction.WasPressedThisFrame();
 
         /// <summary>Requested camera movement: X is right, Y is forward, each from -1 to 1.</summary>
         public Vector2 Pan => _panAction.ReadValue<Vector2>();
@@ -102,6 +119,8 @@ namespace Colony.Game
             _removeAction.Enable();
             _zoomAction.Enable();
             _panAction.Enable();
+            _quickSaveAction.Enable();
+            _quickLoadAction.Enable();
             for (int i = 0; i < _pickBuildingActionArray.Length; i++)
             {
                 _pickBuildingActionArray[i].Enable();
@@ -115,6 +134,8 @@ namespace Colony.Game
             _removeAction.Dispose();
             _zoomAction.Dispose();
             _panAction.Dispose();
+            _quickSaveAction.Dispose();
+            _quickLoadAction.Dispose();
             for (int i = 0; i < _pickBuildingActionArray.Length; i++)
             {
                 _pickBuildingActionArray[i].Dispose();

@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Colony.Building;
 using Colony.Core;
 using Colony.Data;
 using Colony.Economy;
+using Colony.Persistence;
 using Colony.Population;
 using Colony.UI;
 using UnityEngine;
@@ -17,6 +19,7 @@ namespace Colony.Game
     public sealed class GameBootstrap : MonoBehaviour
     {
         private const float HALF = 0.5f;
+        private const string QUICK_SAVE_FILE_NAME = "colony-save.json";
 
         [SerializeField] private SimulationSettings _simulationSettings;
         [SerializeField] private GameDatabase _gameDatabase;
@@ -36,6 +39,10 @@ namespace Colony.Game
 
         private PrototypeControls _controls;
         private Simulation _simulation;
+        private PopulationSystem _population;
+        private ColonySaver _saver;
+        private SaveFileConverter _saveFileConverter;
+        private SaveFileStore _saveFileStore;
 
         private void Awake()
         {
@@ -71,7 +78,7 @@ namespace Colony.Game
             ProductionSystem production = new ProductionSystem(storage, power, _simulation.Clock.TickSeconds);
             _simulation.AddSystem(production);
 
-            PopulationSystem population = new PopulationSystem(
+            _population = new PopulationSystem(
                 _simulation.Calendar,
                 storage,
                 _populationSettings,
@@ -91,6 +98,10 @@ namespace Colony.Game
             BuildingRegistry registry = new BuildingRegistry(grid, storage, power, production);
             BuildSite site = new BuildSite(_camera, geometry, _buildGridSettings.BuildLevelHeightMetres);
 
+            _saver = new ColonySaver(_simulation, registry, storage, power, _population);
+            _saveFileConverter = new SaveFileConverter(_gameDatabase);
+            _saveFileStore = new SaveFileStore(Path.Combine(Application.persistentDataPath, QUICK_SAVE_FILE_NAME));
+
             _controls = new PrototypeControls();
             _controls.Enable();
 
@@ -103,7 +114,7 @@ namespace Colony.Game
                 storage,
                 _gameDatabase.Resources,
                 power,
-                population,
+                _population,
                 _simulation.EventBus);
             _factoryPanel.Initialize(registry, production, _gameDatabase.Recipes);
             _placementController.Initialize(
@@ -117,9 +128,24 @@ namespace Colony.Game
 
         private void Update()
         {
+            // Null when Awake stopped early.
+            if (_simulation == null)
+            {
+                return;
+            }
+
+            if (_controls.WasQuickSavePressedThisFrame)
+            {
+                QuickSave();
+            }
+            else if (_controls.WasQuickLoadPressedThisFrame)
+            {
+                QuickLoad();
+            }
+
             // Unscaled time: the simulation has its own pause and speed, so Unity's time
-            // scale must not change it a second time. Null when Awake stopped early.
-            _simulation?.Update(Time.unscaledDeltaTime);
+            // scale must not change it a second time.
+            _simulation.Update(Time.unscaledDeltaTime);
         }
 
         private void OnDestroy()
@@ -134,6 +160,53 @@ namespace Colony.Game
         private void PauseWhenColonyLost(ColonyLost lost)
         {
             _simulation.Clock.Pause();
+        }
+
+        private void QuickSave()
+        {
+            try
+            {
+                _saveFileStore.Write(_saveFileConverter.ToJson(_saver.Capture()));
+            }
+            catch (SaveFileException exception)
+            {
+                _hud.ShowMessage(HudText.FormatSaveFailed(exception.Message));
+                Debug.LogWarning($"{nameof(GameBootstrap)}: {exception.Message}", this);
+                return;
+            }
+
+            _hud.ShowMessage(HudText.GAME_SAVED_MESSAGE);
+        }
+
+        /// <summary>
+        /// Replaces the colony with the quick save. If the save cannot be used, the game that
+        /// was running goes on unchanged and the HUD says why.
+        /// </summary>
+        private void QuickLoad()
+        {
+            try
+            {
+                _saver.Apply(_saveFileConverter.FromJson(_saveFileStore.Read()));
+            }
+            catch (SaveFileException exception)
+            {
+                _hud.ShowMessage(HudText.FormatLoadFailed(exception.Message));
+                Debug.LogWarning($"{nameof(GameBootstrap)}: {exception.Message}", this);
+                return;
+            }
+
+            // Pause and speed are not saved. A lost colony stays frozen under "Colony lost";
+            // any other colony runs, even when the game before the load had stopped.
+            if (_population.IsLost)
+            {
+                _simulation.Clock.Pause();
+            }
+            else
+            {
+                _simulation.Clock.Resume();
+            }
+
+            _hud.ShowMessage(HudText.GAME_LOADED_MESSAGE);
         }
 
         private bool AreReferencesAssigned()
