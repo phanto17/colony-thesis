@@ -126,6 +126,6 @@ Sprawdzenie ręczne:
 
 **Dlaczego bilans jest systemem tickowanym, a magazyn nie?** Bo energia zmienia się z każdą chwilą, nawet gdy gracz nic nie robi. Magazyn sam z siebie nic nie robi w czasie; zmieniają go inne systemy, a bilans energii jest jednym z nich.
 
-**Co się stanie z energią po wczytaniu gry?** Ilość energii wraca z magazynem (zob. 07), stan zasilania i reszta cząstek z bilansem, a sumy zużycia i produkcji z budynkami (zob. 05). Zamiana tych danych na plik zapisu powstanie w zadaniu T08.
+**Co się stanie z energią po wczytaniu gry?** Ilość energii wraca z magazynem (zob. 07), stan zasilania i reszta cząstek z bilansem, a sumy zużycia i produkcji z budynkami (zob. 05). Dlatego przy wczytaniu budynki są odtwarzane przed zasilaniem (zob. 12).
 
 **Gdzie projektant zmieni moc panelu albo zużycie fabryki?** W pliku danego budynku w `Assets/_Project/Data/Buildings/`, w grupie pól „Crew and energy” (zob. 06). Godziny słońca, wiatr i próg są w `EnergySettings.asset`.

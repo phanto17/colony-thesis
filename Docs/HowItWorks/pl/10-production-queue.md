@@ -134,6 +134,6 @@ Sprawdzenie ręczne:
 
 **Skąd fabryka wie, co może robić?** Każda fabryka może robić każdy przepis z bazy danych gry (zob. 06). Gdy laboratorium zacznie odblokowywać przepisy (faza 3), ta lista będzie krótsza.
 
-**Czy produkcja jest w zapisie gry?** Tak: kolejka każdej fabryki, z postępem każdego miejsca, zapisuje się razem z fabryką (zob. 05). Zamiana na plik zapisu powstanie w zadaniu T08.
+**Czy produkcja jest w zapisie gry?** Tak: kolejka każdej fabryki, z postępem każdego miejsca, zapisuje się razem z fabryką (zob. 05). W pliku zapisu przepisy są zapisane jako identyfikatory, a wolne miejsce ma pusty identyfikator (zob. 12).
 
 **Dlaczego załoga fabryki nic nie zmienia?** Bo koloniści są na razie tylko liczbą (zob. 11) i nie da się ich jeszcze przydzielić do budynków. Gdy powstanie przydział, produkcja będzie też sprawdzać, czy fabryka ma załogę.

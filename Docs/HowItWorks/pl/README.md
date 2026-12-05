@@ -31,8 +31,9 @@ Nazwy klas, plików, folderów i pozycji menu Unity zostają po angielsku, bo ta
 | 09 | [Bilans energii](09-energy-balance.md) | Produkcja i zużycie energii co tick, nadwyżka do magazynu i niedobór z magazynu, brak zasilania całej kolonii i próg ponownego włączenia, panele słoneczne za dnia, turbiny według siły wiatru, cząstki energii zamiast ułamków |
 | 10 | [Kolejka produkcji](10-production-queue.md) | Kolejka zleceń każdej fabryki, miejsca produkcji zależne od poziomu, wejścia pobierane przy zaczęciu przedmiotu, czas w tickach, ścisła kolejność, czekanie na miejsce w magazynie, pauza bez zasilania, panel fabryki, stan do zapisu gry |
 | 11 | [Koloniści, żywność i woda](11-colonists-food-and-water.md) | Liczba kolonistów, codzienne utrzymanie po rozpoczęciu dnia, budżet żywnościowy z żywności i wody, głód, przegrana kolonii i pauza, wiersz kolonistów w HUD, stan do zapisu gry |
+| 12 | [Zapis i wczytywanie gry](12-saving-and-loading.md) | Szybki zapis (F5) i szybkie wczytanie (F9), migawka kolonii, identyfikatory zamiast zasobów Unity, plik JSON z wersją formatu, zapis przez plik tymczasowy, kolejność odtwarzania systemów, wycofanie wczytania, komunikat w HUD |
 
-Kolejne dokumenty powstają razem z kolejnymi systemami (zapis gry, budynki mieszkalne i wzywanie kolonistów, pogoda, kopuła, trawa, najazdy, ekspedycje, samouczek).
+Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wzywanie kolonistów, pogoda, kopuła, trawa, najazdy, ekspedycje, samouczek).
 
 ## Słowniczek
 
@@ -48,8 +49,9 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (zapis gry, budynki mies
 | Dzień w grze | Stała liczba ticków (28 800, czyli 48 minut gry przy normalnej prędkości; wartość do potwierdzenia). Reguły dzienne uruchamiają się, gdy zaczyna się nowy dzień. |
 | Głód | Śmierć kolonistów spoza budżetu żywnościowego. Następuje raz dziennie, na początku dnia (GDD, rozdziały 6 i 15). |
 | Godzina w grze | Jedna dwudziesta czwarta dnia w grze. Istnieje tylko na ekranie (zegar w HUD); reguły gry liczą ticki. Przy obecnej długości dnia trwa 2 minuty czasu rzeczywistego. |
-| HUD | Stały panel nad obrazem gry z najważniejszymi informacjami: dniem, godziną, surowcami w magazynie, bilansem energii (z napisem „No power”, gdy kolonia nie ma zasilania) i liczbą kolonistów (z napisem „Colony lost” po przegranej). Na razie tylko je pokazuje. W kodzie: `HudView`. |
+| HUD | Stały panel nad obrazem gry z najważniejszymi informacjami: dniem, godziną, surowcami w magazynie, bilansem energii (z napisem „No power”, gdy kolonia nie ma zasilania) i liczbą kolonistów (z napisem „Colony lost” po przegranej), a po zapisie albo wczytaniu gry przez kilka sekund krótki komunikat. Na razie tylko je pokazuje. W kodzie: `HudView`. |
 | Identyfikator | Krótki, stały tekst nazywający surowiec, złoże, przepis albo budynek w danych i w zapisie gry, np. `iron`. Gracz go nie widzi. W kodzie: id. |
+| JSON | Prosty format tekstowy do zapisywania danych: nazwy pól w cudzysłowach, wartości po dwukropku, listy w nawiasach kwadratowych. Czyta go zarówno komputer, jak i człowiek. W tym formacie jest plik zapisu gry. |
 | Kamera wirtualna | Opis tego, gdzie kamera ma być i jak ma patrzeć, bez rysowania obrazu. Pakiet Cinemachine co klatkę przenosi ten opis na prawdziwą kamerę. W kodzie i w scenie: `CinemachineCamera`, obiekt `Isometric Camera`. |
 | Kategoria surowca | Rodzaj surowca: przedmioty, żywność, woda albo energia. Służy regułom dla całego rodzaju, np. silos zwiększa pojemność każdego przedmiotu. |
 | Klatka | Jeden obraz narysowany na ekranie. Klatki trwają różnie długo, ticki zawsze tyle samo. |
@@ -62,12 +64,14 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (zapis gry, budynki mies
 | LFS | Git Large File Storage: przechowuje duże pliki binarne (modele, tekstury, dźwięk) poza zwykłą historią gita. |
 | Magazyn globalny | Jedna wspólna pula wszystkich surowców kolonii, bez transportu między budynkami. W kodzie: `GlobalStorage`. |
 | Miejsce produkcji | Miejsce w fabryce, w którym powstaje jeden przedmiot naraz. Fabryka na poziomie 1 ma jedno, na poziomie 2 dwa. Miejsce jest wolne, robi przedmiot albo trzyma gotowy przedmiot, dla którego brakuje miejsca w magazynie. W kodzie: slot, `ProductionSlot`. |
+| Migawka kolonii | Stan całej kolonii z jednej chwili: liczba ticków i stany do zapisu gry wszystkich systemów (magazyn, budynki, zasilanie, koloniści). Powstaje przy zapisie i jest odtwarzana przy wczytaniu. W kodzie: `ColonySnapshot`. |
 | Model zastępczy | Prosta bryła (zwykłe pudełko) używana, dopóki nie ma właściwego modelu. W kodzie: placeholder. |
 | Nadmiar | Część dodawanej ilości, która nie zmieściła się w magazynie, bo surowiec osiągnął pojemność. Magazyn jej nie przyjmuje, tylko zwraca jej wielkość. W kodzie: overflow. |
 | Obrys budynku | Prostokąt komórek siatki, który zajmuje budynek, na przykład 2 × 2. W kodzie: footprint. |
 | Pakiet | Gotowa część Unity dołączona do projektu, na przykład Input System do obsługi klawiatury i myszy. Lista pakietów jest w `Packages/manifest.json`. |
 | Panel fabryki | Okno po prawej stronie ekranu, które otwiera się po kliknięciu fabryki: wybór przepisu i liczby sztuk, dodawanie i anulowanie zleceń, postęp miejsc produkcji. W kodzie: `FactoryPanelView`. |
 | Panel słoneczny | Budynek, który produkuje energię tylko w dzień, od wschodu do zachodu słońca (GDD, rozdział 10). W GDD: Solar Panel. |
+| Plik zapisu | Plik tekstowy JSON na dysku gracza, w którym leży zapisana kolonia (`colony-save.json`). Surowce, budynki i przepisy są w nim zapisane jako identyfikatory. W kodzie: `SaveFile`, `SaveFileStore`. |
 | Pojemność magazynu | Największa ilość jednego surowca, jaką może pomieścić magazyn, np. 500 żelaza. Każdy surowiec ma własną. W kodzie: capacity. |
 | Poziom budynku | Stopień rozbudowy budynku: 1 po postawieniu, 2 po ulepszeniu. Nie każdy budynek da się ulepszyć; mówi o tym jego poziom maksymalny (1 albo 2). W kodzie: level, `MaxLevel`. |
 | Poziom zabudowy | Jedna wysokość, na której stoją wszystkie budynki, niezależnie od tego, jak wygląda teren pod nimi. W kodzie: build level. |
@@ -83,10 +87,12 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (zapis gry, budynki mies
 | Punkt skupienia | Niewidoczny punkt na poziomie zabudowy, na który patrzy kamera. Gracz przesuwa go klawiszami W, A, S, D, a kamera podąża za nim. W scenie: obiekt `Camera Focus`. |
 | Scena | Plik Unity z obiektami jednego miejsca w grze (kamera, światło, teren, obiekty gry). Nasza gra ma jedną scenę główną, `Main.unity`. |
 | ScriptableObject | Zasób Unity przechowujący dane (np. koszt budynku), które można zmieniać w Inspectorze. |
+| Serializacja | Zamiana danych z pamięci gry na tekst (albo inny zapis), który można przechować w pliku, i odwrotna zamiana tekstu na dane. U nas robi to `JsonUtility`, narzędzie wbudowane w Unity. |
 | Siła wiatru | Część pełnej produkcji, którą dają turbiny wiatrowe, w procentach od 0 do 100 (wartość zastępcza 50). Na razie stała w danych, w fazie 2 zmieni ją pogoda. |
 | Stan do zapisu gry | Kopia danych jednego systemu z jednej chwili, z której da się ten system odtworzyć po wczytaniu gry, np. lista postawionych budynków albo zawartość magazynu. Odtwarzanie najpierw sprawdza cały stan i przy błędzie niczego nie zmienia. W kodzie: klasy z końcówką `State`, np. `BuildingRegistryState`, oraz metody `CaptureState` i `Restore`. |
 | Surowiec | Wszystko, co kolonia gromadzi w magazynie: przedmioty (np. żelazo, stal), żywność, woda i energia. W kodzie: resource. |
 | Symulacja | Część kodu, która przechowuje reguły i stan gry, niezależnie od tego, co widać na ekranie. |
+| Szybki zapis i szybkie wczytanie | Zapis kolonii do jednego pliku jednym klawiszem (F5) i wczytanie jej z powrotem drugim (F9), bez menu. Nowy zapis zastępuje poprzedni. |
 | Test Edit Mode | Test automatyczny uruchamiany w edytorze Unity bez wciskania Play. |
 | Tick | Jeden stały krok symulacji (0,1 s czasu gry). |
 | Tłumienie | Wygładzenie ruchu kamery: zamiast przeskoczyć do nowego miejsca, kamera dochodzi do niego płynnie w ułamku sekundy. W kodzie: damping. |
@@ -96,8 +102,10 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (zapis gry, budynki mies
 | USS | Plik z wyglądem interfejsu w UI Toolkit: kolory, rozmiary, odstępy. Działa jak CSS na stronach internetowych. |
 | Utrzymanie | Codzienne zużycie żywności i wody przez kolonistów, pobierane z magazynu na początku każdego dnia. W kodzie: upkeep. |
 | UXML | Plik z układem interfejsu w UI Toolkit: jakie elementy są na ekranie i co w czym leży. Działa jak HTML na stronach internetowych. |
+| Wersja formatu | Numer na początku pliku zapisu, który mówi, w jakim układzie plik został zapisany (teraz 1). Gra czyta tylko pliki swojej wersji, a inne odrzuca z wyjaśnieniem. W kodzie: `SaveFile.CURRENT_FORMAT_VERSION`. |
 | Wiertnica | Budynek, który wydobywa surowiec ze złoża, na którym stoi (GDD, rozdział 3). W GDD: Mining Drill. |
 | Wschód i zachód słońca | Godziny, między którymi panele słoneczne produkują energię (wartości zastępcze 6:00 i 18:00). Ustawione w `EnergySettings.asset`. |
+| Wycofanie wczytania | Przywrócenie kolonii sprzed wczytania, gdy któryś system odrzuci swoją część zapisu. Dzięki temu wczytanie udaje się w całości albo niczego nie zmienia. W kodzie: `ColonySaver.Apply`. |
 | Załoga | Liczba kolonistów, których trzeba przydzielić do budynku, żeby działał (GDD, rozdział 6). W kodzie: crew, `CrewRequired`. |
 | Zapas startowy | Surowce, które magazyn dostaje na początku nowej gry, np. 100 żelaza. Przy wczytaniu zapisu nie są dodawane. W kodzie: starting stock. |
 | Zasilanie | Stan całej kolonii: ma zasilanie albo go nie ma. Kolonia traci zasilanie, gdy magazyn nie pokrywa niedoboru energii, i odzyskuje je przy progu ponownego włączenia albo gdy produkcja sama pokrywa zużycie. |

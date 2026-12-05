@@ -126,6 +126,6 @@ Manual check:
 
 **Why is the balance a ticked system and storage is not?** Because energy changes every moment, even when the player does nothing. Storage does nothing over time by itself; other systems change it, and the energy balance is one of them.
 
-**What happens to energy when a game is loaded?** The amount of energy comes back with storage (see 07), the power state and the remaining pieces with the balance, and the totals of use and production with the buildings (see 05). Turning this data into a save file is task T08.
+**What happens to energy when a game is loaded?** The amount of energy comes back with storage (see 07), the power state and the remaining pieces with the balance, and the totals of use and production with the buildings (see 05). That is why buildings are restored before power when loading (see 12).
 
 **Where does a designer change a panel's output or a factory's use?** In that building's file in `Assets/_Project/Data/Buildings/`, in the "Crew and energy" group of fields (see 06). The sun hours, the wind and the restart amount are in `EnergySettings.asset`.

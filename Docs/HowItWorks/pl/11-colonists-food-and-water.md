@@ -26,7 +26,7 @@ Potrzebujemy jednego miejsca, które:
 7. **Przegrana kolonii.** Po jedzeniu system sprawdza, czy żyje najwyżej tylu kolonistów, ile wynosi liczba przegranej z danych (wartość zastępcza 0, czyli „nikt nie został”). Jeśli tak, kolonia przegrywa: `IsLost` zmienia się na prawdę, a od tej chwili utrzymanie już nie działa. Nic się nie zjada i nikt więcej nie umiera, nawet gdy w magazynie znów pojawi się żywność.
 8. **Komunikaty.** Każde utrzymanie wysyła przez szynę zdarzeń (zob. 03) komunikat `DailyUpkeepDone`: który dzień, ilu kolonistów zjadło i ilu umarło. Gdy ktoś umarł, idzie też `ColonistCountChanged` z nową liczbą. Przy przegranej idzie jeden komunikat `ColonyLost`.
 9. **Co widzi gracz.** HUD (zob. 08) ma pod energią wiersz „Colonists 10”, zmieniany po komunikacie `ColonistCountChanged`. Po komunikacie `ColonyLost` pokazuje się czerwony napis „Colony lost”. Ten sam komunikat odbiera `GameBootstrap` i włącza pauzę zegara symulacji (zob. 03). Czas staje, więc napis zostaje nad zatrzymaną kolonią. Przycisków pauzy i prędkości jeszcze nie ma (zadanie T10b), więc gracz nie może jej wyłączyć.
-10. **Stan do zapisu gry.** `CaptureState()` zwraca liczbę kolonistów i to, czy kolonia przegrała. `Restore(stan)` je przywraca i wysyła `ColonistCountChanged`, żeby HUD pokazał wczytaną liczbę. Ujemną liczbę kolonistów odrzuca jako błąd i niczego wtedy nie zmienia. Wczytanie nie uruchamia utrzymania za dni, które już minęły (zob. 03). Zamiana tego stanu na plik zapisu powstanie w zadaniu T08.
+10. **Stan do zapisu gry.** `CaptureState()` zwraca liczbę kolonistów i to, czy kolonia przegrała. `Restore(stan)` je przywraca i wysyła `ColonistCountChanged`, żeby HUD pokazał wczytaną liczbę. Ujemną liczbę kolonistów odrzuca jako błąd i niczego wtedy nie zmienia. Wczytanie nie uruchamia utrzymania za dni, które już minęły (zob. 03). Oba pola trafiają do pliku zapisu (zob. 12).
 
 ### Przykład z wartościami zastępczymi
 
@@ -124,6 +124,6 @@ Sprawdzenie ręczne:
 
 **Gdzie są budynki mieszkalne i wzywanie kolonistów?** To osobne zadania. Na razie liczba kolonistów może tylko maleć. Pojemność budynków mieszkalnych, wzywanie ze statku-matki za opłatą i przydział do budynków (załoga, zob. 06) dojdą później.
 
-**Co się stanie z kolonistami po wczytaniu gry?** Liczba kolonistów i przegrana wracają z `Restore`, a żywność i woda z magazynem (zob. 07). Utrzymanie za dni, które już były, nie jest liczone drugi raz. Zamiana tych danych na plik zapisu powstanie w zadaniu T08.
+**Co się stanie z kolonistami po wczytaniu gry?** Liczba kolonistów i przegrana wracają z `Restore`, a żywność i woda z magazynem (zob. 07). Utrzymanie za dni, które już były, nie jest liczone drugi raz. Gdy wczytana kolonia przegrała, czas zostaje zatrzymany, a HUD pokazuje „Colony lost”; gdy żyje, czas rusza (zob. 12).
 
 **Gdzie projektant zmieni porcję albo liczbę startową?** W `Assets/_Project/Data/PopulationSettings.asset`, w Inspectorze. Zmiana nie wymaga programisty.
