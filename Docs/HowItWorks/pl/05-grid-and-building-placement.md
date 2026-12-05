@@ -2,7 +2,7 @@
 
 **W jednym zdaniu:** teren kolonii jest podzielony na niewidoczne kwadratowe komórki, każdy budynek zajmuje całkowitą liczbę komórek, a wszystkie budynki stoją na jednej stałej wysokości, zwanej poziomem zabudowy.
 
-**Stan:** prototyp. Budynki są pokazywane jako zwykłe pudełka. Postawienie budynku pobiera jego koszt budowy z magazynu globalnego (zob. 07), a prawy przycisk myszy usuwa budynek. Budynek wybiera się klawiszem albo przyciskiem na pasku u dołu ekranu (zob. 08), a kamerą steruje pakiet Cinemachine. Na mapie leżą przeszkody i złoża z ręcznie ułożonego układu mapy, a wiertnica staje tylko na złożu. Postawione budynki są zapisywane do pliku zapisu klawiszem F5 i wczytywane klawiszem F9 (zob. 12). Kliknięcie lewym przyciskiem w postawioną fabrykę otwiera jej panel z kolejką produkcji (zob. 08 i 10). Budynków nie można obracać.
+**Stan:** prototyp. Budynki są pokazywane jako zwykłe pudełka. Postawienie budynku pobiera jego koszt budowy z magazynu globalnego (zob. 07), a prawy przycisk myszy usuwa budynek. Budynek wybiera się klawiszem albo przyciskiem na pasku u dołu ekranu (zob. 08), a kamerą steruje pakiet Cinemachine. Klawisze Q i E obracają kamerę o 90° wokół miejsca, na które patrzy. Na mapie leżą przeszkody i złoża z ręcznie ułożonego układu mapy, a wiertnica staje tylko na złożu. Postawione budynki są zapisywane do pliku zapisu klawiszem F5 i wczytywane klawiszem F9 (zob. 12). Kliknięcie lewym przyciskiem w postawioną fabrykę otwiera jej panel z kolejką produkcji (zob. 08 i 10). Budynków nie można obracać.
 
 ## Po co nam to
 
@@ -60,19 +60,20 @@ Wszystkie te klasy, poza trzema klasami danych, to zwykły C# bez żadnego zwią
 3. **Stawianie.** Kliknięcie lewym przyciskiem myszy prosi reguły o postawienie wybranego budynku. Jeśli się zgodzą, koszt znika z magazynu, a w tym miejscu pojawia się szare pudełko. Budynek wybiera się na dwa sposoby, które zawsze się zgadzają: klawiszami od 1 do 4 (silos, budynek mieszkalny, fabryka, wiertnica) albo kliknięciem przycisku na pasku u dołu ekranu. Przycisk wybranego budynku ma zieloną ramkę. Kliknięcie w pasek nigdy nie stawia ani nie usuwa budynku stojącego za nim: gdy wskaźnik jest nad paskiem, podgląd znika (szczegóły paska w 08). Kliknięcie lewym przyciskiem w postawioną fabrykę nie stawia nowego budynku, tylko otwiera panel tej fabryki (zob. 08 i 10). Tak samo jak pasek, panel zatrzymuje kliknięcia: kliknięcie w panel nie trafia w budynki za nim.
 4. **Usuwanie.** Kliknięcie prawym przyciskiem myszy szuka komórki pod wskaźnikiem (tym samym promieniem do poziomu zabudowy) i usuwa budynek, który ją zajmuje. Jego pudełko znika. Kliknięcie w pustą komórkę nic nie robi. Uwaga: liczy się komórka na poziomie zabudowy, więc trzeba wskazać podstawę pudełka, a nie jego dach, bo dach wysokiego pudełka zasłania komórki leżące za nim.
 5. **Kamera.** Kamera patrzy pod stałym kątem w dół (50° od poziomu, obrócona o 45°), na niewidoczny punkt skupienia (obiekt `Camera Focus`) leżący na poziomie zabudowy. Klawisze W, A, S, D albo strzałki przesuwają ten punkt, a kółko myszy zmienia odległość kamery od niego (od 60 do 600 m, na starcie 220 m). Punkt nie może wyjść poza siatkę. Samą kamerę ustawia pakiet Cinemachine: nasza kamera wirtualna (obiekt `Isometric Camera`) podąża za punktem skupienia w zadanej odległości, z lekkim wygładzeniem (tłumieniem) ruchu, a mózg Cinemachine (`CinemachineBrain`) na prawdziwej kamerze (`Main Camera`) co klatkę kopiuje jej położenie. Nasz skrypt mówi tylko, gdzie jest punkt i jak daleko ma być kamera; płynne dojście do tego miejsca robi Cinemachine.
-6. **Przeszkody i złoża.** Przy starcie `GroundFeaturesView` rysuje każdą przeszkodę jako niskie, ciemnoszare pudełko (4 m), a każde złoże jako płaską, brązową płytkę (0,2 m) na poziomie zabudowy. Rysuje je raz, bo w trakcie gry się nie zmieniają.
-7. **Kto co łączy.** Jeden obiekt w scenie, `GameBootstrap`, przy starcie sceny sprawdza dane (także układ mapy), tworzy magazyn, grunt, siatkę, bilans energii, system produkcji, reguły i sterowanie. Magazyn, bilans energii i system produkcji przekazuje regułom stawiania, listę budynków paskowi wyboru, przepisy panelowi fabryki, a wszystko razem kamerze, kontrolerowi stawiania budynków i widokowi. Kontroler nasłuchuje kliknięć paska. Żaden skrypt nie szuka innego skryptu.
+6. **Obracanie kamery.** Klawisz Q obraca kamerę o 90° w lewo, a E o 90° w prawo, wokół punktu skupienia: patrzymy na to samo miejsce, tylko z innej strony. Po czterech obrotach w tę samą stronę widok wraca do początkowego. Obrót nie jest skokiem: kąt kamery zmienia się płynnie, 360° na sekundę, więc jeden obrót trwa ćwierć sekundy. Wciśnięcie klawisza w trakcie obrotu dokłada kolejne 90°, więc dwa szybkie wciśnięcia Q obracają kamerę o 180°, cały czas w lewo. Kąt w dół (50°) się nie zmienia. Klawisze W, A, S, D zawsze przesuwają widok względem ekranu: W w górę ekranu, przy każdym kącie kamery. Czas obrotu liczy zegar Unity bez skalowania, tak samo jak przy przesuwaniu, więc kamera obraca się także wtedy, gdy czas w grze stoi (np. po przegranej kolonii, zob. 11). Siatka się nie obraca: obrysy budynków nadal biegną wzdłuż osi X i Z, a na ekranie widać je tylko z innej strony. Stawianie i usuwanie nie wymagało żadnej zmiany, bo promień ze wskazywania (krok 1) zawsze wychodzi z prawdziwej kamery, w jej aktualnym położeniu. Kąt kamery nie trafia do zapisu gry (decyzja z 2026-12-05): po wczytaniu kamera patrzy tak, jak patrzyła przed nim.
+7. **Przeszkody i złoża.** Przy starcie `GroundFeaturesView` rysuje każdą przeszkodę jako niskie, ciemnoszare pudełko (4 m), a każde złoże jako płaską, brązową płytkę (0,2 m) na poziomie zabudowy. Rysuje je raz, bo w trakcie gry się nie zmieniają.
+8. **Kto co łączy.** Jeden obiekt w scenie, `GameBootstrap`, przy starcie sceny sprawdza dane (także układ mapy), tworzy magazyn, grunt, siatkę, bilans energii, system produkcji, reguły i sterowanie. Magazyn, bilans energii i system produkcji przekazuje regułom stawiania, listę budynków paskowi wyboru, przepisy panelowi fabryki, a wszystko razem kamerze, kontrolerowi stawiania budynków i widokowi. Kontroler nasłuchuje kliknięć paska. Żaden skrypt nie szuka innego skryptu.
 
 | Klasa (w `Colony.Game`, chyba że zaznaczono inaczej) | Zadanie |
 | --- | --- |
 | `GameBootstrap` | Tworzy wszystko przy starcie sceny i łączy części ze sobą. |
-| `PrototypeControls` | Klawisze i przyciski myszy używane w prototypie, odczytywane przez Input System z Unity. |
+| `PrototypeControls` | Klawisze i przyciski myszy używane w prototypie, odczytywane przez Input System z Unity. `TurnDirection` mówi, czy w tej klatce wciśnięto Q (-1), E (1), czy żaden z nich albo oba naraz (0). |
 | `BuildSite` | Poziom zabudowy w scenie: wskaźnik na ekranie → obrys albo jedna komórka oraz komórki → pozycja w świecie. |
 | `BuildingPlacementController` | Pamięta wybrany budynek (z klawisza albo z paska). W każdej klatce: pomija świat, gdy wskaźnik jest nad paskiem albo panelem fabryki, usuwa budynek po kliknięciu prawym przyciskiem, otwiera panel po kliknięciu lewym w fabrykę, znajduje komórki pod wskaźnikiem, pokazuje podgląd, stawia budynek po kliknięciu lewym. |
 | `BuildingPlaceholder` | Pudełko zastępujące model: budynku (o rozmiarze obrysu i wysokości 8 m) albo przeszkody lub złoża (o podanej wysokości). |
 | `GroundFeaturesView` | Rysuje raz, przy starcie, przeszkody i złoża z układu mapy jako pudełka zastępcze. |
 | `PlacedBuildingsView` | Nasłuchuje `OnBuildingPlaced` i `OnBuildingRemoved`: tworzy pudełko dla każdego postawionego budynku i niszczy pudełko usuniętego. |
-| `IsometricCameraRig` | Ustawia kąt kamery wirtualnej Cinemachine, przesuwa punkt skupienia i zmienia odległość kamery (przybliżanie). |
+| `IsometricCameraRig` | Ustawia kąt kamery wirtualnej Cinemachine, przesuwa punkt skupienia, zmienia odległość kamery (przybliżanie) i obraca kamerę. Pamięta dwa kąty obrotu: obecny i docelowy. Q i E zmieniają docelowy o 90°, a obecny co klatkę zbliża się do docelowego. |
 | `BuildingPickerView` (w `Colony.UI`) | Pasek przycisków wyboru budynku: zgłasza kliknięcia, podświetla wybrany budynek, odpowiada, czy wskaźnik jest nad paskiem (zob. 08). |
 | `FactoryPanelView` (w `Colony.UI`) | Panel fabryki: kolejka produkcji jednej fabryki, przyciski przepisów i zleceń; odpowiada, czy wskaźnik jest nad panelem (zob. 08 i 10). |
 
@@ -99,6 +100,10 @@ Wszystkie te klasy, poza trzema klasami danych, to zwykły C# bez żadnego zwią
 | Przeszkody jako „budynki” w rejestrze | Gracz mógłby je usuwać prawym przyciskiem, a zapis gry musiałby je pomijać. Przeszkoda to część terenu, a nie budynek. |
 | **Osobny grunt (`GroundMap`) pod siatką budynków (wybrane)** | Siatka nadal ma jedno zadanie (który budynek zajmuje komórkę), a grunt drugie (co leży pod spodem). Sprawdzanie zapisu przy wczytaniu stawia siatkę próbną na tym samym gruncie, więc reguły przeszkód i złóż działają także tam. |
 | **Pakiet kamery Cinemachine (wybrane, decyzja z 2026-12-01)** | To oficjalny pakiet Unity: wygładzanie ruchu, odległość od celu i ustawienia obiektywu ma gotowe i sprawdzone. Nasz skrypt tylko przesuwa punkt skupienia i zmienia odległość. Koszt: nowy pakiet w projekcie (zapisany w `Docs/ThirdParty.md`) i jedno nowe odwołanie w `Colony.Game`. |
+| Obrót kamery skokiem, od razu o 90° | Najprostsze, ale gracz łatwo traci orientację: obraz zmienia się w jednej klatce i nie widać, w którą stronę obrócił się świat. Płynny obrót przez ćwierć sekundy pokazuje to wyraźnie (decyzja z 2026-12-05). |
+| Obrót do najbliższego kąta (`Mathf.MoveTowardsAngle`) | Ta funkcja zawsze wybiera krótszą drogę. Po dwóch szybkich wciśnięciach Q cel jest 180° dalej i obie drogi są równe, a po trzech kamera poszłaby 90° w prawo, choć gracz trzy razy wcisnął „w lewo”. `Mathf.MoveTowards` liczy kąt jak zwykłą liczbę, więc kamera zawsze kręci się w tę stronę, którą wybrał gracz. Po skończonym obrocie kąt wraca do zakresu 0–360°, żeby nie rósł bez końca. |
+| Komponent orbity Cinemachine (`CinemachineOrbitalFollow`) | Robi to samo: kamera krąży wokół celu. Wymagałby jednak przebudowy kamery wirtualnej w scenie i nowego sposobu ustawiania odległości, a obecny układ potrzebował tylko zmiany kąta. |
+| **Obrót o 90° klawiszami Q i E, płynny (wybrane, decyzja z 2026-12-05)** | Cztery kierunki wystarczą, żeby zobaczyć budynki zasłonięte przez inne. Siatka jest kwadratowa, więc przy każdym z czterech kątów wygląda tak samo. Q i E leżą obok W, A, S, D, którymi gracz już przesuwa kamerę. |
 
 Dlaczego rozmiar komórki i poziom zabudowy są w zasobie z danymi, a nie w kodzie: to wartości projektowe, które zespół może zmienić (liczby w GDD nie są ostateczne). Ich zmiana to edycja w Inspectorze, a nie zmiana kodu.
 
@@ -143,6 +148,11 @@ Część działająca w scenie (wskaźnik, podgląd, usuwanie, pasek, kamera, pr
 13. Wciśnij 1 i wskaż brązową płytkę: podgląd silosu jest zielony, bo zwykłe budynki mogą stać na złożu.
 14. Wskaż dowolnym budynkiem ciemnoszare pudełko: podgląd jest czerwony, a kliknięcie nic nie stawia.
 15. Wciśnij 3, postaw fabrykę i kliknij ją lewym przyciskiem: po prawej stronie otwiera się panel „Factory · level 1”, a w miejscu kliknięcia nic nowego nie staje. Kliknięcia w panel nie stawiają budynków za nim. Usuń fabrykę prawym przyciskiem: panel się zamyka. Pracę samej kolejki sprawdza się według kroków w 10.
+16. Wciśnij E: kamera płynnie (przez ćwierć sekundy, nie skokiem) obraca się o 90° wokół środka ekranu, a to, na co patrzyła, zostaje na środku. Wciśnij Q: wraca do poprzedniego widoku. Wciśnij Q cztery razy: widok wraca do początkowego.
+17. Wciśnij szybko dwa razy Q: kamera obraca się o 180°, cały czas w tę samą stronę, bez zawracania.
+18. Przy każdym z czterech kątów przytrzymaj W: widok zawsze przesuwa się w górę ekranu. A, S i D też działają względem ekranu.
+19. Przy każdym z czterech kątów postaw budynek 3 × 2 (klawisz 3): podgląd jest dokładnie pod wskaźnikiem, a budynek staje tam, gdzie był podgląd. Usuń go prawym przyciskiem, wskazując jego podstawę.
+20. Gdy kolonia przegra (napis „Colony lost”, czas w grze stoi, zob. 11), wciśnij E: kamera nadal się obraca.
 
 ## Pytania, które mogą paść
 
@@ -174,7 +184,7 @@ Część działająca w scenie (wskaźnik, podgląd, usuwanie, pasek, kamera, pr
 
 **Dlaczego przy wczytaniu nie pobiera się kosztów?** Gracz zapłacił je przed zapisem, a magazyn ma własny zapisany stan (zob. 07). Pobranie drugi raz odjęłoby surowce podwójnie.
 
-**Po co Cinemachine, skoro wcześniej wystarczał jeden skrypt?** Cinemachine daje gotowe, płynne prowadzenie kamery i jest oficjalnym pakietem Unity. Nasz skrypt robi teraz mniej: przesuwa punkt skupienia i zmienia odległość, a to, jak kamera do niego dochodzi, ustawia się w Inspectorze. To też przygotowuje obracanie kamery w T09b.
+**Po co Cinemachine, skoro wcześniej wystarczał jeden skrypt?** Cinemachine daje gotowe, płynne prowadzenie kamery i jest oficjalnym pakietem Unity. Nasz skrypt robi teraz mniej: przesuwa punkt skupienia i zmienia odległość, a to, jak kamera do niego dochodzi, ustawia się w Inspectorze. Dzięki temu obracanie kamery (T09b) wymagało tylko zmiany kąta kamery wirtualnej; resztę, czyli ustawienie kamery za punktem skupienia w tej samej odległości, nadal robi Cinemachine.
 
 **Czym różni się kamera wirtualna od prawdziwej?** Prawdziwa kamera (`Main Camera`) renderuje obraz. Kamera wirtualna (`Isometric Camera`) to tylko opis, gdzie kamera ma być i jak ma patrzeć. Mózg Cinemachine na prawdziwej kamerze co klatkę przenosi na nią ten opis.
 
@@ -194,4 +204,12 @@ Część działająca w scenie (wskaźnik, podgląd, usuwanie, pasek, kamera, pr
 
 **Skąd gra wie, że kliknięto fabrykę, a nie chce się postawić budynku?** Przed stawianiem kontroler sprawdza komórkę pod wskaźnikiem. Jeśli stoi na niej budynek z kolejką produkcji, otwiera jego panel i w tej klatce niczego nie stawia.
 
-**Czy postawiony budynek można obrócić albo zapisać do pliku?** Zapisać tak: F5 zapisuje budynki razem z resztą kolonii, a F9 je wczytuje (zob. 12). Obrócić nie. Obracania budynków nie ma w żadnym zaplanowanym zadaniu (T09b obraca tylko kamerę).
+**Czy postawiony budynek można obrócić albo zapisać do pliku?** Zapisać tak: F5 zapisuje budynki razem z resztą kolonii, a F9 je wczytuje (zob. 12). Obrócić nie. Obracania budynków nie ma w żadnym zaplanowanym zadaniu. Klawisze Q i E obracają tylko kamerę.
+
+**Czy po obrocie kamery budynek stanie w dobrym miejscu?** Tak, i nie trzeba było w tym celu niczego zmieniać. Gra nie przelicza położenia myszy według kąta kamery. Prowadzi promień z prawdziwej kamery, tam gdzie akurat jest, przez wskaźnik, i sprawdza, gdzie przecina poziom zabudowy. Ten sam promień działa przy każdym kącie.
+
+**Dlaczego W przesuwa widok w górę ekranu, a nie zawsze na północ mapy?** Kierunek przesuwania jest obracany o obecny kąt kamery. Gdyby W zawsze prowadziło na północ, po obrocie o 180° wciśnięcie W przesuwałoby widok w dół ekranu, co myli gracza.
+
+**Co się dzieje, gdy gracz wciśnie Q w trakcie obrotu?** Do kąta docelowego dochodzi kolejne 90°. Obecny kąt dalej płynnie zbliża się do docelowego, więc kamera kończy pierwszy obrót i od razu robi drugi, bez zatrzymania.
+
+**Dlaczego kąta kamery nie ma w zapisie gry?** Zapis obejmuje stan kolonii, a kamera to tylko sposób patrzenia na nią. Zapisanie położenia i kąta kamery jest na liście możliwych dalszych zadań, jeśli zespół uzna, że jest potrzebne.

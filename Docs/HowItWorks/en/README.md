@@ -56,7 +56,7 @@ New documents are added as systems are built (residential buildings and summonin
 | Energy source | What a building's energy production depends on: constant (`Steady`), daytime only (`Solar`) or the wind strength (`Wind`). In code: `EnergySource`. |
 | Event | A message one part of the game sends ("the dome was activated") that other parts can react to. |
 | Factory panel | The window on the right of the screen that opens when the player clicks a factory: picking a recipe and a number of items, adding and cancelling orders, the progress of the production slots. In code: `FactoryPanelView`. |
-| Focus point | An invisible point on the build level that the camera looks at. The player moves it with W, A, S, D, and the camera follows it. In the scene: the `Camera Focus` object. |
+| Focus point | An invisible point on the build level that the camera looks at. The player moves it with W, A, S, D, and the camera follows it. Q and E turn the camera around it. In the scene: the `Camera Focus` object. |
 | Food budget | The number of colonists that the stock in storage can feed and serve water to at the start of a day: the smallest of three numbers (colonists alive, how many the food can feed, how many the water can serve). Colonists outside the budget die that day. |
 | Footprint | The rectangle of grid cells a building covers, for example 2 × 2. |
 | Format version | A number at the start of the save file that says which layout the file was written in (now 1). The game reads only files of its own version and rejects others with an explanation. In code: `SaveFile.CURRENT_FORMAT_VERSION`. |
