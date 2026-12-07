@@ -6,7 +6,7 @@ namespace Colony.Game
 {
     /// <summary>
     /// The player's controls in the prototype, read through the Input System:
-    /// camera pan and zoom, the pointer, placing and removing a building, picking which one,
+    /// camera pan, zoom and turn, the pointer, placing and removing a building, picking which one,
     /// and quick save and quick load.
     /// </summary>
     public sealed class PrototypeControls : IDisposable
@@ -17,6 +17,8 @@ namespace Colony.Game
         private const string ZOOM_BINDING = "<Mouse>/scroll/y";
         private const string QUICK_SAVE_BINDING = "<Keyboard>/f5";
         private const string QUICK_LOAD_BINDING = "<Keyboard>/f9";
+        private const string TURN_LEFT_BINDING = "<Keyboard>/q";
+        private const string TURN_RIGHT_BINDING = "<Keyboard>/e";
         private const string TWO_AXIS_COMPOSITE = "2DVector";
         private const string COMPOSITE_UP = "Up";
         private const string COMPOSITE_DOWN = "Down";
@@ -43,6 +45,8 @@ namespace Colony.Game
         private readonly InputAction _panAction;
         private readonly InputAction _quickSaveAction;
         private readonly InputAction _quickLoadAction;
+        private readonly InputAction _turnLeftAction;
+        private readonly InputAction _turnRightAction;
         private readonly InputAction[] _pickBuildingActionArray;
 
         public PrototypeControls()
@@ -72,6 +76,14 @@ namespace Colony.Game
                 nameof(WasQuickLoadPressedThisFrame),
                 InputActionType.Button,
                 QUICK_LOAD_BINDING);
+            _turnLeftAction = new InputAction(
+                nameof(TurnDirection),
+                InputActionType.Button,
+                TURN_LEFT_BINDING);
+            _turnRightAction = new InputAction(
+                nameof(TurnDirection),
+                InputActionType.Button,
+                TURN_RIGHT_BINDING);
             _pickBuildingActionArray = CreatePickBuildingActions();
         }
 
@@ -94,6 +106,20 @@ namespace Colony.Game
         /// Only the direction is used because the size of one wheel step differs between devices.
         /// </summary>
         public int ZoomDirection => Math.Sign(_zoomAction.ReadValue<float>());
+
+        /// <summary>
+        /// -1 while the key that moves the camera left (Q) is held, 1 while the key that
+        /// moves it right (E) is held, 0 when neither or both are held.
+        /// </summary>
+        public int TurnDirection
+        {
+            get
+            {
+                int turnLeft = _turnLeftAction.IsPressed() ? 1 : 0;
+                int turnRight = _turnRightAction.IsPressed() ? 1 : 0;
+                return turnRight - turnLeft;
+            }
+        }
 
         /// <summary>
         /// Position in the list of buildings of the number key pressed this frame
@@ -121,6 +147,8 @@ namespace Colony.Game
             _panAction.Enable();
             _quickSaveAction.Enable();
             _quickLoadAction.Enable();
+            _turnLeftAction.Enable();
+            _turnRightAction.Enable();
             for (int i = 0; i < _pickBuildingActionArray.Length; i++)
             {
                 _pickBuildingActionArray[i].Enable();
@@ -136,6 +164,8 @@ namespace Colony.Game
             _panAction.Dispose();
             _quickSaveAction.Dispose();
             _quickLoadAction.Dispose();
+            _turnLeftAction.Dispose();
+            _turnRightAction.Dispose();
             for (int i = 0; i < _pickBuildingActionArray.Length; i++)
             {
                 _pickBuildingActionArray[i].Dispose();
