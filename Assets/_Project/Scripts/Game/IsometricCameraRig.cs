@@ -14,6 +14,7 @@ namespace Colony.Game
     {
         private const float TURN_STEP_DEGREES = 90f;
         private const float FULL_TURN_DEGREES = 360f;
+        private const float TURN_FINISHED_TOLERANCE_DEGREES = 0.01f;
 
         [SerializeField] private CinemachineCamera _cinemachineCamera;
         [SerializeField] private CinemachinePositionComposer _positionComposer;
@@ -21,7 +22,7 @@ namespace Colony.Game
         [SerializeField] private float _pitchDegrees = 50f;
         [FormerlySerializedAs("_yawDegrees")]
         [SerializeField] private float _startYawDegrees = 45f;
-        [SerializeField] private float _turnSpeedDegreesPerSecond = 360f;
+        [SerializeField] private float _turnSmoothTimeSeconds = 0.3f;
         [SerializeField] private float _startDistanceMetres = 220f;
         [SerializeField] private float _minDistanceMetres = 60f;
         [SerializeField] private float _maxDistanceMetres = 600f;
@@ -32,6 +33,7 @@ namespace Colony.Game
         private Vector2 _panLimitMetres;
         private float _currentYawDegrees;
         private float _targetYawDegrees;
+        private float _turnSpeedDegreesPerSecond;
 
         /// <param name="controls">Source of pan, zoom and turn input.</param>
         /// <param name="focusHeightMetres">Height of the plane the camera looks at.</param>
@@ -56,6 +58,7 @@ namespace Colony.Game
 
             _currentYawDegrees = _startYawDegrees;
             _targetYawDegrees = _startYawDegrees;
+            _turnSpeedDegreesPerSecond = 0f;
             ApplyYaw();
             _positionComposer.CameraDistance = _startDistanceMetres;
 
@@ -91,12 +94,16 @@ namespace Colony.Game
                 && _focusPoint != null;
         }
 
-        /// <param name="turnDirection">-1 turns the camera left, 1 right, 0 does nothing.</param>
+        /// <param name="turnDirection">
+        /// -1 moves the camera to its left around the focus point, 1 to its right, 0 does nothing.
+        /// </param>
         private void QueueTurn(int turnDirection)
         {
-            // Added to the target, not to the current angle, so a key pressed during a turn
+            // The camera sits behind the focus point, so a larger yaw (clockwise seen from above)
+            // carries it to its own left: moving left means subtracting a negative direction.
+            // Changed on the target, not the current angle, so a key pressed during a turn
             // adds one more quarter turn instead of cutting the first one short.
-            _targetYawDegrees += turnDirection * TURN_STEP_DEGREES;
+            _targetYawDegrees -= turnDirection * TURN_STEP_DEGREES;
         }
 
         private void Turn(float deltaSeconds)
@@ -106,19 +113,33 @@ namespace Colony.Game
                 return;
             }
 
-            // MoveTowards, not MoveTowardsAngle: after two quick presses the target is 180°
-            // away, and the camera must keep turning the way the player pressed, not pick a side.
-            _currentYawDegrees = Mathf.MoveTowards(
+            // SmoothDamp works like a spring: the turn starts gently, speeds up and slows down
+            // before the target, the way Cinemachine's damping eases the camera after a pan.
+            // Not SmoothDampAngle: after two quick presses the target is 180° away, and the
+            // camera must keep turning the way the player pressed, not pick a side.
+            _currentYawDegrees = Mathf.SmoothDamp(
                 _currentYawDegrees,
                 _targetYawDegrees,
-                _turnSpeedDegreesPerSecond * deltaSeconds);
-            if (_currentYawDegrees == _targetYawDegrees)
+                ref _turnSpeedDegreesPerSecond,
+                _turnSmoothTimeSeconds,
+                Mathf.Infinity,
+                deltaSeconds);
+
+            // A spring only gets closer and closer, so the turn ends once the gap is too small to see.
+            if (Mathf.Abs(_targetYawDegrees - _currentYawDegrees) <= TURN_FINISHED_TOLERANCE_DEGREES)
             {
-                _currentYawDegrees = Mathf.Repeat(_currentYawDegrees, FULL_TURN_DEGREES);
-                _targetYawDegrees = _currentYawDegrees;
+                FinishTurn();
             }
 
             ApplyYaw();
+        }
+
+        private void FinishTurn()
+        {
+            // Back into 0–360° so the angle does not grow without limit after many turns.
+            _currentYawDegrees = Mathf.Repeat(_targetYawDegrees, FULL_TURN_DEGREES);
+            _targetYawDegrees = _currentYawDegrees;
+            _turnSpeedDegreesPerSecond = 0f;
         }
 
         private void ApplyYaw()

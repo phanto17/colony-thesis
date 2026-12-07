@@ -108,7 +108,8 @@ namespace Colony.Game
         public int ZoomDirection => Math.Sign(_zoomAction.ReadValue<float>());
 
         /// <summary>
-        /// -1 when the turn-left key was pressed this frame, 1 for the turn-right key,
+        /// -1 when the key that moves the camera left (Q) was pressed this frame, 1 for the
+        /// key that moves it right (E),
         /// 0 when neither or both were pressed.
         /// </summary>
         public int TurnDirection
