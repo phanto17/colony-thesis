@@ -12,13 +12,15 @@ namespace Colony.Persistence
     /// <remarks>
     /// The field names of this class and of the Saved... classes are the keys in the file.
     /// Renaming one makes older files unreadable: change <see cref="CURRENT_FORMAT_VERSION"/>
-    /// together with it.
+    /// together with it. The version also changes when the same keys start to mean something
+    /// else: version 2 came with the grid fitted to the map, where a building's column and
+    /// row name a different place than in version 1.
     /// </remarks>
     [Serializable]
     internal sealed class SaveFile
     {
         /// <summary>The version this game writes and the only one it reads.</summary>
-        public const int CURRENT_FORMAT_VERSION = 1;
+        public const int CURRENT_FORMAT_VERSION = 2;
 
         [SerializeField] private int _formatVersion;
         [SerializeField] private long _tickCount;
