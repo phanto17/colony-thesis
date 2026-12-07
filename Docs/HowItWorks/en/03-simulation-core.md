@@ -33,7 +33,7 @@ We also need one place that answers "what day is it?", because several rules hap
 | `TickContext` | The information given to each system on each tick. |
 | `Simulation` | Owns the clock, the calendar, the event bus and the list of systems. `Update` (called once per frame by the scene), `Step` (run exactly N ticks, for tests), `Restore` (loading), `AddSystem`. |
 
-Other modules may read the clock and calendar, pause, change speed and subscribe to `OnDayStarted`. The methods that move time forward are only usable inside this module, so time can only advance through `Simulation`, which guarantees the systems are ticked.
+Other modules may read the clock and calendar, pause, change speed and subscribe to `OnDayStarted`. The player pauses and changes the speed with the HUD buttons and Space (see 08). The methods that move time forward are only usable inside this module, so time can only advance through `Simulation`, which guarantees the systems are ticked.
 
 ## Why this approach
 
