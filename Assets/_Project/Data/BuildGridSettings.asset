@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: BuildGridSettings
   m_EditorClassIdentifier: Colony.Data::Colony.Data.BuildGridSettings
   _cellSizeMetres: 10
-  _columnCount: 100
-  _rowCount: 100
-  _buildLevelHeightMetres: 0
+  _columnCount: 48
+  _rowCount: 48
+  _buildLevelHeightMetres: 3

@@ -1,9 +1,12 @@
 using System.Collections.Generic;
 using Colony.Core;
 using Colony.Data;
+using Colony.EditorTools;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Colony.Tests.Project
 {
@@ -21,6 +24,7 @@ namespace Colony.Tests.Project
         private const string POPULATION_SETTINGS_PATH = "Assets/_Project/Data/PopulationSettings.asset";
         private const string MAP_LAYOUT_PATH = "Assets/_Project/Data/MapLayout.asset";
         private const string BUILD_GRID_SETTINGS_PATH = "Assets/_Project/Data/BuildGridSettings.asset";
+        private const string MAP_OBSTACLE_SETTINGS_PATH = "Assets/_Project/Data/MapObstacleSettings.asset";
         private const string MAP_TERRAIN_MATERIAL_PATH = "Assets/underthedome_map/Materials/MARS_Terrain.mat";
         private const string MAP_ROCK_MATERIAL_PATH = "Assets/underthedome_map/Materials/MARS_Rock.mat";
         private const string MAP_ICE_MATERIAL_PATH = "Assets/underthedome_map/Materials/MARS_Ice.mat";
@@ -102,6 +106,26 @@ namespace Colony.Tests.Project
         }
 
         [Test]
+        public void MapObstacleSettingsAsset_ProjectData_HasEveryReference()
+        {
+            MapObstacleSettings settings = LoadMapObstacleSettings();
+
+            Assert.That(settings.Validate(), Is.Empty);
+        }
+
+        // Fails when the map model, its place in the main scene, the grid or the build level
+        // changed and nobody ran Tools > Colony > Mark Obstacles From Map afterwards.
+        [Test]
+        public void MapLayoutAsset_ProjectData_ObstaclesMatchTheMapInTheMainScene()
+        {
+            MapObstacleSettings settings = LoadMapObstacleSettings();
+
+            List<RectInt> measuredObstacleAreaList = MeasureObstacleAreasInMainScene(settings);
+
+            Assert.That(settings.MapLayout.ObstacleAreas, Is.EqualTo(measuredObstacleAreaList));
+        }
+
+        [Test]
         public void SimulationSettingsAsset_ProjectData_CreatesSimulation()
         {
             SimulationSettings settings =
@@ -154,6 +178,36 @@ namespace Colony.Tests.Project
 
             Assert.That(material, Is.Not.Null, $"Missing asset: {materialPath}");
             Assert.That(CountDifferentTextures(material), Is.EqualTo(textureCount));
+        }
+
+        // The map is measured in the saved main scene, not in the model file: the scene decides
+        // where the map stands and which material each of its meshes wears. A preview scene
+        // is loaded beside whatever the Editor has open and changes none of it.
+        private static List<RectInt> MeasureObstacleAreasInMainScene(MapObstacleSettings settings)
+        {
+            Scene mainScenePreview = EditorSceneManager.OpenPreviewScene(MAIN_SCENE_PATH);
+            try
+            {
+                GameObject[] mapCopyArray = PrefabUtility.FindAllInstancesOfPrefab(settings.MapModel, mainScenePreview);
+                Assert.That(mapCopyArray, Has.Length.EqualTo(1), $"Copies of the map model in {MAIN_SCENE_PATH}");
+
+                return MapObstacleFinder.FindObstacleAreas(
+                    mapCopyArray[0],
+                    settings.BuildGridSettings,
+                    settings.AlwaysBlockingMaterials);
+            }
+            finally
+            {
+                EditorSceneManager.ClosePreviewScene(mainScenePreview);
+            }
+        }
+
+        private static MapObstacleSettings LoadMapObstacleSettings()
+        {
+            MapObstacleSettings settings = AssetDatabase.LoadAssetAtPath<MapObstacleSettings>(MAP_OBSTACLE_SETTINGS_PATH);
+
+            Assert.That(settings, Is.Not.Null, $"Missing asset: {MAP_OBSTACLE_SETTINGS_PATH}");
+            return settings;
         }
 
         // Counts images, not slots: Unity's Lit shader keeps the colour image in two slots.
