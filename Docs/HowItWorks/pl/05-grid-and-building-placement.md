@@ -119,7 +119,7 @@ Dlaczego rozmiar komórki i poziom zabudowy są w zasobie z danymi, a nie w kodz
 - `Assets/_Project/Tests/EditMode/Building/`: testy.
 - `Assets/_Project/Scripts/Game/`: `GameBootstrap`, `PrototypeControls`, `BuildSite`, `BuildingPlacementController`, `BuildingPlaceholder`, `PlacedBuildingsView`, `GroundFeaturesView`, `IsometricCameraRig`.
 - `Assets/_Project/Scripts/UI/BuildingPickerView.cs` oraz `Assets/_Project/UI/`: pasek wyboru budynku (zob. 08).
-- `Assets/_Project/Scenes/Main.unity`: scena główna (zob. 04) (kamera `Main Camera` z `CinemachineBrain`, kamera wirtualna `Isometric Camera`, punkt `Camera Focus`, światło, płaski zastępczy teren o boku 1 km, obiekty `Game Bootstrap`, `Building Placement`, `Placed Buildings`, `Ground Features`, `Game UI`, `Factory Panel`).
+- `Assets/_Project/Scenes/Main.unity`: scena główna (zob. 04) (kamera `Main Camera` z `CinemachineBrain`, kamera wirtualna `Isometric Camera`, punkt `Camera Focus`, światło, mapa Marsa `MARS_MAP_TILES` (zob. 13), obiekty `Game Bootstrap`, `Building Placement`, `Placed Buildings`, `Ground Features`, `Game UI`, `Factory Panel`).
 
 ## Skąd wiemy, że działa
 

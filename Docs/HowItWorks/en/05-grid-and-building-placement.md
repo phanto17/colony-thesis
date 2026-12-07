@@ -119,7 +119,7 @@ Why the cell size and the build level are in a data asset and not in the code: t
 - `Assets/_Project/Tests/EditMode/Building/`: the tests.
 - `Assets/_Project/Scripts/Game/`: `GameBootstrap`, `PrototypeControls`, `BuildSite`, `BuildingPlacementController`, `BuildingPlaceholder`, `PlacedBuildingsView`, `GroundFeaturesView`, `IsometricCameraRig`.
 - `Assets/_Project/Scripts/UI/BuildingPickerView.cs` and `Assets/_Project/UI/`: the building picker bar (see 08).
-- `Assets/_Project/Scenes/Main.unity`: the main scene (see 04) (the `Main Camera` with `CinemachineBrain`, the `Isometric Camera` virtual camera, the `Camera Focus` point, light, a flat 1 km placeholder ground, `Game Bootstrap`, `Building Placement`, `Placed Buildings`, `Ground Features`, `Game UI`, `Factory Panel`).
+- `Assets/_Project/Scenes/Main.unity`: the main scene (see 04) (the `Main Camera` with `CinemachineBrain`, the `Isometric Camera` virtual camera, the `Camera Focus` point, light, the Mars map `MARS_MAP_TILES` (see 13), `Game Bootstrap`, `Building Placement`, `Placed Buildings`, `Ground Features`, `Game UI`, `Factory Panel`).
 
 ## How we know it works
 

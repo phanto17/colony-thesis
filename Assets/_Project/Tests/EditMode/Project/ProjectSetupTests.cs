@@ -1,13 +1,15 @@
+using System.Collections.Generic;
 using Colony.Core;
 using Colony.Data;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEngine;
 
 namespace Colony.Tests.Project
 {
     /// <summary>
-    /// Checks the project's own data and settings, which a wrong click in the Editor can
-    /// break without any code changing.
+    /// Checks the project's own data, settings and art links, which a wrong click in the
+    /// Editor can break without any code changing.
     /// </summary>
     public sealed class ProjectSetupTests
     {
@@ -19,6 +21,17 @@ namespace Colony.Tests.Project
         private const string POPULATION_SETTINGS_PATH = "Assets/_Project/Data/PopulationSettings.asset";
         private const string MAP_LAYOUT_PATH = "Assets/_Project/Data/MapLayout.asset";
         private const string BUILD_GRID_SETTINGS_PATH = "Assets/_Project/Data/BuildGridSettings.asset";
+        private const string MAP_TERRAIN_MATERIAL_PATH = "Assets/underthedome_map/Materials/MARS_Terrain.mat";
+        private const string MAP_ROCK_MATERIAL_PATH = "Assets/underthedome_map/Materials/MARS_Rock.mat";
+        private const string MAP_ICE_MATERIAL_PATH = "Assets/underthedome_map/Materials/MARS_Ice.mat";
+        private const string MAP_TERRAIN_SHADER_NAME = "Beyond The Dome/Mars Triplanar";
+        private const string LIT_SHADER_NAME = "Universal Render Pipeline/Lit";
+
+        // Sand, gravel and rock, each with a colour image and a normal map.
+        private const int MAP_TERRAIN_TEXTURE_COUNT = 6;
+
+        // Ice: one colour image and one normal map.
+        private const int MAP_ICE_TEXTURE_COUNT = 2;
 
         [Test]
         public void GameDatabaseAsset_ProjectData_IsValidAndHasBuildings()
@@ -117,6 +130,48 @@ namespace Colony.Tests.Project
             Assert.That(sceneArray.Length, Is.EqualTo(1));
             Assert.That(sceneArray[0].path, Is.EqualTo(MAIN_SCENE_PATH));
             Assert.That(sceneArray[0].enabled, Is.True);
+        }
+
+        // A material finds its shader and images through the identifiers in their .meta files.
+        // If one of those files is lost or regenerated, the link breaks and the map turns pink.
+        [TestCase(MAP_TERRAIN_MATERIAL_PATH, MAP_TERRAIN_SHADER_NAME)]
+        [TestCase(MAP_ROCK_MATERIAL_PATH, MAP_TERRAIN_SHADER_NAME)]
+        [TestCase(MAP_ICE_MATERIAL_PATH, LIT_SHADER_NAME)]
+        public void MapMaterial_ProjectArt_UsesItsShader(string materialPath, string shaderName)
+        {
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+
+            Assert.That(material, Is.Not.Null, $"Missing asset: {materialPath}");
+            Assert.That(material.shader.name, Is.EqualTo(shaderName));
+        }
+
+        [TestCase(MAP_TERRAIN_MATERIAL_PATH, MAP_TERRAIN_TEXTURE_COUNT)]
+        [TestCase(MAP_ROCK_MATERIAL_PATH, MAP_TERRAIN_TEXTURE_COUNT)]
+        [TestCase(MAP_ICE_MATERIAL_PATH, MAP_ICE_TEXTURE_COUNT)]
+        public void MapMaterial_ProjectArt_HasAllItsTextures(string materialPath, int textureCount)
+        {
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+
+            Assert.That(material, Is.Not.Null, $"Missing asset: {materialPath}");
+            Assert.That(CountDifferentTextures(material), Is.EqualTo(textureCount));
+        }
+
+        // Counts images, not slots: Unity's Lit shader keeps the colour image in two slots.
+        private static int CountDifferentTextures(Material material)
+        {
+            HashSet<Texture> textureSet = new HashSet<Texture>();
+
+            foreach (int texturePropertyId in material.GetTexturePropertyNameIDs())
+            {
+                Texture texture = material.GetTexture(texturePropertyId);
+
+                if (texture != null)
+                {
+                    textureSet.Add(texture);
+                }
+            }
+
+            return textureSet.Count;
         }
     }
 }
