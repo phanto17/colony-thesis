@@ -170,6 +170,38 @@ namespace Colony.Tests.Data
             Assert.Throws<ArgumentNullException>(() => layout.Validate(_database, null));
         }
 
+        [Test]
+        public void ReplaceObstacleAreas_NewRectangles_TakeThePlaceOfTheOldOnes()
+        {
+            MapLayout layout = _objects.CreateMapLayout(new[] { new RectInt(0, 0, 2, 2) }, null);
+            RectInt[] newObstacleAreaArray = { new RectInt(5, 5, 1, 3), new RectInt(8, 0, 2, 1) };
+
+            layout.ReplaceObstacleAreas(newObstacleAreaArray);
+
+            Assert.That(layout.ObstacleAreas, Is.EqualTo(newObstacleAreaArray));
+        }
+
+        [Test]
+        public void ReplaceObstacleAreas_ListChangedAfterwards_DoesNotChangeTheLayout()
+        {
+            MapLayout layout = _objects.CreateMapLayout(null, null);
+            RectInt obstacleArea = new RectInt(1, 1, 1, 1);
+            List<RectInt> obstacleAreaList = new List<RectInt> { obstacleArea };
+            layout.ReplaceObstacleAreas(obstacleAreaList);
+
+            obstacleAreaList.Clear();
+
+            Assert.That(layout.ObstacleAreas, Is.EqualTo(new[] { obstacleArea }));
+        }
+
+        [Test]
+        public void ReplaceObstacleAreas_WithoutAList_Throws()
+        {
+            MapLayout layout = _objects.CreateMapLayout(null, null);
+
+            Assert.Throws<ArgumentNullException>(() => layout.ReplaceObstacleAreas(null));
+        }
+
         private void AssertSingleProblem(MapLayout layout, string expectedText)
         {
             IReadOnlyList<string> problemList = layout.Validate(_database, _gridSettings);
