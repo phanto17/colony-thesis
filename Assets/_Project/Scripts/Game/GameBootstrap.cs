@@ -35,6 +35,7 @@ namespace Colony.Game
         [SerializeField] private GroundFeaturesView _groundFeaturesView;
         [SerializeField] private BuildingPickerView _buildingPicker;
         [SerializeField] private HudView _hud;
+        [SerializeField] private TimeControlsView _timeControls;
         [SerializeField] private FactoryPanelView _factoryPanel;
 
         private PrototypeControls _controls;
@@ -116,6 +117,7 @@ namespace Colony.Game
                 power,
                 _population,
                 _simulation.EventBus);
+            _timeControls.Initialize(_simulation.Clock, _simulationSettings.GameSpeeds, _population);
             _factoryPanel.Initialize(registry, production, _gameDatabase.Recipes);
             _placementController.Initialize(
                 _controls,
@@ -123,6 +125,7 @@ namespace Colony.Game
                 registry,
                 _buildingPicker,
                 _factoryPanel,
+                _hud,
                 _gameDatabase.Buildings);
         }
 
@@ -141,6 +144,11 @@ namespace Colony.Game
             else if (_controls.WasQuickLoadPressedThisFrame)
             {
                 QuickLoad();
+            }
+
+            if (_controls.WasPausePressedThisFrame)
+            {
+                _timeControls.TogglePause();
             }
 
             // Unscaled time: the simulation has its own pause and speed, so Unity's time
@@ -226,12 +234,14 @@ namespace Colony.Game
                 && _groundFeaturesView != null
                 && _buildingPicker != null
                 && _hud != null
+                && _timeControls != null
                 && _factoryPanel != null;
         }
 
         private IReadOnlyList<string> FindDataProblems()
         {
             List<string> problemList = new List<string>(_gameDatabase.Validate());
+            problemList.AddRange(_simulationSettings.Validate());
             problemList.AddRange(_storageSettings.Validate(_gameDatabase.Resources));
             problemList.AddRange(_energySettings.Validate(_gameDatabase.Resources, _storageSettings));
             problemList.AddRange(_populationSettings.Validate(_gameDatabase.Resources));

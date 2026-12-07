@@ -7,7 +7,7 @@ namespace Colony.Game
     /// <summary>
     /// The player's controls in the prototype, read through the Input System:
     /// camera pan, zoom and turn, the pointer, placing and removing a building, picking which one,
-    /// and quick save and quick load.
+    /// pausing the game, and quick save and quick load.
     /// </summary>
     public sealed class PrototypeControls : IDisposable
     {
@@ -19,6 +19,7 @@ namespace Colony.Game
         private const string QUICK_LOAD_BINDING = "<Keyboard>/f9";
         private const string TURN_LEFT_BINDING = "<Keyboard>/q";
         private const string TURN_RIGHT_BINDING = "<Keyboard>/e";
+        private const string PAUSE_BINDING = "<Keyboard>/space";
         private const string TWO_AXIS_COMPOSITE = "2DVector";
         private const string COMPOSITE_UP = "Up";
         private const string COMPOSITE_DOWN = "Down";
@@ -47,6 +48,7 @@ namespace Colony.Game
         private readonly InputAction _quickLoadAction;
         private readonly InputAction _turnLeftAction;
         private readonly InputAction _turnRightAction;
+        private readonly InputAction _pauseAction;
         private readonly InputAction[] _pickBuildingActionArray;
 
         public PrototypeControls()
@@ -84,6 +86,10 @@ namespace Colony.Game
                 nameof(TurnDirection),
                 InputActionType.Button,
                 TURN_RIGHT_BINDING);
+            _pauseAction = new InputAction(
+                nameof(WasPausePressedThisFrame),
+                InputActionType.Button,
+                PAUSE_BINDING);
             _pickBuildingActionArray = CreatePickBuildingActions();
         }
 
@@ -97,6 +103,9 @@ namespace Colony.Game
         public bool WasQuickSavePressedThisFrame => _quickSaveAction.WasPressedThisFrame();
 
         public bool WasQuickLoadPressedThisFrame => _quickLoadAction.WasPressedThisFrame();
+
+        /// <summary>True in the frame Space was pressed: stop time, or start it again.</summary>
+        public bool WasPausePressedThisFrame => _pauseAction.WasPressedThisFrame();
 
         /// <summary>Requested camera movement: X is right, Y is forward, each from -1 to 1.</summary>
         public Vector2 Pan => _panAction.ReadValue<Vector2>();
@@ -149,6 +158,7 @@ namespace Colony.Game
             _quickLoadAction.Enable();
             _turnLeftAction.Enable();
             _turnRightAction.Enable();
+            _pauseAction.Enable();
             for (int i = 0; i < _pickBuildingActionArray.Length; i++)
             {
                 _pickBuildingActionArray[i].Enable();
@@ -166,6 +176,7 @@ namespace Colony.Game
             _quickLoadAction.Dispose();
             _turnLeftAction.Dispose();
             _turnRightAction.Dispose();
+            _pauseAction.Dispose();
             for (int i = 0; i < _pickBuildingActionArray.Length; i++)
             {
                 _pickBuildingActionArray[i].Dispose();

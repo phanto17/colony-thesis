@@ -1,4 +1,4 @@
-/* Fills the screen without catching clicks; nothing in the HUD can be clicked yet. */
+/* Fills the screen without catching clicks; only the panel itself blocks the world. */
 .hud-screen {
     flex-grow: 1;
     align-items: flex-start;
@@ -28,6 +28,43 @@
     font-size: 18px;
     -unity-font-style: bold;
     color: rgb(230, 235, 240);
+}
+
+/* The pause and speed buttons; TimeControlsView adds them. */
+.hud-time-controls {
+    flex-direction: row;
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+    border-bottom-width: 1px;
+    border-bottom-color: rgb(70, 80, 96);
+}
+
+.time-button {
+    flex-grow: 1;
+    margin: 0 2px;
+    padding: 4px 8px;
+    font-size: 14px;
+    color: rgb(230, 235, 240);
+    background-color: rgb(50, 58, 70);
+    border-width: 2px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 4px;
+}
+
+.time-button:hover {
+    background-color: rgb(70, 80, 96);
+}
+
+/* Same green as the chosen building on the picker bar. */
+.time-button--chosen {
+    border-color: rgb(110, 200, 120);
+    background-color: rgb(45, 75, 55);
+}
+
+/* Amber while time is stopped, so a paused game is noticed. */
+.time-button--paused {
+    border-color: rgb(240, 180, 60);
+    background-color: rgb(80, 64, 30);
 }
 
 .resource-row {

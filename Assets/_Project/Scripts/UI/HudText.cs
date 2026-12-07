@@ -14,6 +14,7 @@ namespace Colony.UI
         public const int MINUTES_PER_DAY = HOURS_PER_DAY * MINUTES_PER_HOUR;
         public const string GAME_SAVED_MESSAGE = "Game saved";
         public const string GAME_LOADED_MESSAGE = "Game loaded";
+        public const string PAUSE_BUTTON_TEXT = "Pause";
 
         private const string DAY_FORMAT = "Day {0}";
         private const string TIME_FORMAT = "{0:00}:{1:00}";
@@ -22,6 +23,7 @@ namespace Colony.UI
         private const string COLONISTS_FORMAT = "Colonists {0}";
         private const string SAVE_FAILED_FORMAT = "Could not save: {0}";
         private const string LOAD_FAILED_FORMAT = "Could not load: {0}";
+        private const string SPEED_FORMAT = "{0}×";
 
         /// <summary>
         /// The day as players count it: "Day 1" during the first day. The calendar counts
@@ -113,6 +115,17 @@ namespace Colony.UI
             }
 
             return string.Format(CultureInfo.InvariantCulture, COLONISTS_FORMAT, colonistCount);
+        }
+
+        /// <summary>A game speed as its button shows it, for example "2×" or "1.5×".</summary>
+        public static string FormatSpeed(double speed)
+        {
+            if (!(speed > 0.0) || double.IsInfinity(speed))
+            {
+                throw new ArgumentOutOfRangeException(nameof(speed), speed, "A game speed must be a positive number.");
+            }
+
+            return string.Format(CultureInfo.InvariantCulture, SPEED_FORMAT, speed);
         }
 
         /// <summary>Why a quick save failed, for example "Could not save: the disk is full".</summary>
