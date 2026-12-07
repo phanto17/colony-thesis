@@ -99,6 +99,17 @@ namespace Colony.Tests.Project
         }
 
         [Test]
+        public void SimulationSettingsAsset_ProjectData_OffersNormalDoubleAndTripleSpeed()
+        {
+            SimulationSettings settings =
+                AssetDatabase.LoadAssetAtPath<SimulationSettings>(SIMULATION_SETTINGS_PATH);
+
+            Assert.That(settings, Is.Not.Null, $"Missing asset: {SIMULATION_SETTINGS_PATH}");
+            Assert.That(settings.Validate(), Is.Empty);
+            Assert.That(settings.GameSpeeds, Is.EqualTo(new[] { 1.0, 2.0, 3.0 }));
+        }
+
+        [Test]
         public void BuildScenes_ProjectSettings_MainSceneIsFirstAndOnly()
         {
             EditorBuildSettingsScene[] sceneArray = EditorBuildSettings.scenes;

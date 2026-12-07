@@ -13,3 +13,7 @@ MonoBehaviour:
   m_Name: SimulationSettings
   m_EditorClassIdentifier: Colony.Data::Colony.Data.SimulationSettings
   _dayLengthSeconds: 2880
+  _gameSpeeds:
+  - 1
+  - 2
+  - 3
