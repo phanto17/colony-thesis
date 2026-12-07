@@ -14,3 +14,18 @@ Packages that come with every new Unity project (the project template and Unity'
 | Settings Manager | `com.unity.settings-manager` 2.1.1 | Unity Technologies ApS | Unity Companion License | Unity package registry (`https://packages.unity.com`) | 2026-12-01 | Added automatically: Splines needs it. Editor only. Not used by our code. |
 
 The licence text of each package is in its `LICENSE.md`, which Unity keeps under `Library/PackageCache/` after the package is installed. The Unity Companion License: <http://www.unity3d.com/legal/licenses/Unity_Companion_License> (the address given in each package's `LICENSE.md`).
+
+## Assets
+
+Textures of the Mars map (see `HowItWorks/pl/13`). All four sets come from Poly Haven (<https://polyhaven.com>) under the CC0 1.0 licence (public domain): free to use, also commercially, and naming the author is not required. We name the authors anyway, for the bibliography. From each set the project holds two 2K (2048 × 2048) JPG images, the colour image (`_diff_`) and the normal map (`_nor_gl_`), in `Assets/underthedome_map/Textures/<set>/`. Oliwier chose and downloaded them while building the map (his source list is dated 2026-12-03).
+
+| Name | Author | Published | Licence | Source | Added | Why |
+| --- | --- | --- | --- | --- | --- | --- |
+| Red Sand | Rohit Seervi | 2023 | CC0 1.0 | <https://polyhaven.com/a/red_sand> | 2026-12-07 | Terrain: flat ground (sand). Also blended into the rocks. |
+| Red Laterite Soil Stones | Amal Kumar | 2022 | CC0 1.0 | <https://polyhaven.com/a/red_laterite_soil_stones> | 2026-12-07 | Terrain: patches of gravel and small stones, also settled on the tops of rocks. |
+| Rock Face | Greg Zaal (photography), Dario Barresi (processing) | 2024 | CC0 1.0 | <https://polyhaven.com/a/rock_face> | 2026-12-07 | Steep mountain slopes, boulders, outcrops, rock formations, crater rims. |
+| Snow 02 | Rob Tuytel | 2019 | CC0 1.0 | <https://polyhaven.com/a/snow_02> | 2026-12-07 | Frozen water in the craters. |
+
+Poly Haven's licence page: <https://polyhaven.com/license>. The CC0 1.0 text: <https://creativecommons.org/publicdomain/zero/1.0/>. Authors and publication years are taken from each asset's Poly Haven page (read 2026-12-07).
+
+The map itself (geometry, materials, the terrain shader and the Editor script) is the team's own work and is not listed here.

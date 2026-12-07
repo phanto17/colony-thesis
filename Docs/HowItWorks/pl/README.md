@@ -32,6 +32,7 @@ Nazwy klas, plików, folderów i pozycji menu Unity zostają po angielsku, bo ta
 | 10 | [Kolejka produkcji](10-production-queue.md) | Kolejka zleceń każdej fabryki, miejsca produkcji zależne od poziomu, wejścia pobierane przy zaczęciu przedmiotu, czas w tickach, ścisła kolejność, czekanie na miejsce w magazynie, pauza bez zasilania, panel fabryki, stan do zapisu gry |
 | 11 | [Koloniści, żywność i woda](11-colonists-food-and-water.md) | Liczba kolonistów, codzienne utrzymanie po rozpoczęciu dnia, budżet żywnościowy z żywności i wody, głód, przegrana kolonii i pauza, wiersz kolonistów w HUD, stan do zapisu gry |
 | 12 | [Zapis i wczytywanie gry](12-saving-and-loading.md) | Szybki zapis (F5) i szybkie wczytanie (F9), migawka kolonii, identyfikatory zamiast zasobów Unity, plik JSON z wersją formatu, zapis przez plik tymczasowy, kolejność odtwarzania systemów, wycofanie wczytania, komunikat w HUD |
+| 13 | [Mapa i teren](13-map-and-terrain.md) | Model mapy Marsa w 16 kaflach, niecka i góry, trzy materiały, shader terenu liczony w przestrzeni świata, rzutowanie trójplanarne, tekstury z Poly Haven, przypisywanie materiałów skryptem edytora, duże pliki w Git LFS |
 
 Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wzywanie kolonistów, pogoda, kopuła, trawa, najazdy, ekspedycje, samouczek).
 
@@ -52,6 +53,7 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wz
 | HUD | Stały panel nad obrazem gry z najważniejszymi informacjami: dniem, godziną, surowcami w magazynie, bilansem energii (z napisem „No power”, gdy kolonia nie ma zasilania) i liczbą kolonistów (z napisem „Colony lost” po przegranej), a po zapisie albo wczytaniu gry przez kilka sekund krótki komunikat. Na razie tylko je pokazuje. W kodzie: `HudView`. |
 | Identyfikator | Krótki, stały tekst nazywający surowiec, złoże, przepis albo budynek w danych i w zapisie gry, np. `iron`. Gracz go nie widzi. W kodzie: id. |
 | JSON | Prosty format tekstowy do zapisywania danych: nazwy pól w cudzysłowach, wartości po dwukropku, listy w nawiasach kwadratowych. Czyta go zarówno komputer, jak i człowiek. W tym formacie jest plik zapisu gry. |
+| Kafel mapy | Jedna z 16 części, na które pocięty jest model mapy (około 307 × 307 m). Unity pomija przy rysowaniu kafle, których kamera nie widzi. W scenie: obiekty od `TILE_r0_c0` do `TILE_r3_c3`. |
 | Kamera wirtualna | Opis tego, gdzie kamera ma być i jak ma patrzeć, bez rysowania obrazu. Pakiet Cinemachine co klatkę przenosi ten opis na prawdziwą kamerę. W kodzie i w scenie: `CinemachineCamera`, obiekt `Isometric Camera`. |
 | Kategoria surowca | Rodzaj surowca: przedmioty, żywność, woda albo energia. Służy regułom dla całego rodzaju, np. silos zwiększa pojemność każdego przedmiotu. |
 | Klatka | Jeden obraz narysowany na ekranie. Klatki trwają różnie długo, ticki zawsze tyle samo. |
@@ -63,10 +65,13 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wz
 | Koszt ulepszenia | Lista surowców i ich ilości, które trzeba wydać, żeby ulepszyć budynek do poziomu 2. Mają ją tylko budynki z poziomem maksymalnym 2. W kodzie: upgrade cost. |
 | LFS | Git Large File Storage: przechowuje duże pliki binarne (modele, tekstury, dźwięk) poza zwykłą historią gita. |
 | Magazyn globalny | Jedna wspólna pula wszystkich surowców kolonii, bez transportu między budynkami. W kodzie: `GlobalStorage`. |
+| Mapa normalnych | Obraz, który zamiast koloru przechowuje kierunek, w którym zwrócony jest każdy punkt powierzchni. Światło liczone według niego pokazuje drobne wypukłości bez dodatkowych trójkątów. W kodzie: normal map. |
+| Materiał | Zasób Unity, który mówi, jak narysować powierzchnię: którym shaderem, z jakimi teksturami i z jakimi ustawieniami. |
 | Miejsce produkcji | Miejsce w fabryce, w którym powstaje jeden przedmiot naraz. Fabryka na poziomie 1 ma jedno, na poziomie 2 dwa. Miejsce jest wolne, robi przedmiot albo trzyma gotowy przedmiot, dla którego brakuje miejsca w magazynie. W kodzie: slot, `ProductionSlot`. |
 | Migawka kolonii | Stan całej kolonii z jednej chwili: liczba ticków i stany do zapisu gry wszystkich systemów (magazyn, budynki, zasilanie, koloniści). Powstaje przy zapisie i jest odtwarzana przy wczytaniu. W kodzie: `ColonySnapshot`. |
 | Model zastępczy | Prosta bryła (zwykłe pudełko) używana, dopóki nie ma właściwego modelu. W kodzie: placeholder. |
 | Nadmiar | Część dodawanej ilości, która nie zmieściła się w magazynie, bo surowiec osiągnął pojemność. Magazyn jej nie przyjmuje, tylko zwraca jej wielkość. W kodzie: overflow. |
+| Niecka | Płaskie zagłębienie pośrodku mapy (około 375 × 375 m), otoczone górami. To część mapy przeznaczona do gry; tu stanie kolonia. |
 | Obrys budynku | Prostokąt komórek siatki, który zajmuje budynek, na przykład 2 × 2. W kodzie: footprint. |
 | Pakiet | Gotowa część Unity dołączona do projektu, na przykład Input System do obsługi klawiatury i myszy. Lista pakietów jest w `Packages/manifest.json`. |
 | Panel fabryki | Okno po prawej stronie ekranu, które otwiera się po kliknięciu fabryki: wybór przepisu i liczby sztuk, dodawanie i anulowanie zleceń, postęp miejsc produkcji. W kodzie: `FactoryPanelView`. |
@@ -85,14 +90,17 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wz
 | Przyciąganie do siatki | Przesunięcie wskazanego miejsca do najbliższego dozwolonego, tutaj do całych komórek siatki. W kodzie: snapping. |
 | Pull request | Prośba o włączenie gałęzi do `main`. Zmiany są przedtem sprawdzane. |
 | Punkt skupienia | Niewidoczny punkt na poziomie zabudowy, na który patrzy kamera. Gracz przesuwa go klawiszami W, A, S, D, a kamera podąża za nim. Klawisze Q i E przesuwają kamerę w lewo i w prawo po okręgu wokół niego. W scenie: obiekt `Camera Focus`. |
+| Rzutowanie trójplanarne | Nakładanie tekstury z trzech kierunków (wzdłuż osi X, Y i Z) i mieszanie wyników zależnie od tego, w którą stronę zwrócona jest powierzchnia. Dzięki temu tekstura nie rozciąga się na stromych ścianach. W kodzie: triplanar. |
 | Scena | Plik Unity z obiektami jednego miejsca w grze (kamera, światło, teren, obiekty gry). Nasza gra ma jedną scenę główną, `Main.unity`. |
 | ScriptableObject | Zasób Unity przechowujący dane (np. koszt budynku), które można zmieniać w Inspectorze. |
 | Serializacja | Zamiana danych z pamięci gry na tekst (albo inny zapis), który można przechować w pliku, i odwrotna zamiana tekstu na dane. U nas robi to `JsonUtility`, narzędzie wbudowane w Unity. |
+| Shader | Mały program karty graficznej, który liczy kolor każdego punktu rysowanej powierzchni. Teren i skały mapy rysuje nasz shader `MarsTriplanar`. |
 | Siła wiatru | Część pełnej produkcji, którą dają turbiny wiatrowe, w procentach od 0 do 100 (wartość zastępcza 50). Na razie stała w danych, w fazie 2 zmieni ją pogoda. |
 | Stan do zapisu gry | Kopia danych jednego systemu z jednej chwili, z której da się ten system odtworzyć po wczytaniu gry, np. lista postawionych budynków albo zawartość magazynu. Odtwarzanie najpierw sprawdza cały stan i przy błędzie niczego nie zmienia. W kodzie: klasy z końcówką `State`, np. `BuildingRegistryState`, oraz metody `CaptureState` i `Restore`. |
 | Surowiec | Wszystko, co kolonia gromadzi w magazynie: przedmioty (np. żelazo, stal), żywność, woda i energia. W kodzie: resource. |
 | Symulacja | Część kodu, która przechowuje reguły i stan gry, niezależnie od tego, co widać na ekranie. |
 | Szybki zapis i szybkie wczytanie | Zapis kolonii do jednego pliku jednym klawiszem (F5) i wczytanie jej z powrotem drugim (F9), bez menu. Nowy zapis zastępuje poprzedni. |
+| Tekstura | Obraz nakładany na model, np. zdjęcie piasku. Tekstury mapy pochodzą z biblioteki Poly Haven. |
 | Test Edit Mode | Test automatyczny uruchamiany w edytorze Unity bez wciskania Play. |
 | Tick | Jeden stały krok symulacji (0,1 s czasu gry). |
 | Tłumienie | Wygładzenie ruchu kamery: zamiast przeskoczyć do nowego miejsca, kamera dochodzi do niego płynnie w ułamku sekundy. W kodzie: damping. |

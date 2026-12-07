@@ -30,6 +30,7 @@ Each document answers the same questions, in this order:
 | 10 | [Production queue](10-production-queue.md) | Each factory's queue of orders, production slots by level, inputs taken when an item starts, time in ticks, strict order, waiting for storage space, paused without power, the factory panel, state for saving |
 | 11 | [Colonists, food and water](11-colonists-food-and-water.md) | The number of colonists, daily upkeep when a day starts, the food budget from food and water, starvation, losing the colony and the pause, the colonists line in the HUD, save state |
 | 12 | [Saving and loading](12-saving-and-loading.md) | Quick save (F5) and quick load (F9), the colony snapshot, ids instead of Unity assets, a JSON file with a format version, writing through a temporary file, the order in which systems are restored, load rollback, the message in the HUD |
+| 13 | [Map and terrain](13-map-and-terrain.md) | The Mars map model in 16 tiles, the basin and the mountains, three materials, the terrain shader computed in world space, triplanar projection, textures from Poly Haven, assigning materials with an Editor script, large files in Git LFS |
 
 New documents are added as systems are built (residential buildings and summoning colonists, weather, dome, grass, raids, expeditions, tutorial).
 
@@ -38,6 +39,7 @@ New documents are added as systems are built (residential buildings and summonin
 | Term | Meaning |
 | --- | --- |
 | Assembly | A separately compiled piece of the code. Each of our modules is one assembly. |
+| Basin | The flat hollow in the middle of the map (about 375 × 375 m), ringed by mountains. It is the part of the map meant for play; the colony will stand here. |
 | Build cost | The list of resources and amounts that must be spent to place a building, e.g. 20 Iron and 5 Steel. |
 | Build level | The single height at which every building stands, whatever the terrain below looks like. |
 | Building level | How far a building is developed: 1 when placed, 2 after an upgrade. Not every building can be upgraded; its max level (1 or 2) says so. In code: level, `MaxLevel`. |
@@ -73,7 +75,10 @@ New documents are added as systems are built (residential buildings and summonin
 | LFS | Git Large File Storage: keeps big binary files (models, textures, audio) outside normal git history. |
 | Load rollback | Putting back the colony from before the load when one of the systems refuses its part of the save. Thanks to it a load either succeeds completely or changes nothing. In code: `ColonySaver.Apply`. |
 | Map layout | A data file that says where on the grid obstacles and deposits lie (rectangles of cells). Laid out by hand in the Inspector. In code: `MapLayout`. |
+| Map tile | One of the 16 parts the map model is cut into (about 307 × 307 m). Unity skips tiles the camera cannot see when drawing. In the scene: the objects `TILE_r0_c0` to `TILE_r3_c3`. |
+| Material | A Unity asset that says how to draw a surface: with which shader, which textures and which settings. |
 | Mining drill | A building that extracts a resource from the deposit it stands on (GDD, section 3). |
+| Normal map | An image that stores, instead of colour, the direction each point of a surface faces. Light worked out from it shows small bumps without extra triangles. |
 | Obstacle | Grid cells no building may stand on, for example a rock. They are in the map layout and show as dark grey boxes in the game. |
 | Order | The player's instruction to a factory: a recipe and a number of items, e.g. 3 × Steel. The inputs of each item are taken only when that item starts. In code: `ProductionOrder`. |
 | Overflow | The part of an added amount that did not fit into storage because the resource reached its capacity. Storage does not take it; it only reports how much it was. |
@@ -94,6 +99,7 @@ New documents are added as systems are built (residential buildings and summonin
 | Scene | A Unity file holding the objects of one place in the game (camera, light, ground, game objects). Our game has one main scene, `Main.unity`. |
 | ScriptableObject | A Unity asset that stores data (e.g. a building's cost) editable in the Inspector. |
 | Serialization | Turning data in the game's memory into text (or another written form) that can be kept in a file, and turning the text back into data. For us, `JsonUtility`, a tool built into Unity, does it. |
+| Shader | A small program for the graphics card that works out the colour of every point of a drawn surface. The map's terrain and rocks are drawn by our `MarsTriplanar` shader. |
 | Simulation | The part of the code that holds the game rules and state, independent of what is drawn on screen. |
 | Snapping | Moving a pointed position to the nearest allowed one, here to whole grid cells. |
 | Solar panel | A building that produces energy only in daytime, from sunrise to sunset (GDD, section 10). |
@@ -101,7 +107,9 @@ New documents are added as systems are built (residential buildings and summonin
 | Starvation | The death of the colonists outside the food budget. It happens once a day, at the start of the day (GDD, sections 6 and 15). |
 | Storage capacity | The largest amount of one resource storage can hold, e.g. 500 Iron. Every resource has its own. |
 | Sunrise and sunset | The hours between which solar panels produce energy (placeholders 6:00 and 18:00). Set in `EnergySettings.asset`. |
+| Texture | An image laid on a model, e.g. a photograph of sand. The map's textures come from the Poly Haven library. |
 | Tick | One fixed step of the simulation (0.1 s of game time). |
+| Triplanar projection | Laying a texture from three directions (along the X, Y and Z axes) and blending the results by which way the surface faces. It keeps the texture from stretching on steep walls. |
 | UI Toolkit | Unity's system for building the player interface (buttons, bars, windows). The layout is described in UXML files and the look in USS files. |
 | Unscaled time | Frame time that Unity does not multiply by its own time scale. The simulation receives this time because it has its own pause and speed. In code: `Time.unscaledDeltaTime`. |
 | Upgrade cost | The list of resources and amounts that must be spent to upgrade a building to level 2. Only buildings with max level 2 have one. |
