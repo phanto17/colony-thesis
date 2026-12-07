@@ -99,7 +99,7 @@ All are in `Colony.Persistence` unless stated otherwise.
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 57 for this document (778 in the whole project). The tests build a colony from small test data: five resources, a Steel recipe, a 2 × 2 factory, a silo and a house.
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 57 for this document (784 in the whole project). The tests build a colony from small test data: five resources, a Steel recipe, a 2 × 2 factory, a silo and a house.
 
 - `SaveFileConverterTests` (18): a snapshot turned into a file and back keeps the number of ticks, the stored amounts, the buildings with their cells and levels, the orders, a busy and an idle production slot, power and colonists; a building without a queue still has none; an unknown resource, building, recipe in an order and recipe in a slot are rejected with the name and place of the error; a negative number of ticks, no buildings, no colonists and an empty building entry are rejected; a game database with a repeated id, no database and no snapshot give an error.
 - `SaveFileJsonTests` (12): time, power, colonists, storage, buildings and the queue pass through JSON text; a building without a queue and an idle production slot survive, although `JsonUtility` cannot write "nothing"; no text (three cases), text that is not JSON, the empty object `{}` and another format version are rejected, and the message names both versions; a file of version 1, from before the grid was fitted to the map, is rejected as well.
