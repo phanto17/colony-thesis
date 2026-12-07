@@ -22,7 +22,7 @@ We also need a clear list of packages, the ready-made parts of Unity added to th
 2. **Input setting.** In **Edit > Project Settings > Player > Active Input Handling**, **Input System Package** is selected. Unity's old input system is off, so every script must use the Input System. This gives the project one way of reading keys, not two.
 3. **Main scene.** `Assets/_Project/Scenes/Main.unity` is the only scene in the game's scene list (**File > Build Profiles**, number 0), so the finished game starts with it. It holds a camera (`Main Camera`, with `Camera Focus` and `Isometric Camera` to drive it, see 05), a light, a flat placeholder ground, the game objects `Game Bootstrap`, `Building Placement`, `Placed Buildings` and `Ground Features` (obstacles and deposits, see 05), and two interface objects: `Game UI` (the building picker bar) and `HUD` (see 08). It is the former prototype scene (`Prototype.unity`), moved and renamed in the Editor so every link between objects was kept.
 4. **Game start.** When the scene loads, `GameBootstrap` first checks that every file and object it needs is assigned in the Inspector. If something is missing, it writes an error to the Console and starts nothing; the camera and building placement then also write an error and switch themselves off. If everything is there, it checks the game data, the storage settings, the energy settings and the map layout (see 06, 07 and 09); if they have mistakes, it lists them and also starts nothing. If the data is valid, it creates the simulation, then global storage with the starting stock (see 07), the energy balance, which it adds to the simulation as a system (see 09), the ground with its obstacles and deposits, the building grid, the controls and the placement parts (see 05). Last, it hands the picker bar the list of buildings, and the HUD the calendar, storage, the list of resources, the energy balance and the event bus (see 08).
-5. **Day length from data.** The length of an in-game day (2880 s, which is 48 minutes; a placeholder, not yet confirmed) is stored in `Assets/_Project/Data/SimulationSettings.asset`. `GameBootstrap` reads it and passes it to the simulation. Designers can change it in the Inspector without touching code. The tick length (0.1 s) stays a constant in code, because it is a technical value, not a number for balancing the game.
+5. **Day length from data.** The length of an in-game day (2880 s, which is 48 minutes; a placeholder, not yet confirmed) is stored in `Assets/_Project/Data/SimulationSettings.asset`. `GameBootstrap` reads it and passes it to the simulation. Designers can change it in the Inspector without touching code. The tick length (0.1 s) stays a constant in code, because it is a technical value, not a number for balancing the game. The same file holds the list of game speeds the player chooses on the HUD (1, 2 and 3; see 08). Before the game starts, `GameBootstrap` checks this list (`Validate`): it must contain normal speed 1, and the speeds must be positive and rising.
 6. **Every frame.** Each frame, `GameBootstrap` tells the simulation how long the frame took in real time, and the simulation runs the ticks that fit into it (see 03). We use unscaled time (`Time.unscaledDeltaTime`): the frame time that Unity does not multiply by its own time scale. The simulation has its own pause and speed, so time must not be changed twice.
 
 ### Key classes
@@ -30,7 +30,7 @@ We also need a clear list of packages, the ready-made parts of Unity added to th
 | Class | Job |
 | --- | --- |
 | `GameBootstrap` | The game's single entry point: at start it checks the game data, creates the simulation, storage, the energy balance and the other parts, every frame it calls `Simulation.Update`, when the scene closes it releases the controls. |
-| `SimulationSettings` | Data file (ScriptableObject) with the length of an in-game day. Created with **Create > Colony > Simulation Settings**. |
+| `SimulationSettings` | Data file (ScriptableObject) with the length of an in-game day and the list of game speeds. Created with **Create > Colony > Simulation Settings**. |
 | `Simulation` | The simulation core (see 03); here it is only created and updated. |
 
 ## Why this approach
@@ -48,16 +48,19 @@ We also need a clear list of packages, the ready-made parts of Unity added to th
 
 - `Assets/_Project/Scenes/Main.unity`: the main scene.
 - `Assets/_Project/Scripts/Game/GameBootstrap.cs`: the start object.
-- `Assets/_Project/Scripts/Data/SimulationSettings.cs` and `Assets/_Project/Data/SimulationSettings.asset`: the day length.
+- `Assets/_Project/Scripts/Data/SimulationSettings.cs` and `Assets/_Project/Data/SimulationSettings.asset`: the day length and the game speeds.
+- `Assets/_Project/Tests/EditMode/Data/SimulationSettingsTests.cs`: tests of the speed list check.
 - `Packages/manifest.json`: the package list.
 - `ProjectSettings/EditorBuildSettings.asset`: the game's scene list (changed in **File > Build Profiles**, not by hand).
 - `Assets/_Project/Tests/EditMode/Project/ProjectSetupTests.cs`: tests of the project setup.
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 2 for this document (138 in the whole project):
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 3 for this document and 13 for the speed list (729 in the whole project):
 
 - `SimulationSettingsAsset_ProjectData_CreatesSimulation`: the file `SimulationSettings.asset` exists, and a simulation can be created from the day length stored in it. The test fails if someone deletes the file or enters a day shorter than one tick.
+- `SimulationSettingsAsset_ProjectData_OffersNormalDoubleAndTripleSpeed`: the speed list in the file has no problems and contains 1, 2 and 3.
+- `SimulationSettingsTests`: a valid list has no problems, also only speed 1 and a speed slower than normal; an empty list, a speed that is zero, negative, infinite or not a number, a wrong order, a repeat and a missing speed 1 give one problem each.
 - `BuildScenes_ProjectSettings_MainSceneIsFirstAndOnly`: the game's scene list holds exactly one scene, `Main.unity`, and it is enabled.
 
 To check by hand:

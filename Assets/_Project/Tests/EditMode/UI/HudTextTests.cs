@@ -153,6 +153,23 @@ namespace Colony.Tests.UI
             Assert.Throws<ArgumentOutOfRangeException>(() => HudText.FormatColonists(-1));
         }
 
+        [TestCase(1.0, "1×")]
+        [TestCase(3.0, "3×")]
+        [TestCase(1.5, "1.5×")]
+        public void FormatSpeed_Speed_ShowsTheNumberAndTimesSign(double speed, string expectedText)
+        {
+            Assert.That(HudText.FormatSpeed(speed), Is.EqualTo(expectedText));
+        }
+
+        [TestCase(0.0)]
+        [TestCase(-1.0)]
+        [TestCase(double.PositiveInfinity)]
+        [TestCase(double.NaN)]
+        public void FormatSpeed_SpeedThatIsNotPositive_Throws(double speed)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => HudText.FormatSpeed(speed));
+        }
+
         [Test]
         public void FormatSaveFailed_Reason_ShowsTheReason()
         {

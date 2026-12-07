@@ -33,7 +33,7 @@ Potrzebujemy też jednego miejsca, które odpowiada na pytanie „który jest dz
 | `TickContext` | Informacje przekazywane każdemu systemowi w każdym ticku. |
 | `Simulation` | Jest właścicielem zegara, kalendarza, szyny zdarzeń i listy systemów. `Update` (wywoływane przez scenę raz na klatkę), `Step` (wykonuje dokładnie N ticków, na potrzeby testów), `Restore` (wczytywanie), `AddSystem`. |
 
-Inne moduły mogą odczytywać zegar i kalendarz, włączać pauzę, zmieniać prędkość i subskrybować `OnDayStarted`. Metody, które przesuwają czas do przodu, są dostępne tylko wewnątrz tego modułu. Czas może więc płynąć wyłącznie przez `Simulation`, co gwarantuje, że ticki systemów zostaną wykonane.
+Inne moduły mogą odczytywać zegar i kalendarz, włączać pauzę, zmieniać prędkość i subskrybować `OnDayStarted`. Gracz włącza pauzę i zmienia prędkość przyciskami w HUD i spacją (zob. 08). Metody, które przesuwają czas do przodu, są dostępne tylko wewnątrz tego modułu. Czas może więc płynąć wyłącznie przez `Simulation`, co gwarantuje, że ticki systemów zostaną wykonane.
 
 ## Dlaczego takie rozwiązanie
 

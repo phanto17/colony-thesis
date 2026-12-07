@@ -14,11 +14,12 @@ namespace Colony.UI
     /// much is stored out of how much fits, the energy produced and used each second, a warning
     /// while the colony has no power, how many colonists are alive, a message once the colony
     /// is lost, and a short message after a quick save or load. It only reads the game's state;
-    /// nothing on it can be clicked yet.
+    /// the pause and speed buttons on the same panel belong to <see cref="TimeControlsView"/>.
     /// </summary>
     public sealed class HudView : MonoBehaviour
     {
         // Names and classes defined in Hud.uxml and Hud.uss.
+        private const string PANEL_ELEMENT_NAME = "hud-panel";
         private const string DAY_LABEL_NAME = "day-label";
         private const string TIME_LABEL_NAME = "time-label";
         private const string RESOURCE_LIST_NAME = "resource-list";
@@ -52,6 +53,7 @@ namespace Colony.UI
         private Action<ColonistCountChanged> _colonistCountChangedHandler;
         private Action<ColonyLost> _colonyLostHandler;
 
+        private VisualElement _panel;
         private Label _dayLabel;
         private Label _timeLabel;
         private Label _powerLabel;
@@ -108,6 +110,25 @@ namespace Colony.UI
             _messageHideTime = Time.unscaledTime + MESSAGE_SHOWN_SECONDS;
         }
 
+        /// <summary>
+        /// Answers whether the pointer is over the panel, so a click on it, for example on a
+        /// speed button, does not also place or remove a building behind it. Allocates nothing;
+        /// asked every frame.
+        /// </summary>
+        /// <param name="screenPosition">Pointer position in pixels, origin at the bottom left.</param>
+        public bool IsPointerOverPanel(Vector2 screenPosition)
+        {
+            if (_panel == null || _panel.panel == null)
+            {
+                return false;
+            }
+
+            // The panel counts pixels from the top of the screen, the Input System from the bottom.
+            Vector2 topLeftScreenPosition = new Vector2(screenPosition.x, Screen.height - screenPosition.y);
+            Vector2 panelPosition = RuntimePanelUtils.ScreenToPanel(_panel.panel, topLeftScreenPosition);
+            return _panel.worldBound.Contains(panelPosition);
+        }
+
         private void Start()
         {
             if (_calendar == null)
@@ -120,7 +141,7 @@ namespace Colony.UI
             {
                 Debug.LogError(
                     $"{nameof(HudView)}: assign a UI Document whose layout has the elements " +
-                    $"'{DAY_LABEL_NAME}', '{TIME_LABEL_NAME}', '{RESOURCE_LIST_NAME}', " +
+                    $"'{PANEL_ELEMENT_NAME}', '{DAY_LABEL_NAME}', '{TIME_LABEL_NAME}', '{RESOURCE_LIST_NAME}', " +
                     $"'{POWER_LABEL_NAME}', '{NO_POWER_LABEL_NAME}', '{COLONISTS_LABEL_NAME}', " +
                     $"'{COLONY_LOST_LABEL_NAME}' and '{MESSAGE_LABEL_NAME}'.",
                     this);
@@ -220,6 +241,7 @@ namespace Colony.UI
             }
 
             VisualElement root = _document.rootVisualElement;
+            _panel = root.Q<VisualElement>(PANEL_ELEMENT_NAME);
             _dayLabel = root.Q<Label>(DAY_LABEL_NAME);
             _timeLabel = root.Q<Label>(TIME_LABEL_NAME);
             resourceListElement = root.Q<VisualElement>(RESOURCE_LIST_NAME);
@@ -228,7 +250,8 @@ namespace Colony.UI
             _colonistsLabel = root.Q<Label>(COLONISTS_LABEL_NAME);
             _colonyLostLabel = root.Q<Label>(COLONY_LOST_LABEL_NAME);
             _messageLabel = root.Q<Label>(MESSAGE_LABEL_NAME);
-            return _dayLabel != null
+            return _panel != null
+                && _dayLabel != null
                 && _timeLabel != null
                 && resourceListElement != null
                 && _powerLabel != null

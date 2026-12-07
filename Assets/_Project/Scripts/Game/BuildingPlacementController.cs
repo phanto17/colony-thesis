@@ -25,6 +25,7 @@ namespace Colony.Game
         private BuildingRegistry _registry;
         private BuildingPickerView _picker;
         private FactoryPanelView _factoryPanel;
+        private HudView _hud;
         private IReadOnlyList<BuildingDefinition> _placeableBuildingList;
         private BuildingDefinition _selectedBuilding;
         private BuildingPlaceholder _preview;
@@ -35,6 +36,7 @@ namespace Colony.Game
             BuildingRegistry registry,
             BuildingPickerView picker,
             FactoryPanelView factoryPanel,
+            HudView hud,
             IReadOnlyList<BuildingDefinition> placeableBuildingList)
         {
             _controls = controls;
@@ -42,6 +44,7 @@ namespace Colony.Game
             _registry = registry;
             _picker = picker;
             _factoryPanel = factoryPanel;
+            _hud = hud;
             _placeableBuildingList = placeableBuildingList;
             _preview = BuildingPlaceholder.Create(PREVIEW_OBJECT_NAME, transform);
             _preview.Hide();
@@ -122,7 +125,9 @@ namespace Colony.Game
 
         private bool IsPointerOverInterface(Vector2 pointerPosition)
         {
-            return _picker.IsPointerOverBar(pointerPosition) || _factoryPanel.IsPointerOverPanel(pointerPosition);
+            return _picker.IsPointerOverBar(pointerPosition)
+                || _factoryPanel.IsPointerOverPanel(pointerPosition)
+                || _hud.IsPointerOverPanel(pointerPosition);
         }
 
         private bool TryOpenFactoryUnderPointer(Vector2 pointerPosition)

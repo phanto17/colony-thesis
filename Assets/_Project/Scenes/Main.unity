@@ -130,6 +130,7 @@ GameObject:
   - component: {fileID: 5330057}
   - component: {fileID: 5330058}
   - component: {fileID: 5330059}
+  - component: {fileID: 5330060}
   m_Layer: 0
   m_Name: HUD
   m_TagString: Untagged
@@ -187,6 +188,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7cfacc89b86cb204d859b4c209468170, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Colony.UI::Colony.UI.HudView
+  _document: {fileID: 5330058}
+--- !u!114 &5330060
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5330056}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fddeaa7e06ea1054596cca2343bfb028, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Colony.UI::Colony.UI.TimeControlsView
   _document: {fileID: 5330058}
 --- !u!1 &81848484
 GameObject:
@@ -246,6 +260,7 @@ MonoBehaviour:
   _groundFeaturesView: {fileID: 1725843744}
   _buildingPicker: {fileID: 776620868}
   _hud: {fileID: 5330059}
+  _timeControls: {fileID: 5330060}
   _factoryPanel: {fileID: 1022203889}
 --- !u!1 &490120046
 GameObject:
@@ -915,7 +930,9 @@ MonoBehaviour:
   _positionComposer: {fileID: 1753069932}
   _focusPoint: {fileID: 490120047}
   _pitchDegrees: 50
-  _yawDegrees: 45
+  _startYawDegrees: 45
+  _heldTurnSpeedDegreesPerSecond: 90
+  _turnSmoothTimeSeconds: 0.3
   _startDistanceMetres: 220
   _minDistanceMetres: 60
   _maxDistanceMetres: 600
