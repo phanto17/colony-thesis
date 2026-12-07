@@ -31,7 +31,7 @@ Sam teren pod domyślnym, niebieskim niebem Unity i w białym świetle nie wygl�
 
 ### Atmosfera
 
-Atmosferę przygotował grafik razem z mapą. Ustawia ją jedno polecenie edytora, a cztery liczby zmieniliśmy potem pod naszą kamerę.
+Atmosferę przygotował grafik razem z mapą. Ustawia ją jedno polecenie edytora, a pięć ustawień zmieniliśmy potem pod naszą kamerę.
 
 12. **Niebo.** Tło sceny rysuje nasz shader „Beyond The Dome/Mars Dusty Sky” (materiał `MARS_Sky`). Maluje przejście od koloru pyłu przy horyzoncie do ciemniejszego w zenicie i dodaje tarczę słońca z poświatą w miejscu, z którego świeci światło kierunkowe sceny. Horyzont ma ten sam kolor co mgła, więc góry płynnie w niego przechodzą.
 13. **Słońce.** To jedyne światło w scenie (`Directional Light`). Stoi 28° nad horyzontem, ma ciepły kolor, jasność 1,1 i miękkie cienie. Niskie słońce daje długie cienie.
@@ -40,14 +40,14 @@ Atmosferę przygotował grafik razem z mapą. Ustawia ją jedno polecenie edytor
 16. **Profil efektów.** Obiekt `MARS_Atmosphere` w scenie to globalny Volume, czyli pojemnik na efekty działające w całej scenie. Wskazuje plik `MARS_Atmosphere_Profile.asset`, w którym jest sześć efektów:
     - **mgła wolumetryczna** (z pakietu URP Volumetric Fog): pył w powietrzu, w którym widać smugi światła słonecznego. Sięga od wysokości 0 do 120 m i jest liczona do 512 m od kamery, w 32 krokach na piksel;
     - **mapowanie tonów** (Tonemapping, tryb ACES): zamienia bardzo jasne i bardzo ciemne wartości na zakres, który pokaże ekran, z filmowym kontrastem;
-    - **korekcja barw** (Color Adjustments i White Balance): obraz jest odrobinę ciemniejszy, ma więcej kontrastu, mniej nasycenia i cieplejszy odcień;
+    - **korekcja barw** (Color Adjustments i White Balance): obraz jest jaśniejszy (Post Exposure 0,5), ma więcej kontrastu, mniej nasycenia i cieplejszy odcień;
     - **poświata** (Bloom): bardzo jasne miejsca delikatnie świecą;
     - **winieta** (Vignette): rogi obrazu są lekko przyciemnione.
 17. **Efekty końcowe na kamerze.** Te efekty są nakładane na gotowy obraz klatki. Działają tylko wtedy, gdy kamera ma włączone Post Processing, więc `Main Camera` dostała składnik z ustawieniami URP, w którym jest ono włączone. Kamera rysuje teraz do 2000 m (wcześniej 3000 m), co nadal obejmuje całą mapę z najdalszego oddalenia.
 18. **Cienie.** URP rysuje cienie tylko do pewnej odległości od kamery (zasięg cieni) i dzieli ten zasięg na cztery pasy o różnej dokładności (kaskady cieni). Zasięg wynosił 50 m, a nasza kamera nigdy nie jest bliżej punktu skupienia niż 60 m, więc w grze nie było widać żadnego cienia. Teraz wynosi 500 m, co obejmuje cały kadr przy startowym ustawieniu kamery. To ustawienie leży w pliku `PC_RPAsset.asset`.
 19. **Dodatkowe kroki renderera.** Renderer to plik (`PC_Renderer.asset`) z listą kroków, w których URP rysuje klatkę. Atmosfera dopisała do niego dwa kroki (renderer feature): `VolumetricFog`, który rysuje mgłę wolumetryczną, i `MarsGroundFog`, który jest wyłączony.
 20. **Przyziemna mgła (wyłączona).** Grafik przygotował też cienką warstwę gęstej mgły tuż nad gruntem. Trzyma się ona kształtu terenu dzięki zapisanej mapie wysokości (`MARS_TerrainHeight.asset`). Warstwa ma 0,8 m grubości i jest liczona w 32 krokach na odcinku do 280 m. Dla postaci stojącej na ziemi to wystarcza. Nasza kamera patrzy z około 170 m, więc jeden krok ma kilka metrów i prawie zawsze omija warstwę, a efekt urywa się linią 280 m od kamery. Pliki są w projekcie, bo polecenie ustawiające ich wymaga, ale krok renderera jest wyłączony, żeby nie kosztował czasu rysowania. Czy przerobić go pod widok z góry, to pytanie do grafika.
-21. **Polecenie ustawiające.** Wszystko powyżej ustawia skrypt edytora `BeyondDomeAtmosphere` (menu **Tools > Beyond the Dome > Setup Mars Atmosphere**). Zmienia plik URP i renderer, światło, niebo i mgłę, tworzy `MARS_Atmosphere` z profilem i włącza efekty końcowe na kamerze. Jego liczby są dobrane dla widoku z ziemi, więc po jednym uruchomieniu zmieniliśmy cztery z nich (tabela niżej). **Ponowne uruchomienie polecenia przywraca liczby grafika**, bo skrypt tworzy profil od nowa i nadpisuje ustawienia sceny. Po takim uruchomieniu trzeba je ustawić jeszcze raz według tabeli.
+21. **Polecenie ustawiające.** Wszystko powyżej ustawia skrypt edytora `BeyondDomeAtmosphere` (menu **Tools > Beyond the Dome > Setup Mars Atmosphere**). Zmienia plik URP i renderer, światło, niebo i mgłę, tworzy `MARS_Atmosphere` z profilem i włącza efekty końcowe na kamerze. Jego liczby są dobrane dla widoku z ziemi, więc po jednym uruchomieniu zmieniliśmy pięć ustawień (tabela niżej). **Ponowne uruchomienie polecenia przywraca liczby grafika**, bo skrypt tworzy profil od nowa i nadpisuje ustawienia sceny. Po takim uruchomieniu trzeba je ustawić jeszcze raz według tabeli.
 
 | Ustawienie | Wartość ze skryptu | Nasza wartość | Dlaczego |
 | --- | --- | --- | --- |
@@ -55,8 +55,9 @@ Atmosferę przygotował grafik razem z mapą. Ustawia ją jedno polecenie edytor
 | Mgła odległościowa, początek i koniec | 60 i 280 m | 500 i 1800 m | Kamera jest na starcie 220 m od punktu skupienia; przy liczbach ze skryptu środek kadru byłby w 73% zasłonięty mgłą. |
 | Zasięg mgły wolumetrycznej (profil) | 280 m | 512 m | Największa wartość, na jaką pozwala pakiet. Powyżej oddalenia około 500 m smugi światła nie sięgają gruntu. |
 | Krok `MarsGroundFog` (`PC_Renderer`) | włączony | wyłączony | Warstwa 0,8 m nie jest widoczna z góry (krok 20). |
+| Jasność obrazu, Post Exposure (profil) | -0,1 | 0,5 | U grafika obraz rozjaśniała mgła blisko kamery. Nasza zaczyna się 500 m dalej, więc bez tej zmiany widok startowy był ciemny. |
 
-To są wartości startowe, wyliczone z ustawienia kamery (nachylenie 50°, odległość od 60 do 600 m, 220 m na starcie; zob. 05). Ostateczny wygląd ocenia zespół razem z grafikiem.
+To są wartości startowe. Cztery pierwsze wynikają z ustawienia kamery (nachylenie 50°, odległość od 60 do 600 m, 220 m na starcie; zob. 05), a jasność została dobrana na oko. Ostateczny wygląd ocenia zespół razem z grafikiem.
 
 ### Najważniejsze pliki
 
@@ -169,6 +170,6 @@ Sprawdzenie ręczne:
 
 **Dlaczego przyziemna mgła jest wyłączona?** Jej warstwa ma 0,8 m grubości, a obliczenie robi 32 kroki na drodze od kamery. Z wysokości około 170 m krok ma kilka metrów i omija warstwę, więc efektu prawie nie widać, a kosztuje czas rysowania.
 
-**Co się stanie, jeśli ktoś jeszcze raz uruchomi Setup Mars Atmosphere?** Skrypt przywróci swoje liczby: mgłę od 60 do 280 m, zasięg cieni 250 m, zasięg mgły wolumetrycznej 280 m i włączoną przyziemną mgłę. Trzeba wtedy ustawić cztery wartości z tabeli w tym dokumencie.
+**Co się stanie, jeśli ktoś jeszcze raz uruchomi Setup Mars Atmosphere?** Skrypt przywróci swoje liczby: mgłę od 60 do 280 m, zasięg cieni 250 m, zasięg mgły wolumetrycznej 280 m, włączoną przyziemną mgłę i ciemniejszy obraz (Post Exposure -0,1). Trzeba wtedy ustawić pięć wartości z tabeli w tym dokumencie.
 
 **Co to są efekty końcowe?** Poprawki nakładane na gotowy obraz klatki, tak jak filtr na zdjęcie: kontrast, odcień, poświata, przyciemnione rogi. Scena jest najpierw rysowana zwyczajnie, a potem cały obraz przechodzi przez te poprawki.

@@ -31,7 +31,7 @@ The terrain alone, under Unity's default blue sky and in white light, does not l
 
 ### Atmosphere
 
-The artist prepared the atmosphere together with the map. One Editor command sets it up, and we then changed four numbers for our camera.
+The artist prepared the atmosphere together with the map. One Editor command sets it up, and we then changed five settings for our camera.
 
 12. **Sky.** The background of the scene is drawn by our shader "Beyond The Dome/Mars Dusty Sky" (material `MARS_Sky`). It paints a blend from the colour of dust at the horizon to a darker one at the zenith and adds the sun's disc with a glow in the place the scene's directional light shines from. The horizon has the same colour as the fog, so the mountains pass into it smoothly.
 13. **Sun.** It is the only light in the scene (`Directional Light`). It stands 28° above the horizon and has a warm colour, brightness 1.1 and soft shadows. A low sun gives long shadows.
@@ -40,14 +40,14 @@ The artist prepared the atmosphere together with the map. One Editor command set
 16. **Effects profile.** The `MARS_Atmosphere` object in the scene is a global Volume, a container for effects that work in the whole scene. It points at the file `MARS_Atmosphere_Profile.asset`, which holds six effects:
     - **volumetric fog** (from the URP Volumetric Fog package): dust in the air in which shafts of sunlight show. It reaches from height 0 to 120 m and is computed up to 512 m from the camera, in 32 steps per pixel;
     - **tone mapping** (Tonemapping, ACES mode): turns very bright and very dark values into the range a screen can show, with a film-like contrast;
-    - **colour grading** (Color Adjustments and White Balance): the picture is a little darker, has more contrast, less saturation and a warmer tint;
+    - **colour grading** (Color Adjustments and White Balance): the picture is brighter (Post Exposure 0.5), has more contrast, less saturation and a warmer tint;
     - **bloom** (Bloom): very bright places glow gently;
     - **vignette** (Vignette): the corners of the picture are slightly darkened.
 17. **Post-processing on the camera.** These effects are laid over the finished picture of a frame. They work only when the camera has Post Processing on, so `Main Camera` got a component with URP settings in which it is on. The camera now draws up to 2000 m (3000 m before), which still covers the whole map from the farthest zoom.
 18. **Shadows.** URP draws shadows only up to a set distance from the camera (the shadow distance) and splits that distance into four bands of different precision (shadow cascades). The distance was 50 m and our camera is never closer to its focus point than 60 m, so no shadow was visible in the game. It is 500 m now, which covers the whole view with the camera at its start setting. This setting is in the file `PC_RPAsset.asset`.
 19. **Extra renderer steps.** The renderer is a file (`PC_Renderer.asset`) with the list of steps in which URP draws a frame. The atmosphere added two steps to it (renderer features): `VolumetricFog`, which draws the volumetric fog, and `MarsGroundFog`, which is switched off.
 20. **Ground fog (switched off).** The artist also prepared a thin layer of dense fog just above the ground. It follows the shape of the terrain thanks to a stored height map (`MARS_TerrainHeight.asset`). The layer is 0.8 m thick and is computed in 32 steps over at most 280 m. For a character standing on the ground that is enough. Our camera looks from about 170 m, so one step is several metres long and almost always misses the layer, and the effect ends in a line 280 m from the camera. The files are in the project, because the setup command needs them, but the renderer step is switched off so that it costs no drawing time. Whether to rework it for the view from above is a question for the artist.
-21. **The setup command.** Everything above is set by the Editor script `BeyondDomeAtmosphere` (menu **Tools > Beyond the Dome > Setup Mars Atmosphere**). It changes the URP file and the renderer, the light, the sky and the fog, creates `MARS_Atmosphere` with its profile and turns post-processing on for the camera. Its numbers are chosen for a view from the ground, so after one run we changed four of them (table below). **Running the command again restores the artist's numbers**, because the script creates the profile anew and overwrites the scene settings. After such a run they must be set again from the table.
+21. **The setup command.** Everything above is set by the Editor script `BeyondDomeAtmosphere` (menu **Tools > Beyond the Dome > Setup Mars Atmosphere**). It changes the URP file and the renderer, the light, the sky and the fog, creates `MARS_Atmosphere` with its profile and turns post-processing on for the camera. Its numbers are chosen for a view from the ground, so after one run we changed five settings (table below). **Running the command again restores the artist's numbers**, because the script creates the profile anew and overwrites the scene settings. After such a run they must be set again from the table.
 
 | Setting | Value from the script | Our value | Why |
 | --- | --- | --- | --- |
@@ -55,8 +55,9 @@ The artist prepared the atmosphere together with the map. One Editor command set
 | Distance fog, start and end | 60 and 280 m | 500 and 1800 m | At the start the camera is 220 m from its focus point; with the script's numbers the middle of the view would be 73% hidden by fog. |
 | Volumetric fog distance (profile) | 280 m | 512 m | The largest value the package allows. Above a zoom of about 500 m the light shafts do not reach the ground. |
 | `MarsGroundFog` step (`PC_Renderer`) | on | off | A layer of 0.8 m is not visible from above (step 20). |
+| Picture brightness, Post Exposure (profile) | -0.1 | 0.5 | In the artist's setup the fog close to the camera lightened the picture. Ours starts 500 m farther away, so without this change the start view was dark. |
 
-These are starting values, worked out from the camera setting (pitch 50°, distance from 60 to 600 m, 220 m at the start; see 05). The team judges the final look together with the artist.
+These are starting values. The first four follow from the camera setting (pitch 50°, distance from 60 to 600 m, 220 m at the start; see 05), and the brightness was chosen by eye. The team judges the final look together with the artist.
 
 ### Key files
 
@@ -169,6 +170,6 @@ Manual check:
 
 **Why is the ground fog switched off?** Its layer is 0.8 m thick, and the computation takes 32 steps along the way from the camera. From a height of about 170 m a step is several metres long and misses the layer, so the effect is almost invisible while it costs drawing time.
 
-**What happens if someone runs Setup Mars Atmosphere again?** The script restores its own numbers: fog from 60 to 280 m, shadow distance 250 m, volumetric fog distance 280 m and the ground fog switched on. The four values from the table in this document must then be set again.
+**What happens if someone runs Setup Mars Atmosphere again?** The script restores its own numbers: fog from 60 to 280 m, shadow distance 250 m, volumetric fog distance 280 m, the ground fog switched on and a darker picture (Post Exposure -0.1). The five values from the table in this document must then be set again.
 
 **What is post-processing?** Corrections laid over the finished picture of a frame, like a filter on a photograph: contrast, tint, glow, darkened corners. The scene is first drawn as usual, and then the whole picture passes through these corrections.
