@@ -37,7 +37,7 @@ Since task T03 every system can copy its state and put it back (state for a save
    ],
    ```
 
-4. **Format version.** At the start of the file is the format version number (`_formatVersion`, now 1). The game reads only files of this version. A file that is empty, is not JSON or has another number is rejected with an explanation, e.g. "The save file has format version 2; this game reads version 1". When we change the layout of the file in the future, we raise the number, and old files will not be silently read wrong.
+4. **Format version.** At the start of the file is the format version number (`_formatVersion`, now 2). The game reads only files of this version. A file that is empty, is not JSON or has another number is rejected with an explanation, e.g. "The save file has format version 1; this game reads version 2". We raise the number whenever old files would be read wrong. That happens when the layout of the file changes, and also when the same numbers start to mean something else. Version 2 came on 2026-12-07 with the grid fitted to the map (see 05): a cell number from the old 100 × 100 grid points at a different place on the 48 × 48 grid, or at no place at all.
 5. **Limits of `JsonUtility`.** This tool cannot write "no object" or "no text". So a building without a production queue has the flag `_hasProduction: false` in the file, and an idle production slot has an empty recipe id. The file classes turn this back into "no queue" and "idle slot" themselves, so the rest of the code never sees it.
 6. **Writing to disk without risk.** `SaveFileStore` first writes the new text to a temporary file next to it (`colony-save.json.tmp`), and only then replaces the old file with it in one step. If the game stopped while writing, the old save stays whole. The file lives in the game's data folder (`Application.persistentDataPath`); on Windows that is `%USERPROFILE%\AppData\LocalLow\DefaultCompany\colony-thesis\colony-save.json`.
 7. **Loading: the file is checked first.** F9 reads the text from disk, checks the version, checks that all parts are there (time, storage, buildings, power, colonists), and turns the ids back into game objects. Any error at this stage ends the load before anything in the game changes.
@@ -99,10 +99,10 @@ All are in `Colony.Persistence` unless stated otherwise.
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 56 for this document (695 in the whole project). The tests build a colony from small test data: five resources, a Steel recipe, a 2 × 2 factory, a silo and a house.
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 57 for this document (778 in the whole project). The tests build a colony from small test data: five resources, a Steel recipe, a 2 × 2 factory, a silo and a house.
 
 - `SaveFileConverterTests` (18): a snapshot turned into a file and back keeps the number of ticks, the stored amounts, the buildings with their cells and levels, the orders, a busy and an idle production slot, power and colonists; a building without a queue still has none; an unknown resource, building, recipe in an order and recipe in a slot are rejected with the name and place of the error; a negative number of ticks, no buildings, no colonists and an empty building entry are rejected; a game database with a repeated id, no database and no snapshot give an error.
-- `SaveFileJsonTests` (11): time, power, colonists, storage, buildings and the queue pass through JSON text; a building without a queue and an idle production slot survive, although `JsonUtility` cannot write "nothing"; no text (three cases), text that is not JSON, the empty object `{}` and another format version are rejected, and the message names both versions.
+- `SaveFileJsonTests` (12): time, power, colonists, storage, buildings and the queue pass through JSON text; a building without a queue and an idle production slot survive, although `JsonUtility` cannot write "nothing"; no text (three cases), text that is not JSON, the empty object `{}` and another format version are rejected, and the message names both versions; a file of version 1, from before the grid was fitted to the map, is rejected as well.
 - `ColonySaverTests` (14): a snapshot of a running colony (a factory with an order of 10 Steel, a silo and a house, one day and 30 ticks) loaded into another colony restores the tick count and day, storage, the buildings in place of the old ones, the silo bonus, the factory queue, power and colonists; after another day both colonies hold the same amounts; the whole way through JSON text gives the same colony; a lost colony stays lost; overlapping buildings and a negative number of colonists are rejected, and the colony returns to its state before the load (time, buildings, storage, capacity, colonists); no snapshot and no simulation give an error.
 - `SaveFileStoreTests` (9): written text comes back when read; a new save replaces the old one; a missing folder is created; after two saves only the save file is in the folder, with no temporary file; a missing file gives an error with the path; no text and no path (three cases) give an error.
 - `HudTextTests` (4 for this document): "Could not save: …" and "Could not load: …" with the reason; no reason gives an error.
@@ -114,7 +114,7 @@ Manual check:
 3. Remove one building with the right mouse button and place another somewhere else. The amounts in the HUD change.
 4. Press F9. "Game loaded" appears, the buildings and amounts are as in step 2, and the day and hour go back to the moment of saving.
 5. Open the file `%USERPROFILE%\AppData\LocalLow\DefaultCompany\colony-thesis\colony-save.json` in Notepad. It contains the ids of the placed buildings and their cells.
-6. Exit Play. In the file, change `"_formatVersion": 1` to `2` and save. Press Play and F9: the HUD shows "Could not load: The save file has format version 2; this game reads version 1.", and the game goes on. Change it back to `1`.
+6. Exit Play. In the file, change `"_formatVersion": 2` to `1` and save. Press Play and F9: the HUD shows "Could not load: The save file has format version 1; this game reads version 2.", and the game goes on. Change it back to `2`.
 7. Change the id of one building in the file to `xyz`. In Play, press F9: the HUD shows "unknown building 'xyz'", and the colony does not change. Delete the file to start from a clean game.
 8. Read the test `Apply_NegativeColonistCount_ThrowsSaveFileExceptionAndPutsBackEarlierParts` in `ColonySaverTests.cs`: it shows the load rollback when the error comes only at the last system.
 
@@ -124,7 +124,9 @@ Manual check:
 
 **What happens if a new version of the game removes a building that is in someone's save?** Loading reports "unknown building" with the building's number in the file and changes nothing. The game does not guess what to do with an unknown building.
 
-**Why a format version number?** So the game recognises a file written in a different layout and rejects it with a clear message instead of reading it wrong. Renaming a field in the file classes requires raising this number.
+**Why a format version number?** So the game recognises a file written in a different layout and rejects it with a clear message instead of reading it wrong. Renaming a field in the file classes requires raising this number. So does a change in what the stored numbers mean: when the grid was fitted to the map, the number went from 1 to 2, because the cells in old files pointed at other places.
+
+**What happens to saves made before the grid was fitted to the map?** The game rejects them with the version message and goes on. We do not convert them, because buildings from the old grid could land under the mountains or outside the new grid (decided 2026-12-07).
 
 **What does it mean that loading is "all or nothing"?** If any system refuses its part of the save, the game puts back the colony from before F9 was pressed. A colony made of parts of two games never appears.
 

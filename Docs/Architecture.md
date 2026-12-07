@@ -49,7 +49,8 @@ Each module lives in `Assets/_Project/Scripts/<Module>/` with its own assembly d
 | `Colony.Persistence` | Save and load of every module's state, with a save version number. | all simulation assemblies |
 | `Colony.UI` | UI Toolkit screens and HUD. | all gameplay assemblies |
 | `Colony.Game` | Scene glue: `GameBootstrap`, views, input. | everything |
-| `Colony.Tests.EditMode` | Edit Mode tests for the simulation. | all simulation assemblies |
+| `Colony.EditorTools` | Editor-only tools that prepare game data: marking obstacles from the map model. Not part of the built game; no game assembly references it. | Data, Building |
+| `Colony.Tests.EditMode` | Edit Mode tests for the simulation, the HUD text and the Editor tools. | all simulation assemblies, UI, EditorTools |
 
 ## Conventions
 

@@ -56,7 +56,7 @@ We also need a clear list of packages, the ready-made parts of Unity added to th
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 3 for this document and 13 for the speed list (735 in the whole project):
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 3 for this document and 13 for the speed list (778 in the whole project):
 
 - `SimulationSettingsAsset_ProjectData_CreatesSimulation`: the file `SimulationSettings.asset` exists, and a simulation can be created from the day length stored in it. The test fails if someone deletes the file or enters a day shorter than one tick.
 - `SimulationSettingsAsset_ProjectData_OffersNormalDoubleAndTripleSpeed`: the speed list in the file has no problems and contains 1, 2 and 3.
