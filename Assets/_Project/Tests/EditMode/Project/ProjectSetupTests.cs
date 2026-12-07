@@ -28,14 +28,27 @@ namespace Colony.Tests.Project
         private const string MAP_TERRAIN_MATERIAL_PATH = "Assets/underthedome_map/Materials/MARS_Terrain.mat";
         private const string MAP_ROCK_MATERIAL_PATH = "Assets/underthedome_map/Materials/MARS_Rock.mat";
         private const string MAP_ICE_MATERIAL_PATH = "Assets/underthedome_map/Materials/MARS_Ice.mat";
+        private const string MAP_SKY_MATERIAL_PATH = "Assets/underthedome_map/Settings/MARS_Sky.mat";
+        private const string MAP_GROUND_FOG_MATERIAL_PATH = "Assets/underthedome_map/Settings/MARS_GroundFog.mat";
+        private const string ATMOSPHERE_PROFILE_PATH = "Assets/underthedome_map/Settings/MARS_Atmosphere_Profile.asset";
+        private const string PC_RENDERER_PATH = "Assets/Settings/PC_Renderer.asset";
         private const string MAP_TERRAIN_SHADER_NAME = "Beyond The Dome/Mars Triplanar";
+        private const string MAP_SKY_SHADER_NAME = "Beyond The Dome/Mars Dusty Sky";
+        private const string MAP_GROUND_FOG_SHADER_NAME = "Hidden/BeyondTheDome/MarsGroundFog";
         private const string LIT_SHADER_NAME = "Universal Render Pipeline/Lit";
+
+        // The name under which Unity stores a renderer's list of features. The test assembly
+        // does not reference the render pipeline, so the list is read as serialized data.
+        private const string RENDERER_FEATURES_PROPERTY = "m_RendererFeatures";
 
         // Sand, gravel and rock, each with a colour image and a normal map.
         private const int MAP_TERRAIN_TEXTURE_COUNT = 6;
 
         // Ice: one colour image and one normal map.
         private const int MAP_ICE_TEXTURE_COUNT = 2;
+
+        // Ground fog: the baked height map of the terrain.
+        private const int MAP_GROUND_FOG_TEXTURE_COUNT = 1;
 
         [Test]
         public void GameDatabaseAsset_ProjectData_IsValidAndHasBuildings()
@@ -161,6 +174,8 @@ namespace Colony.Tests.Project
         [TestCase(MAP_TERRAIN_MATERIAL_PATH, MAP_TERRAIN_SHADER_NAME)]
         [TestCase(MAP_ROCK_MATERIAL_PATH, MAP_TERRAIN_SHADER_NAME)]
         [TestCase(MAP_ICE_MATERIAL_PATH, LIT_SHADER_NAME)]
+        [TestCase(MAP_SKY_MATERIAL_PATH, MAP_SKY_SHADER_NAME)]
+        [TestCase(MAP_GROUND_FOG_MATERIAL_PATH, MAP_GROUND_FOG_SHADER_NAME)]
         public void MapMaterial_ProjectArt_UsesItsShader(string materialPath, string shaderName)
         {
             Material material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
@@ -172,12 +187,50 @@ namespace Colony.Tests.Project
         [TestCase(MAP_TERRAIN_MATERIAL_PATH, MAP_TERRAIN_TEXTURE_COUNT)]
         [TestCase(MAP_ROCK_MATERIAL_PATH, MAP_TERRAIN_TEXTURE_COUNT)]
         [TestCase(MAP_ICE_MATERIAL_PATH, MAP_ICE_TEXTURE_COUNT)]
+        [TestCase(MAP_GROUND_FOG_MATERIAL_PATH, MAP_GROUND_FOG_TEXTURE_COUNT)]
         public void MapMaterial_ProjectArt_HasAllItsTextures(string materialPath, int textureCount)
         {
             Material material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
 
             Assert.That(material, Is.Not.Null, $"Missing asset: {materialPath}");
             Assert.That(CountDifferentTextures(material), Is.EqualTo(textureCount));
+        }
+
+        // A renderer feature whose script is gone (for example the fog package was removed)
+        // stays in the list as an empty entry, and the effect silently stops being drawn.
+        [Test]
+        public void PcRenderer_ProjectSettings_HasNoMissingRendererFeature()
+        {
+            Object renderer = AssetDatabase.LoadMainAssetAtPath(PC_RENDERER_PATH);
+            Assert.That(renderer, Is.Not.Null, $"Missing asset: {PC_RENDERER_PATH}");
+
+            SerializedProperty featureList = new SerializedObject(renderer).FindProperty(RENDERER_FEATURES_PROPERTY);
+            Assert.That(featureList, Is.Not.Null, $"No {RENDERER_FEATURES_PROPERTY} in {PC_RENDERER_PATH}");
+
+            for (int i = 0; i < featureList.arraySize; i++)
+            {
+                Object feature = featureList.GetArrayElementAtIndex(i).objectReferenceValue;
+
+                Assert.That(feature, Is.Not.Null, $"Renderer feature {i} of {PC_RENDERER_PATH} is missing");
+            }
+        }
+
+        // The profile file holds the profile and one object per effect. An effect whose
+        // script is gone loads as nothing.
+        [Test]
+        public void AtmosphereProfile_ProjectArt_HasNoMissingEffect()
+        {
+            Object profile = AssetDatabase.LoadMainAssetAtPath(ATMOSPHERE_PROFILE_PATH);
+            Object[] profilePartArray = AssetDatabase.LoadAllAssetsAtPath(ATMOSPHERE_PROFILE_PATH);
+
+            Assert.That(profile, Is.Not.Null, $"Missing asset: {ATMOSPHERE_PROFILE_PATH}");
+            Assert.That(profilePartArray, Has.None.Null);
+        }
+
+        [Test]
+        public void MainScene_ProjectScene_HasNoMissingScripts()
+        {
+            Assert.That(CountMissingScriptsInMainScene(), Is.Zero);
         }
 
         // The map is measured in the saved main scene, not in the model file: the scene decides
@@ -195,6 +248,30 @@ namespace Colony.Tests.Project
                     mapCopyArray[0],
                     settings.BuildGridSettings,
                     settings.AlwaysBlockingMaterials);
+            }
+            finally
+            {
+                EditorSceneManager.ClosePreviewScene(mainScenePreview);
+            }
+        }
+
+        private static int CountMissingScriptsInMainScene()
+        {
+            Scene mainScenePreview = EditorSceneManager.OpenPreviewScene(MAIN_SCENE_PATH);
+            try
+            {
+                int missingScriptCount = 0;
+
+                foreach (GameObject rootObject in mainScenePreview.GetRootGameObjects())
+                {
+                    foreach (Transform objectTransform in rootObject.GetComponentsInChildren<Transform>(includeInactive: true))
+                    {
+                        missingScriptCount +=
+                            GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(objectTransform.gameObject);
+                    }
+                }
+
+                return missingScriptCount;
             }
             finally
             {
