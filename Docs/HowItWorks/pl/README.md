@@ -84,7 +84,7 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wz
 | Przeszkoda | Komórki siatki, na których nie może stanąć żaden budynek, np. skała. Leżą w układzie mapy i w grze są ciemnoszarymi pudełkami. W kodzie: obstacle. |
 | Przyciąganie do siatki | Przesunięcie wskazanego miejsca do najbliższego dozwolonego, tutaj do całych komórek siatki. W kodzie: snapping. |
 | Pull request | Prośba o włączenie gałęzi do `main`. Zmiany są przedtem sprawdzane. |
-| Punkt skupienia | Niewidoczny punkt na poziomie zabudowy, na który patrzy kamera. Gracz przesuwa go klawiszami W, A, S, D, a kamera podąża za nim. Klawisze Q i E obracają kamerę wokół niego. W scenie: obiekt `Camera Focus`. |
+| Punkt skupienia | Niewidoczny punkt na poziomie zabudowy, na który patrzy kamera. Gracz przesuwa go klawiszami W, A, S, D, a kamera podąża za nim. Klawisze Q i E przesuwają kamerę w lewo i w prawo po okręgu wokół niego. W scenie: obiekt `Camera Focus`. |
 | Scena | Plik Unity z obiektami jednego miejsca w grze (kamera, światło, teren, obiekty gry). Nasza gra ma jedną scenę główną, `Main.unity`. |
 | ScriptableObject | Zasób Unity przechowujący dane (np. koszt budynku), które można zmieniać w Inspectorze. |
 | Serializacja | Zamiana danych z pamięci gry na tekst (albo inny zapis), który można przechować w pliku, i odwrotna zamiana tekstu na dane. U nas robi to `JsonUtility`, narzędzie wbudowane w Unity. |
