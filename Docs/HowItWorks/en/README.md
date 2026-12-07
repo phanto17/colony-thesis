@@ -22,15 +22,16 @@ Each document answers the same questions, in this order:
 | 02 | [Code architecture](02-code-architecture.md) | Simulation separate from presentation, assemblies, data in ScriptableObjects |
 | 03 | [Simulation core](03-simulation-core.md) | Fixed ticks, clock with pause and speed, calendar and days, messages between modules |
 | 04 | [Packages and main scene](04-packages-and-main-scene.md) | Packages in use, input setting, main scene, `GameBootstrap` as the single entry point, day length in data |
-| 05 | [Grid and building placement](05-grid-and-building-placement.md) | Hidden square grid, footprints, snapping, overlap check, obstacles and deposits under the grid, mining drills only on a deposit, one build level for all buildings, taking the build cost, removing buildings, state for saving, Cinemachine camera |
-| 06 | [Game data: resources, buildings, recipes, deposits and the game database](06-game-data.md) | Resources and their categories, build and upgrade costs, building crew and energy, max level, factory recipes, kinds of deposit, the game database, the map layout with obstacles and deposits, checking the data before the start |
+| 05 | [Grid and building placement](05-grid-and-building-placement.md) | Hidden square grid, footprints, snapping, overlap check, the grid fitted to the basin of the map, obstacles and deposits under the grid, mining drills only on a deposit, one build level for all buildings, taking the build cost, removing buildings, state for saving, Cinemachine camera |
+| 06 | [Game data: resources, buildings, recipes, deposits and the game database](06-game-data.md) | Resources and their categories, build and upgrade costs, building crew and energy, max level, factory recipes, kinds of deposit, the game database, the map layout with obstacles from the map and deposits placed by hand, checking the data before the start |
 | 07 | [Global storage](07-global-storage.md) | One pool of resources, a separate capacity for every resource, capacity bonus from silos, overflow, "all or nothing" spending, starting stock, state for saving |
 | 08 | [Player interface](08-player-interface.md) | UI Toolkit, layout in UXML and look in USS, scaling to the screen, the building picker bar, clicks on the bar that do not reach the world, the HUD with day, hour, resources and power, pause and game speed buttons |
 | 09 | [Energy balance](09-energy-balance.md) | Energy production and use every tick, surplus into storage and deficit from storage, colony-wide loss of power and the restart amount, solar panels by day, turbines by wind strength, energy pieces instead of fractions |
 | 10 | [Production queue](10-production-queue.md) | Each factory's queue of orders, production slots by level, inputs taken when an item starts, time in ticks, strict order, waiting for storage space, paused without power, the factory panel, state for saving |
 | 11 | [Colonists, food and water](11-colonists-food-and-water.md) | The number of colonists, daily upkeep when a day starts, the food budget from food and water, starvation, losing the colony and the pause, the colonists line in the HUD, save state |
 | 12 | [Saving and loading](12-saving-and-loading.md) | Quick save (F5) and quick load (F9), the colony snapshot, ids instead of Unity assets, a JSON file with a format version, writing through a temporary file, the order in which systems are restored, load rollback, the message in the HUD |
-| 13 | [Map and terrain](13-map-and-terrain.md) | The Mars map model in 16 tiles, the basin and the mountains, three materials, the terrain shader computed in world space, triplanar projection, textures from Poly Haven, assigning materials with an Editor script, large files in Git LFS |
+| 13 | [Map and terrain](13-map-and-terrain.md) | The Mars map model in 16 tiles, the basin and the mountains with their measured sizes, three materials, the terrain shader computed in world space, triplanar projection, textures from Poly Haven, assigning materials with an Editor script, large files in Git LFS |
+| 14 | [Obstacles from the map](14-obstacles-from-the-map.md) | The Editor command that measures the map model, the rule for an obstacle cell (above the build level, or crater ice), highest point per cell, joining cells into rectangles, the settings file, the Editor-only assembly, the test that compares the stored obstacles with the map |
 
 New documents are added as systems are built (residential buildings and summoning colonists, weather, dome, grass, raids, expeditions, tutorial).
 
@@ -39,7 +40,7 @@ New documents are added as systems are built (residential buildings and summonin
 | Term | Meaning |
 | --- | --- |
 | Assembly | A separately compiled piece of the code. Each of our modules is one assembly. |
-| Basin | The flat hollow in the middle of the map (about 375 × 375 m), ringed by mountains. It is the part of the map meant for play; the colony will stand here. |
+| Basin | The flat hollow in the middle of the map, ringed by mountains. Its flat floor is about 480 × 490 m, and the building grid covers it. It is the part of the map meant for play; the colony will stand here. |
 | Build cost | The list of resources and amounts that must be spent to place a building, e.g. 20 Iron and 5 Steel. |
 | Build level | The single height at which every building stands, whatever the terrain below looks like. |
 | Building level | How far a building is developed: 1 when placed, 2 after an upgrade. Not every building can be upgraded; its max level (1 or 2) says so. In code: level, `MaxLevel`. |
@@ -53,6 +54,7 @@ New documents are added as systems are built (residential buildings and summonin
 | Deposit | A place on the map with one resource, e.g. an iron deposit. A mining drill placed on it extracts that resource. A deposit data file describes a kind of deposit, not one place. In code: `DepositDefinition`. |
 | Dome | The electromagnetic protective dome over the centre of the colony, produced by the Command Center (GDD, section 4). Most buildings must stand under it; the `PlaceableOutsideDome` field of a building's data says so. |
 | Edit Mode test | An automated test that runs inside the Unity Editor without pressing Play. |
+| Editor tool | Code that runs only in the Unity Editor and helps prepare the game's data. It is not part of the built game. Ours are in the assembly `Colony.EditorTools`. |
 | Energy balance | The rule that, every tick, sets the energy produced by standing buildings against the energy they use: it puts the surplus into storage and takes the deficit from it. In code: `PowerSystem`. |
 | Energy piece | A thousandth of an energy unit (with 0.1 s ticks). The energy balance counts in pieces so that fractions, e.g. 1.5 units per second from a turbine, are not lost to rounding; only whole units go into storage. |
 | Energy source | What a building's energy production depends on: constant (`Steady`), daytime only (`Solar`) or the wind strength (`Wind`). In code: `EnergySource`. |
@@ -61,7 +63,7 @@ New documents are added as systems are built (residential buildings and summonin
 | Focus point | An invisible point on the build level that the camera looks at. The player moves it with W, A, S, D, and the camera follows it. Q and E move the camera left and right along a circle around it. In the scene: the `Camera Focus` object. |
 | Food budget | The number of colonists that the stock in storage can feed and serve water to at the start of a day: the smallest of three numbers (colonists alive, how many the food can feed, how many the water can serve). Colonists outside the budget die that day. |
 | Footprint | The rectangle of grid cells a building covers, for example 2 × 2. |
-| Format version | A number at the start of the save file that says which layout the file was written in (now 1). The game reads only files of its own version and rejects others with an explanation. In code: `SaveFile.CURRENT_FORMAT_VERSION`. |
+| Format version | A number at the start of the save file that says which layout the file was written in (now 2). The game reads only files of its own version and rejects others with an explanation. In code: `SaveFile.CURRENT_FORMAT_VERSION`. |
 | Frame | One picture drawn on the screen. Frames take a varying amount of time; ticks do not. |
 | Game database | One data file listing every resource, deposit, recipe and building in the game. Before the game starts, it checks that the data is complete and consistent. In code: `GameDatabase`. |
 | Game hour | One twenty-fourth of an in-game day. It exists only on the screen (the clock in the HUD); the game rules count ticks. With the current day length it lasts 2 minutes of real time. |
@@ -74,12 +76,13 @@ New documents are added as systems are built (residential buildings and summonin
 | JSON | A simple text format for storing data: field names in quotes, values after a colon, lists in square brackets. Both a computer and a person can read it. The save file is in this format. |
 | LFS | Git Large File Storage: keeps big binary files (models, textures, audio) outside normal git history. |
 | Load rollback | Putting back the colony from before the load when one of the systems refuses its part of the save. Thanks to it a load either succeeds completely or changes nothing. In code: `ColonySaver.Apply`. |
-| Map layout | A data file that says where on the grid obstacles and deposits lie (rectangles of cells). Laid out by hand in the Inspector. In code: `MapLayout`. |
+| Map layout | A data file that says where on the grid obstacles and deposits lie (rectangles of cells). The deposits are laid out by hand in the Inspector; the obstacles are written by the command that measures the map (see 14). In code: `MapLayout`. |
 | Map tile | One of the 16 parts the map model is cut into (about 307 × 307 m). Unity skips tiles the camera cannot see when drawing. In the scene: the objects `TILE_r0_c0` to `TILE_r3_c3`. |
 | Material | A Unity asset that says how to draw a surface: with which shader, which textures and which settings. |
+| Mesh | A surface of a 3D model, built from triangles. The map consists of 83 meshes. |
 | Mining drill | A building that extracts a resource from the deposit it stands on (GDD, section 3). |
 | Normal map | An image that stores, instead of colour, the direction each point of a surface faces. Light worked out from it shows small bumps without extra triangles. |
-| Obstacle | Grid cells no building may stand on, for example a rock. They are in the map layout and show as dark grey boxes in the game. |
+| Obstacle | Grid cells no building may stand on, for example a rock. A cell is an obstacle when the ground or a rock in it rises above the build level, or when it lies under crater ice. Obstacles are stored in the map layout; the game draws no marker for them, because the rocks and craters themselves are visible. |
 | Order | The player's instruction to a factory: a recipe and a number of items, e.g. 3 × Steel. The inputs of each item are taken only when that item starts. In code: `ProductionOrder`. |
 | Overflow | The part of an added amount that did not fit into storage because the resource reached its capacity. Storage does not take it; it only reports how much it was. |
 | Package | A ready-made part of Unity added to the project, for example the Input System for keyboard and mouse. The package list is in `Packages/manifest.json`. |
@@ -116,6 +119,7 @@ New documents are added as systems are built (residential buildings and summonin
 | Upkeep | The colonists' daily use of food and water, taken from storage at the start of every day. |
 | USS | A file with the look of an interface in UI Toolkit: colours, sizes, spacing. It works like CSS on web pages. |
 | UXML | A file with the layout of an interface in UI Toolkit: which elements are on the screen and what sits inside what. It works like HTML on web pages. |
+| Vertex | A corner point of a triangle in a 3D model. The obstacle tool measures the map by its vertices. |
 | Virtual camera | A description of where the camera should be and how it should look, without drawing a picture. The Cinemachine package applies this description to the real camera every frame. In code and in the scene: `CinemachineCamera`, the `Isometric Camera` object. |
 | Wind strength | The share of full output that wind turbines give, in percent from 0 to 100 (placeholder 50). Fixed in the data for now; weather will change it in phase 2. |
 | Wind turbine | A building that produces energy depending on the wind strength, by day and by night (GDD, section 10). |

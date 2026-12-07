@@ -2,7 +2,7 @@
 
 **In one sentence:** the game world is one model of Martian terrain, split into 16 tiles, with three materials and our own shader, which lays sand, gravel and rock by position in the world instead of by a UV layout.
 
-**Status:** the terrain is in the main scene and visible in the game. The game rules do not know it yet: buildings still stand on one flat build level (see 05), so on uneven ground they may float above it or sink into it. Fitting the grid to the terrain, and the Martian sky, fog and light, are separate, later tasks.
+**Status:** the terrain is in the main scene and visible in the game. The building grid is fitted to it: the grid covers the flat floor of the basin, the build level lies above almost all of the ground there, and tall rocks, craters and high ground are obstacles taken from the model (see 05 and 14). The Martian sky, fog and light are a separate, later task.
 
 ## Why we need it
 
@@ -13,8 +13,8 @@ The terrain is also the largest set of files in the project (the model is 30 MB,
 ## How it works
 
 1. **One model.** The team's artist (Oliwier) modelled the whole map in Blender. It comes into the project as one file, `MARS_MAP_TILES.fbx`. One unit in Unity is one metre, the Y axis points up, and the centre of the map is at (0, 0, 0).
-2. **Sizes.** The map is about 1227 × 1227 m, and its height runs from about -6 m to 111 m. The part meant for play is a **basin** about 375 m across, in the middle. Mountain ranges around it close the view and mark the edge of the world.
-3. **Tiles.** The map is cut into 16 **tiles** in a 4 × 4 layout, each about 307 m across. They are named `TILE_r0_c0` to `TILE_r3_c3` (r is the row, c is the column). Each tile is an empty object with its parts under it: a piece of terrain (`TERRAIN_...`), boulders and rock outcrops (`BOULDERS_...`, `OUTCROPS_...`), rock formations, and craters with a sheet of ice. Together that is 83 meshes and about 596 thousand triangles; the four middle tiles (the basin) are the most detailed.
+2. **Sizes.** The map is about 1227 × 1227 m, and its height runs from about -6 m to 111 m. The part meant for play is a **basin** in the middle. Its flat floor is about 480 × 490 m (measured on the model on 2026-12-07; the artist's first note said 375 m) and lies around the middle of the world, so the grid needs no shift. The floor is not perfectly flat: its height runs from about -4.5 m to 4.2 m, and nine tenths of it lies between -2.2 m and 1.9 m. Mountain ranges around it close the view and mark the edge of the world.
+3. **Tiles.** The map is cut into 16 **tiles** in a 4 × 4 layout, each about 307 m across. They are named `TILE_r0_c0` to `TILE_r3_c3` (r is the row, c is the column; rows are counted toward -Z, columns toward -X). Each tile is an empty object with its parts under it: a piece of terrain (`TERRAIN_...`), boulders and rock outcrops (`BOULDERS_...`, `OUTCROPS_...`), rock formations, and craters with a sheet of ice. Together that is 83 meshes and about 596 thousand triangles; the four middle tiles (the basin) are the most detailed.
 4. **Three materials.** A material tells Unity how to draw a surface. The map has three: `MARS_Terrain` (ground), `MARS_Rock` (boulders, formations, crater rims) and `MARS_Ice` (ice in the craters). The first two use our shader, the third uses Unity's ordinary shader (URP Lit).
 5. **The terrain shader.** A shader is a small program for the graphics card that works out the colour of every point on the screen. Ours is called "Beyond The Dome/Mars Triplanar" and does three things:
    - **It lays images by position in the world.** A model usually has a UV layout, a recipe saying which piece of an image goes on which triangle. For terrain more than a kilometre across, such a recipe would give seams and stretched images. Our shader does not use one: it asks where in the world (in metres) a point lies and repeats the image every few metres.
@@ -24,7 +24,7 @@ The terrain is also the largest set of files in the project (the model is 30 MB,
 7. **Textures.** The images come from the Poly Haven library (CC0 licence, that is, public domain). There are four sets: sand, gravel, rock and snow. From each we use two images 2048 pixels across: the colour image and the normal map, which tells the light where the surface has small bumps. Authors and addresses are recorded in `Docs/ThirdParty.md`.
 8. **Assigning the materials.** The model arrives from Blender with its own material names. The Editor script `BeyondDomeMapSetup` (menu **Tools > Beyond the Dome > Setup Map Materials**) goes through every part of the map in the scene and swaps them by name: "regolith" to `MARS_Terrain`, rocks ("ROCK", "sandstone", "basalt") to `MARS_Rock`, and ice and foam ("ICE", "foam") to `MARS_Ice`. It also keeps the import settings of the images right (normal map, repeating, filtering). The result is saved in the scene, so the script is run only when a new version of the model arrives. It works only in the Editor and is not part of the finished game.
 9. **In the scene.** In `Main.unity` the map is the object `MARS_MAP_TILES` at (0, 0, 0), with no rotation and at scale 1. It replaced the flat placeholder ground.
-10. **The game and the terrain.** The map has no collision shapes and the game does not need them. The mouse pointer is projected onto an invisible flat plane at the build level, not onto the terrain (see 05). That is why placing buildings works the same as before the map was added.
+10. **The game and the terrain.** The map has no collision shapes and the game does not need them. The mouse pointer is projected onto an invisible flat plane at the build level, not onto the terrain (see 05). The game does not read the terrain while it runs at all. Which cells are blocked by rocks, craters and high ground was measured from the model beforehand, in the Editor, and stored in the map layout (see 14).
 11. **Large files.** The model and the images are stored through Git LFS (see 01): git history holds only a short reference, and the file itself is downloaded separately. Each file has a `.meta` file next to it with an identifier. Materials find the shader and the images by those identifiers, so the `.meta` files came with the package and must not be deleted or created anew.
 
 ### Key files
@@ -64,7 +64,7 @@ The terrain is also the largest set of files in the project (the model is 30 MB,
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 6 for this document (735 in the whole project):
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 6 for this document (778 in the whole project):
 
 - `MapMaterial_ProjectArt_UsesItsShader` (3 cases): each of the three materials exists and uses its shader. If the shader's `.meta` file were lost, the material would fall back to the error shader and the map would turn pink.
 - `MapMaterial_ProjectArt_HasAllItsTextures` (3 cases): the ground and rock materials have 6 different images each (sand, gravel and rock, each with a colour image and a normal map), and the ice material has 2. The test fails if any image disappears or changes its identifier.
@@ -74,7 +74,7 @@ Manual check:
 1. Open `Assets/_Project/Scenes/Main.unity` and press Play. Instead of the grey slab you see the red ground of Mars, and the Console shows no errors or warnings.
 2. Zoom the camera out and turn it with Q and E: mountains stand around the basin, with rock instead of sand on their slopes.
 3. Zoom the camera in to the ground: the sand is sharp, patches of gravel show here and there, and there are no seams between tiles.
-4. Place and remove a building: it works as in document 05. On uneven ground a building may float above the ground or partly sink into it; this is the known state until the grid is fitted to the terrain.
+4. Place and remove a building: it works as in document 05. The building stands on the build level (3 m), so its floor is above the ground. The gap below is for the slabs and piles of the building models; the placeholder boxes do not have them yet.
 5. In a terminal, type `git lfs ls-files`: the list holds the model and the map's eight images.
 
 ## Likely questions
@@ -89,7 +89,7 @@ Manual check:
 
 **How does the shader know where to put rock and where sand?** From the slope of the surface: flat places get sand and gravel, steep ones rock. The slope limits are sliders in the material.
 
-**Do buildings stand on the terrain?** Not yet. They stand on one build level, and the mouse points at a place on a flat plane (see 05). Fitting the grid, the obstacles and the build level to the terrain is the next task.
+**Do buildings stand on the terrain?** Not directly. They all stand on one build level (3 m), which lies above the ground almost everywhere on the basin floor, and the mouse points at a place on a flat plane at that height (see 05). Cells where the ground or a rock rises above that level, and the craters with ice, are obstacles (see 14).
 
 **Why does the map have no collision?** The game does not use it: nothing walks on the terrain or bumps into it, and the pointed place is worked out from where a ray crosses a plane.
 

@@ -35,5 +35,17 @@ namespace Colony.Data
             settings._rowCount = rowCount;
             return settings;
         }
+
+        internal static BuildGridSettings CreateForTests(
+            float cellSizeMetres,
+            int columnCount,
+            int rowCount,
+            float buildLevelHeightMetres)
+        {
+            BuildGridSettings settings = CreateForTests(columnCount, rowCount);
+            settings._cellSizeMetres = cellSizeMetres;
+            settings._buildLevelHeightMetres = buildLevelHeightMetres;
+            return settings;
+        }
     }
 }

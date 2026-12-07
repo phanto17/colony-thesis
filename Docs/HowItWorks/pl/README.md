@@ -24,15 +24,16 @@ Nazwy klas, plików, folderów i pozycji menu Unity zostają po angielsku, bo ta
 | 02 | [Architektura kodu](02-code-architecture.md) | Symulacja oddzielona od warstwy prezentacji, assembly, dane w ScriptableObjectach |
 | 03 | [Rdzeń symulacji](03-simulation-core.md) | Stałe ticki, zegar z pauzą i prędkością, kalendarz i dni, komunikaty między modułami |
 | 04 | [Pakiety i scena główna](04-packages-and-main-scene.md) | Używane pakiety, ustawienie wejścia, scena główna, `GameBootstrap` jako jedyny punkt wejścia, długość dnia w danych |
-| 05 | [Siatka i stawianie budynków](05-grid-and-building-placement.md) | Ukryta siatka kwadratowa, obrysy budynków, przyciąganie do siatki, sprawdzanie nachodzenia, przeszkody i złoża pod siatką, wiertnica tylko na złożu, jeden poziom zabudowy dla wszystkich budynków, pobieranie kosztu budowy, usuwanie budynków, stan do zapisu gry, kamera Cinemachine |
-| 06 | [Dane gry: surowce, budynki, przepisy, złoża i baza danych gry](06-game-data.md) | Surowce i ich kategorie, koszty budowy i ulepszenia, załoga i energia budynków, poziom maksymalny, przepisy fabryki, rodzaje złóż, baza danych gry, układ mapy z przeszkodami i złożami, sprawdzanie danych przed startem |
+| 05 | [Siatka i stawianie budynków](05-grid-and-building-placement.md) | Ukryta siatka kwadratowa, obrysy budynków, przyciąganie do siatki, sprawdzanie nachodzenia, siatka dopasowana do niecki mapy, przeszkody i złoża pod siatką, wiertnica tylko na złożu, jeden poziom zabudowy dla wszystkich budynków, pobieranie kosztu budowy, usuwanie budynków, stan do zapisu gry, kamera Cinemachine |
+| 06 | [Dane gry: surowce, budynki, przepisy, złoża i baza danych gry](06-game-data.md) | Surowce i ich kategorie, koszty budowy i ulepszenia, załoga i energia budynków, poziom maksymalny, przepisy fabryki, rodzaje złóż, baza danych gry, układ mapy z przeszkodami wyznaczanymi z mapy i złożami układanymi ręcznie, sprawdzanie danych przed startem |
 | 07 | [Magazyn globalny](07-global-storage.md) | Jedna pula surowców, osobna pojemność każdego surowca, premia do pojemności z silosów, nadmiar, wydawanie „wszystko albo nic”, zapas startowy, stan do zapisu gry |
 | 08 | [Interfejs gracza](08-player-interface.md) | UI Toolkit, układ w UXML i wygląd w USS, skalowanie do ekranu, pasek wyboru budynku, kliknięcia w pasek, które nie trafiają w świat, HUD z dniem, godziną, surowcami i zasilaniem, przyciski pauzy i prędkości gry |
 | 09 | [Bilans energii](09-energy-balance.md) | Produkcja i zużycie energii co tick, nadwyżka do magazynu i niedobór z magazynu, brak zasilania całej kolonii i próg ponownego włączenia, panele słoneczne za dnia, turbiny według siły wiatru, cząstki energii zamiast ułamków |
 | 10 | [Kolejka produkcji](10-production-queue.md) | Kolejka zleceń każdej fabryki, miejsca produkcji zależne od poziomu, wejścia pobierane przy zaczęciu przedmiotu, czas w tickach, ścisła kolejność, czekanie na miejsce w magazynie, pauza bez zasilania, panel fabryki, stan do zapisu gry |
 | 11 | [Koloniści, żywność i woda](11-colonists-food-and-water.md) | Liczba kolonistów, codzienne utrzymanie po rozpoczęciu dnia, budżet żywnościowy z żywności i wody, głód, przegrana kolonii i pauza, wiersz kolonistów w HUD, stan do zapisu gry |
 | 12 | [Zapis i wczytywanie gry](12-saving-and-loading.md) | Szybki zapis (F5) i szybkie wczytanie (F9), migawka kolonii, identyfikatory zamiast zasobów Unity, plik JSON z wersją formatu, zapis przez plik tymczasowy, kolejność odtwarzania systemów, wycofanie wczytania, komunikat w HUD |
-| 13 | [Mapa i teren](13-map-and-terrain.md) | Model mapy Marsa w 16 kaflach, niecka i góry, trzy materiały, shader terenu liczony w przestrzeni świata, rzutowanie trójplanarne, tekstury z Poly Haven, przypisywanie materiałów skryptem edytora, duże pliki w Git LFS |
+| 13 | [Mapa i teren](13-map-and-terrain.md) | Model mapy Marsa w 16 kaflach, niecka i góry ze zmierzonymi rozmiarami, trzy materiały, shader terenu liczony w przestrzeni świata, rzutowanie trójplanarne, tekstury z Poly Haven, przypisywanie materiałów skryptem edytora, duże pliki w Git LFS |
+| 14 | [Przeszkody wyznaczane z mapy](14-obstacles-from-the-map.md) | Polecenie edytora, które mierzy model mapy, reguła komórki z przeszkodą (powyżej poziomu zabudowy albo lód w kraterze), najwyższy punkt w komórce, łączenie komórek w prostokąty, plik ustawień, assembly tylko dla edytora, test porównujący zapisane przeszkody z mapą |
 
 Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wzywanie kolonistów, pogoda, kopuła, trawa, najazdy, ekspedycje, samouczek).
 
@@ -71,7 +72,8 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wz
 | Migawka kolonii | Stan całej kolonii z jednej chwili: liczba ticków i stany do zapisu gry wszystkich systemów (magazyn, budynki, zasilanie, koloniści). Powstaje przy zapisie i jest odtwarzana przy wczytaniu. W kodzie: `ColonySnapshot`. |
 | Model zastępczy | Prosta bryła (zwykłe pudełko) używana, dopóki nie ma właściwego modelu. W kodzie: placeholder. |
 | Nadmiar | Część dodawanej ilości, która nie zmieściła się w magazynie, bo surowiec osiągnął pojemność. Magazyn jej nie przyjmuje, tylko zwraca jej wielkość. W kodzie: overflow. |
-| Niecka | Płaskie zagłębienie pośrodku mapy (około 375 × 375 m), otoczone górami. To część mapy przeznaczona do gry; tu stanie kolonia. |
+| Narzędzie edytora | Kod, który działa tylko w edytorze Unity i pomaga przygotować dane gry. Nie jest częścią zbudowanej gry. Nasze leżą w assembly `Colony.EditorTools`. |
+| Niecka | Płaskie zagłębienie pośrodku mapy, otoczone górami. Jej płaskie dno ma około 480 × 490 m i to je obejmuje siatka budowania. To część mapy przeznaczona do gry; tu stanie kolonia. |
 | Obrys budynku | Prostokąt komórek siatki, który zajmuje budynek, na przykład 2 × 2. W kodzie: footprint. |
 | Pakiet | Gotowa część Unity dołączona do projektu, na przykład Input System do obsługi klawiatury i myszy. Lista pakietów jest w `Packages/manifest.json`. |
 | Panel fabryki | Okno po prawej stronie ekranu, które otwiera się po kliknięciu fabryki: wybór przepisu i liczby sztuk, dodawanie i anulowanie zleceń, postęp miejsc produkcji. W kodzie: `FactoryPanelView`. |
@@ -86,7 +88,7 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wz
 | Próg ponownego włączenia | Ilość energii w magazynie, przy której kolonia bez zasilania znów je dostaje (wartość zastępcza 50). Dzięki niemu zasilanie nie miga, włączając się i wyłączając co chwilę. W kodzie: `RestartEnergyAmount`. |
 | Przegrana kolonii | Koniec gry, gdy głód zostawi tylu kolonistów albo mniej, ile mówi liczba w danych (wartość zastępcza 0, czyli „nikt nie został”). HUD pokazuje wtedy „Colony lost”, a czas staje. W kodzie: `ColonyLost`, `IsLost`. |
 | Przepis | Opis jednego przedmiotu, który może zrobić fabryka: co bierze z magazynu (wejścia), co do niego oddaje (wyjścia) i ile sekund gry to trwa. W kodzie: recipe, `RecipeDefinition`. |
-| Przeszkoda | Komórki siatki, na których nie może stanąć żaden budynek, np. skała. Leżą w układzie mapy i w grze są ciemnoszarymi pudełkami. W kodzie: obstacle. |
+| Przeszkoda | Komórki siatki, na których nie może stanąć żaden budynek, np. skała. Komórka jest przeszkodą, gdy grunt albo skała sięga w niej ponad poziom zabudowy albo gdy leży pod lodem w kraterze. Przeszkody są zapisane w układzie mapy; gra nie rysuje dla nich znacznika, bo widać same skały i kratery. W kodzie: obstacle. |
 | Przyciąganie do siatki | Przesunięcie wskazanego miejsca do najbliższego dozwolonego, tutaj do całych komórek siatki. W kodzie: snapping. |
 | Pull request | Prośba o włączenie gałęzi do `main`. Zmiany są przedtem sprawdzane. |
 | Punkt skupienia | Niewidoczny punkt na poziomie zabudowy, na który patrzy kamera. Gracz przesuwa go klawiszami W, A, S, D, a kamera podąża za nim. Klawisze Q i E przesuwają kamerę w lewo i w prawo po okręgu wokół niego. W scenie: obiekt `Camera Focus`. |
@@ -95,6 +97,7 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wz
 | ScriptableObject | Zasób Unity przechowujący dane (np. koszt budynku), które można zmieniać w Inspectorze. |
 | Serializacja | Zamiana danych z pamięci gry na tekst (albo inny zapis), który można przechować w pliku, i odwrotna zamiana tekstu na dane. U nas robi to `JsonUtility`, narzędzie wbudowane w Unity. |
 | Shader | Mały program karty graficznej, który liczy kolor każdego punktu rysowanej powierzchni. Teren i skały mapy rysuje nasz shader `MarsTriplanar`. |
+| Siatka modelu | Powierzchnia modelu 3D zbudowana z trójkątów. Mapa składa się z 83 siatek modelu. To nie to samo co siatka budowania, czyli podział terenu na komórki. W kodzie: mesh. |
 | Siła wiatru | Część pełnej produkcji, którą dają turbiny wiatrowe, w procentach od 0 do 100 (wartość zastępcza 50). Na razie stała w danych, w fazie 2 zmieni ją pogoda. |
 | Stan do zapisu gry | Kopia danych jednego systemu z jednej chwili, z której da się ten system odtworzyć po wczytaniu gry, np. lista postawionych budynków albo zawartość magazynu. Odtwarzanie najpierw sprawdza cały stan i przy błędzie niczego nie zmienia. W kodzie: klasy z końcówką `State`, np. `BuildingRegistryState`, oraz metody `CaptureState` i `Restore`. |
 | Surowiec | Wszystko, co kolonia gromadzi w magazynie: przedmioty (np. żelazo, stal), żywność, woda i energia. W kodzie: resource. |
@@ -106,12 +109,13 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wz
 | Tłumienie | Wygładzenie ruchu kamery: zamiast przeskoczyć do nowego miejsca, kamera dochodzi do niego płynnie w ułamku sekundy. W kodzie: damping. |
 | Turbina wiatrowa | Budynek, który produkuje energię zależnie od siły wiatru, w dzień i w nocy (GDD, rozdział 10). W GDD: Wind Turbine. |
 | UI Toolkit | System Unity do budowania interfejsu gracza (przyciski, paski, okna). Układ opisuje się w plikach UXML, a wygląd w plikach USS. |
-| Układ mapy | Plik danych, który mówi, gdzie na siatce leżą przeszkody i złoża (prostokąty komórek). Ułożony ręcznie w Inspectorze. W kodzie: `MapLayout`. |
+| Układ mapy | Plik danych, który mówi, gdzie na siatce leżą przeszkody i złoża (prostokąty komórek). Złoża układamy ręcznie w Inspectorze, a przeszkody wpisuje polecenie, które mierzy mapę (zob. 14). W kodzie: `MapLayout`. |
 | USS | Plik z wyglądem interfejsu w UI Toolkit: kolory, rozmiary, odstępy. Działa jak CSS na stronach internetowych. |
 | Utrzymanie | Codzienne zużycie żywności i wody przez kolonistów, pobierane z magazynu na początku każdego dnia. W kodzie: upkeep. |
 | UXML | Plik z układem interfejsu w UI Toolkit: jakie elementy są na ekranie i co w czym leży. Działa jak HTML na stronach internetowych. |
-| Wersja formatu | Numer na początku pliku zapisu, który mówi, w jakim układzie plik został zapisany (teraz 1). Gra czyta tylko pliki swojej wersji, a inne odrzuca z wyjaśnieniem. W kodzie: `SaveFile.CURRENT_FORMAT_VERSION`. |
+| Wersja formatu | Numer na początku pliku zapisu, który mówi, w jakim układzie plik został zapisany (teraz 2). Gra czyta tylko pliki swojej wersji, a inne odrzuca z wyjaśnieniem. W kodzie: `SaveFile.CURRENT_FORMAT_VERSION`. |
 | Wiertnica | Budynek, który wydobywa surowiec ze złoża, na którym stoi (GDD, rozdział 3). W GDD: Mining Drill. |
+| Wierzchołek | Narożnik trójkąta w modelu 3D. Narzędzie do przeszkód mierzy mapę po jej wierzchołkach. W kodzie: vertex. |
 | Wschód i zachód słońca | Godziny, między którymi panele słoneczne produkują energię (wartości zastępcze 6:00 i 18:00). Ustawione w `EnergySettings.asset`. |
 | Wycofanie wczytania | Przywrócenie kolonii sprzed wczytania, gdy któryś system odrzuci swoją część zapisu. Dzięki temu wczytanie udaje się w całości albo niczego nie zmienia. W kodzie: `ColonySaver.Apply`. |
 | Załoga | Liczba kolonistów, których trzeba przydzielić do budynku, żeby działał (GDD, rozdział 6). W kodzie: crew, `CrewRequired`. |

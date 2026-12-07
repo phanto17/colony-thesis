@@ -14,6 +14,9 @@ namespace Colony.Tests.Persistence
     /// </summary>
     public sealed class SaveFileJsonTests
     {
+        // Files of this version count building cells on the old 100 x 100 grid.
+        private const int FORMAT_VERSION_BEFORE_MAP_GRID = 1;
+
         private SaveTestDefinitions _definitions;
         private SaveFileConverter _converter;
 
@@ -109,18 +112,31 @@ namespace Colony.Tests.Persistence
         public void FromJson_OtherFormatVersion_ThrowsSaveFileExceptionNamingBothVersions()
         {
             int nextVersion = SaveFile.CURRENT_FORMAT_VERSION + 1;
-            string json = SaveFileJson.ToJson(new SaveFile(
-                nextVersion,
-                tickCount: 0,
-                new SavedResourceAmount[0],
-                new SavedBuilding[0],
-                new SavedPower(isPowered: true, pendingEnergyPieces: 0),
-                new SavedPopulation(colonistCount: 1, isLost: false)));
+            string json = CreateEmptyColonyJson(nextVersion);
 
             SaveFileException exception = Assert.Throws<SaveFileException>(() => _converter.FromJson(json));
             Assert.That(
                 exception.Message,
                 Does.Contain(nextVersion.ToString()).And.Contain(SaveFile.CURRENT_FORMAT_VERSION.ToString()));
+        }
+
+        [Test]
+        public void FromJson_FormatVersionFromBeforeTheMapGrid_ThrowsSaveFileException()
+        {
+            string json = CreateEmptyColonyJson(FORMAT_VERSION_BEFORE_MAP_GRID);
+
+            Assert.Throws<SaveFileException>(() => _converter.FromJson(json));
+        }
+
+        private static string CreateEmptyColonyJson(int formatVersion)
+        {
+            return SaveFileJson.ToJson(new SaveFile(
+                formatVersion,
+                tickCount: 0,
+                new SavedResourceAmount[0],
+                new SavedBuilding[0],
+                new SavedPower(isPowered: true, pendingEnergyPieces: 0),
+                new SavedPopulation(colonistCount: 1, isLost: false)));
         }
 
         private ColonySnapshot ThroughText(ColonySnapshot snapshot)

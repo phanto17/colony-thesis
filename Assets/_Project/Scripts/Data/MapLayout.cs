@@ -52,6 +52,26 @@ namespace Colony.Data
             return problemList;
         }
 
+        /// <summary>
+        /// Replaces every obstacle rectangle. Only the Editor tool that marks obstacles from
+        /// the map calls this; the game itself never changes a layout.
+        /// </summary>
+        internal void ReplaceObstacleAreas(IReadOnlyList<RectInt> obstacleAreaList)
+        {
+            if (obstacleAreaList == null)
+            {
+                throw new ArgumentNullException(nameof(obstacleAreaList));
+            }
+
+            RectInt[] obstacleAreaArray = new RectInt[obstacleAreaList.Count];
+            for (int i = 0; i < obstacleAreaArray.Length; i++)
+            {
+                obstacleAreaArray[i] = obstacleAreaList[i];
+            }
+
+            _obstacleAreaArray = obstacleAreaArray;
+        }
+
         internal static MapLayout CreateForTests(
             RectInt[] obstacleAreaArray,
             DepositPlacement[] depositPlacementArray)

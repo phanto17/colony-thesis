@@ -37,7 +37,7 @@ Od zadania T03 każdy system umie skopiować swój stan i go odtworzyć (stan do
    ],
    ```
 
-4. **Wersja formatu.** Na początku pliku jest numer wersji formatu (`_formatVersion`, teraz 1). Gra czyta tylko pliki tej wersji. Plik pusty, niebędący JSON-em albo z innym numerem jest odrzucany z wyjaśnieniem, np. „The save file has format version 2; this game reads version 1”. Gdy w przyszłości zmienimy układ pliku, podniesiemy numer, a stare pliki nie zostaną po cichu źle odczytane.
+4. **Wersja formatu.** Na początku pliku jest numer wersji formatu (`_formatVersion`, teraz 2). Gra czyta tylko pliki tej wersji. Plik pusty, niebędący JSON-em albo z innym numerem jest odrzucany z wyjaśnieniem, np. „The save file has format version 1; this game reads version 2”. Numer podnosimy zawsze, gdy stare pliki zostałyby źle odczytane. Dzieje się tak, gdy zmienia się układ pliku, ale też wtedy, gdy te same liczby zaczynają znaczyć coś innego. Wersja 2 pojawiła się 2026-12-07 razem z dopasowaniem siatki do mapy (zob. 05): numer komórki ze starej siatki 100 × 100 wskazuje na siatce 48 × 48 inne miejsce albo żadne.
 5. **Ograniczenia `JsonUtility`.** To narzędzie nie umie zapisać „braku obiektu” ani „braku tekstu”. Dlatego budynek bez kolejki produkcji ma w pliku znacznik `_hasProduction: false`, a wolne miejsce produkcji ma pusty identyfikator przepisu. Klasy pliku same zamieniają to z powrotem na „brak kolejki” i „wolne miejsce”, więc reszta kodu tego nie widzi.
 6. **Zapis na dysk bez ryzyka.** `SaveFileStore` najpierw zapisuje nowy tekst do pliku tymczasowego obok (`colony-save.json.tmp`), a dopiero potem jednym krokiem podmienia nim stary plik. Gdyby gra przerwała się w trakcie pisania, stary zapis zostaje cały. Plik leży w folderze danych gry (`Application.persistentDataPath`); na Windowsie to `%USERPROFILE%\AppData\LocalLow\DefaultCompany\colony-thesis\colony-save.json`.
 7. **Wczytanie: najpierw sprawdzenie pliku.** F9 czyta tekst z dysku, sprawdza wersję, sprawdza, czy są wszystkie części (czas, magazyn, budynki, zasilanie, koloniści), i zamienia identyfikatory z powrotem na obiekty gry. Każdy błąd na tym etapie kończy wczytanie, zanim cokolwiek w grze się zmieni.
@@ -99,10 +99,10 @@ Wszystkie są w `Colony.Persistence`, chyba że napisano inaczej.
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), 56 dla tego dokumentu (695 w całym projekcie). Testy budują kolonię z małych danych testowych: pięć surowców, przepis na stal, fabrykę 2 × 2, silos i dom.
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 57 dla tego dokumentu (778 w całym projekcie). Testy budują kolonię z małych danych testowych: pięć surowców, przepis na stal, fabrykę 2 × 2, silos i dom.
 
 - `SaveFileConverterTests` (18): migawka zamieniona na plik i z powrotem zachowuje liczbę ticków, ilości w magazynie, budynki z komórkami i poziomami, zlecenia, zajęte i wolne miejsce produkcji, zasilanie i kolonistów; budynek bez kolejki nadal jej nie ma; nieznany surowiec, budynek, przepis w zleceniu i przepis w miejscu są odrzucane z nazwą i miejscem błędu; ujemna liczba ticków, brak budynków, brak kolonistów i pusty wpis budynku są odrzucane; baza danych z powtórzonym identyfikatorem, brak bazy i brak migawki dają błąd.
-- `SaveFileJsonTests` (11): przez tekst JSON przechodzą czas, zasilanie, koloniści, magazyn, budynki i kolejka; budynek bez kolejki i wolne miejsce produkcji przetrwają, choć `JsonUtility` nie zapisuje „braku”; brak tekstu (trzy przypadki), tekst niebędący JSON-em, pusty obiekt `{}` i inna wersja formatu są odrzucane, a komunikat podaje obie wersje.
+- `SaveFileJsonTests` (12): przez tekst JSON przechodzą czas, zasilanie, koloniści, magazyn, budynki i kolejka; budynek bez kolejki i wolne miejsce produkcji przetrwają, choć `JsonUtility` nie zapisuje „braku”; brak tekstu (trzy przypadki), tekst niebędący JSON-em, pusty obiekt `{}` i inna wersja formatu są odrzucane, a komunikat podaje obie wersje; plik w wersji 1, sprzed dopasowania siatki do mapy, też jest odrzucany.
 - `ColonySaverTests` (14): migawka działającej kolonii (fabryka ze zleceniem 10 stali, silos i dom, dzień i 30 ticków) wczytana do innej kolonii przywraca liczbę ticków i dzień, magazyn, budynki w miejsce starych, premię silosu, kolejkę fabryki, zasilanie i kolonistów; obie kolonie po kolejnym dniu mają te same ilości; cała droga przez tekst JSON daje tę samą kolonię; przegrana kolonia zostaje przegrana; nachodzące budynki i ujemna liczba kolonistów są odrzucane, a kolonia wraca do stanu sprzed wczytania (czas, budynki, magazyn, pojemność, koloniści); brak migawki i brak symulacji dają błąd.
 - `SaveFileStoreTests` (9): zapisany tekst wraca przy odczycie; nowy zapis podmienia stary; brakujący folder jest tworzony; po dwóch zapisach w folderze jest tylko plik zapisu, bez pliku tymczasowego; brak pliku daje błąd ze ścieżką; brak tekstu i brak ścieżki (trzy przypadki) dają błąd.
 - `HudTextTests` (4 dla tego dokumentu): „Could not save: …” i „Could not load: …” z powodem; brak powodu daje błąd.
@@ -114,7 +114,7 @@ Sprawdzenie ręczne:
 3. Usuń jeden budynek prawym przyciskiem i postaw inny w innym miejscu. Ilości w HUD się zmieniają.
 4. Wciśnij F9. Pojawia się „Game loaded”, budynki i ilości są takie jak w kroku 2, a dzień i godzina cofają się do chwili zapisu.
 5. Otwórz plik `%USERPROFILE%\AppData\LocalLow\DefaultCompany\colony-thesis\colony-save.json` w Notatniku. Znajdziesz w nim identyfikatory postawionych budynków i ich komórki.
-6. Wyjdź z Play. W pliku zmień `"_formatVersion": 1` na `2` i zapisz. Wciśnij Play i F9: HUD pokazuje „Could not load: The save file has format version 2; this game reads version 1.”, a gra działa dalej. Przywróć `1`.
+6. Wyjdź z Play. W pliku zmień `"_formatVersion": 2` na `1` i zapisz. Wciśnij Play i F9: HUD pokazuje „Could not load: The save file has format version 1; this game reads version 2.”, a gra działa dalej. Przywróć `2`.
 7. Zmień w pliku identyfikator jednego budynku na `xyz`. W Play wciśnij F9: HUD pokazuje „unknown building 'xyz'”, a kolonia się nie zmienia. Usuń plik, żeby zacząć od czystej gry.
 8. Przeczytaj test `Apply_NegativeColonistCount_ThrowsSaveFileExceptionAndPutsBackEarlierParts` w `ColonySaverTests.cs`: pokazuje wycofanie wczytania, gdy błąd wychodzi dopiero przy ostatnim systemie.
 
@@ -124,7 +124,9 @@ Sprawdzenie ręczne:
 
 **Co się stanie, gdy w nowej wersji gry usuniemy budynek, który jest w czyimś zapisie?** Wczytanie zgłosi „unknown building” z numerem budynku w pliku i niczego nie zmieni. Gra nie zgaduje, co zrobić z nieznanym budynkiem.
 
-**Po co numer wersji formatu?** Żeby gra rozpoznała plik zapisany w innym układzie i odrzuciła go z jasnym komunikatem, zamiast źle go odczytać. Zmiana nazwy pola w klasach pliku wymaga podniesienia tego numeru.
+**Po co numer wersji formatu?** Żeby gra rozpoznała plik zapisany w innym układzie i odrzuciła go z jasnym komunikatem, zamiast źle go odczytać. Zmiana nazwy pola w klasach pliku wymaga podniesienia tego numeru. Tak samo zmiana znaczenia zapisanych liczb: po dopasowaniu siatki do mapy numer wzrósł z 1 do 2, bo komórki w starych plikach wskazywały inne miejsca.
+
+**Co się dzieje z zapisami sprzed dopasowania siatki do mapy?** Gra odrzuca je z komunikatem o wersji i działa dalej. Nie przeliczamy ich, bo budynki ze starej siatki mogłyby trafić pod góry albo poza nową siatkę (decyzja z 2026-12-07).
 
 **Co to znaczy, że wczytanie jest „w całości albo wcale”?** Jeśli którykolwiek system odrzuci swoją część zapisu, gra przywraca kolonię sprzed naciśnięcia F9. Nigdy nie powstaje kolonia złożona z części dwóch gier.
 

@@ -15,7 +15,8 @@
         "Colony.Expedition",
         "Colony.Tutorial",
         "Colony.Persistence",
-        "Colony.UI"
+        "Colony.UI",
+        "Colony.EditorTools"
     ],
     "includePlatforms": [
         "Editor"
