@@ -3,8 +3,8 @@ using UnityEngine;
 namespace Colony.Game
 {
     /// <summary>
-    /// A plain box that stands in for a model until the real models arrive: a building, or an
-    /// obstacle or deposit on the ground.
+    /// A plain box that stands in for a model until the real models arrive: a building, or a
+    /// deposit in the ground.
     /// </summary>
     public sealed class BuildingPlaceholder : MonoBehaviour
     {
