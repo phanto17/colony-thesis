@@ -16,6 +16,7 @@
         "Colony.Tutorial",
         "Colony.Persistence",
         "Colony.UI",
+        "Colony.Game",
         "Colony.EditorTools"
     ],
     "includePlatforms": [
