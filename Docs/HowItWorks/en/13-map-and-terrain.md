@@ -53,11 +53,11 @@ The artist prepared the atmosphere together with the map. One Editor command set
 | --- | --- | --- | --- |
 | Shadow distance (`PC_RPAsset`) | 250 m | 500 m | At the start the top edge of the view sees ground 493 m from the camera. |
 | Distance fog, start and end | 60 and 280 m | 500 and 1800 m | At the start the camera is 220 m from its focus point; with the script's numbers the middle of the view would be 73% hidden by fog. |
-| Volumetric fog distance (profile) | 280 m | 512 m | The largest value the package allows. Above a zoom of about 500 m the light shafts do not reach the ground. |
+| Volumetric fog distance (profile) | 280 m | 512 m | The largest value the package allows. At the camera's farthest zoom (270 m, see 05) the light shafts reach past the middle of the picture, but not to its top edge, which sees ground about 600 m from the camera. |
 | `MarsGroundFog` step (`PC_Renderer`) | on | off | A layer of 0.8 m is not visible from above (step 20). |
 | Picture brightness, Post Exposure (profile) | -0.1 | 0.5 | In the artist's setup the fog close to the camera lightened the picture. Ours starts 500 m farther away, so without this change the start view was dark. |
 
-These are starting values. The first four follow from the camera setting (pitch 50°, distance from 60 to 600 m, 220 m at the start; see 05), and the brightness was chosen by eye. The team judges the final look together with the artist.
+These are starting values. The first four follow from the camera setting (pitch 50°, 220 m from the focus point at the start; see 05), and the brightness was chosen by eye. The numbers were chosen when the camera zoomed out to 600 m. Since 2026-12-08 it zooms out to 270 m at most, so that it does not show the empty space past the mountains (see 05), which means the fog and the shadow distance can still be tightened. The team judges the final look together with the artist.
 
 ### Key files
 
@@ -113,7 +113,7 @@ These are starting values. The first four follow from the camera setting (pitch 
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 12 for this document (784 in the whole project):
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 12 for this document (794 in the whole project):
 
 - `MapMaterial_ProjectArt_UsesItsShader` (5 cases): the three map materials, the sky material and the ground fog material exist and each uses its shader. If the shader's `.meta` file were lost, the material would fall back to the error shader and the map would turn pink.
 - `MapMaterial_ProjectArt_HasAllItsTextures` (4 cases): the ground and rock materials have 6 different images each (sand, gravel and rock, each with a colour image and a normal map), the ice material has 2, and the ground fog material has 1 (the terrain height map). The test fails if any image disappears or changes its identifier.
