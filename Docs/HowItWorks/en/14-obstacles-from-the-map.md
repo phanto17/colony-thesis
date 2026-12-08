@@ -64,7 +64,7 @@ All of this is in its own assembly, `Colony.EditorTools`, which exists only in t
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 39 for this document (794 in the whole project):
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 39 for this document (796 in the whole project):
 
 - `MapHeightSurveyTests` (14): an empty survey leaves every cell free; a point above the build level marks its cell and no other; a point below the build level or exactly at it does not; of two points in one cell the higher one counts, whichever came first; points outside the grid are ignored; a blocked cell is an obstacle even with low ground, and blocking outside the grid is ignored; a height that is not a number and a grid or cell size of zero are programming errors.
 - `ObstacleRectanglesTests` (10): no obstacles give no rectangles; one cell gives one rectangle; a run along a row and a full block give one rectangle each; an L shape gives two; cells that touch only at their corners give one rectangle each; a rectangle at the edge of the grid stays inside it; scattered shapes are covered exactly, every obstacle cell once and no free cell; the table that was passed in is left unchanged; a missing table is a programming error. The tests draw the cells as text, so the shape can be seen in the test itself.

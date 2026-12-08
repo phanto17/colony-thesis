@@ -129,7 +129,7 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wz
 | Załoga | Liczba kolonistów, których trzeba przydzielić do budynku, żeby działał (GDD, rozdział 6). W kodzie: crew, `CrewRequired`. |
 | Zapas startowy | Surowce, które magazyn dostaje na początku nowej gry, np. 100 żelaza. Przy wczytaniu zapisu nie są dodawane. W kodzie: starting stock. |
 | Zasięg cieni | Odległość od kamery, do której URP rysuje cienie. U nas 500 m. W Unity: shadow distance, ustawiany w pliku `PC_RPAsset.asset`. |
-| Zasięg przesuwania kamery | Największa odległość od środka mapy, na jaką gracz może przesunąć punkt skupienia. Maleje, gdy kamera się oddala (cała siatka do 160 m, tylko środek mapy przy 270 m), żeby w kadr nie weszła pustka za górami. W kodzie: `CameraPanRange`. |
+| Zasięg przesuwania kamery | Największa odległość od środka mapy, na jaką gracz może przesunąć punkt skupienia. Maleje, gdy kamera się oddala (cała siatka do 160 m, 80 m od środka mapy przy najdalszym oddaleniu, 240 m), żeby w kadr nie weszła pustka za górami. W kodzie: `CameraPanRange`. |
 | Zasilanie | Stan całej kolonii: ma zasilanie albo go nie ma. Kolonia traci zasilanie, gdy magazyn nie pokrywa niedoboru energii, i odzyskuje je przy progu ponownego włączenia albo gdy produkcja sama pokrywa zużycie. |
 | Zdarzenie | Komunikat wysyłany przez jedną część gry („aktywowano kopułę”), na który mogą zareagować inne części. |
 | Zlecenie | Polecenie gracza dla fabryki: przepis i liczba sztuk, np. 3 × stal. Wejścia każdej sztuki są pobierane dopiero wtedy, gdy ta sztuka się zaczyna. W kodzie: order, `ProductionOrder`. |

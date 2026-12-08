@@ -99,7 +99,7 @@ Wszystkie są w `Colony.Persistence`, chyba że napisano inaczej.
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), 57 dla tego dokumentu (794 w całym projekcie). Testy budują kolonię z małych danych testowych: pięć surowców, przepis na stal, fabrykę 2 × 2, silos i dom.
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 57 dla tego dokumentu (796 w całym projekcie). Testy budują kolonię z małych danych testowych: pięć surowców, przepis na stal, fabrykę 2 × 2, silos i dom.
 
 - `SaveFileConverterTests` (18): migawka zamieniona na plik i z powrotem zachowuje liczbę ticków, ilości w magazynie, budynki z komórkami i poziomami, zlecenia, zajęte i wolne miejsce produkcji, zasilanie i kolonistów; budynek bez kolejki nadal jej nie ma; nieznany surowiec, budynek, przepis w zleceniu i przepis w miejscu są odrzucane z nazwą i miejscem błędu; ujemna liczba ticków, brak budynków, brak kolonistów i pusty wpis budynku są odrzucane; baza danych z powtórzonym identyfikatorem, brak bazy i brak migawki dają błąd.
 - `SaveFileJsonTests` (12): przez tekst JSON przechodzą czas, zasilanie, koloniści, magazyn, budynki i kolejka; budynek bez kolejki i wolne miejsce produkcji przetrwają, choć `JsonUtility` nie zapisuje „braku”; brak tekstu (trzy przypadki), tekst niebędący JSON-em, pusty obiekt `{}` i inna wersja formatu są odrzucane, a komunikat podaje obie wersje; plik w wersji 1, sprzed dopasowania siatki do mapy, też jest odrzucany.

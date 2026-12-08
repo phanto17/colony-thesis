@@ -58,7 +58,7 @@ Potrzebujemy też jasnego spisu pakietów, czyli gotowych części Unity dołąc
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), 3 dla tego dokumentu i 13 dla listy prędkości (794 w całym projekcie):
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 3 dla tego dokumentu i 13 dla listy prędkości (796 w całym projekcie):
 
 - `SimulationSettingsAsset_ProjectData_CreatesSimulation`: plik `SimulationSettings.asset` istnieje, a z zapisanej w nim długości dnia da się utworzyć symulację. Test nie przejdzie, jeśli ktoś usunie plik albo wpisze dzień krótszy niż jeden tick.
 - `SimulationSettingsAsset_ProjectData_OffersNormalDoubleAndTripleSpeed`: lista prędkości w pliku nie ma błędów i zawiera 1, 2 i 3.

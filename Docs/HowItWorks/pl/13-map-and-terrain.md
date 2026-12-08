@@ -53,11 +53,11 @@ Atmosferę przygotował grafik razem z mapą. Ustawia ją jedno polecenie edytor
 | --- | --- | --- | --- |
 | Zasięg cieni (`PC_RPAsset`) | 250 m | 500 m | Przy starcie górna krawędź kadru widzi grunt 493 m od kamery. |
 | Mgła odległościowa, początek i koniec | 60 i 280 m | 500 i 1800 m | Kamera jest na starcie 220 m od punktu skupienia; przy liczbach ze skryptu środek kadru byłby w 73% zasłonięty mgłą. |
-| Zasięg mgły wolumetrycznej (profil) | 280 m | 512 m | Największa wartość, na jaką pozwala pakiet. Przy najdalszym oddaleniu kamery (270 m, zob. 05) smugi światła sięgają za środek kadru, ale nie do jego górnej krawędzi, która widzi grunt około 600 m od kamery. |
+| Zasięg mgły wolumetrycznej (profil) | 280 m | 512 m | Największa wartość, na jaką pozwala pakiet. Przy najdalszym oddaleniu kamery (240 m, zob. 05) smugi światła sięgają za środek kadru, ale nie do jego górnej krawędzi, która widzi grunt około 550 m od kamery. |
 | Krok `MarsGroundFog` (`PC_Renderer`) | włączony | wyłączony | Warstwa 0,8 m nie jest widoczna z góry (krok 20). |
 | Jasność obrazu, Post Exposure (profil) | -0,1 | 0,5 | U grafika obraz rozjaśniała mgła blisko kamery. Nasza zaczyna się 500 m dalej, więc bez tej zmiany widok startowy był ciemny. |
 
-To są wartości startowe. Cztery pierwsze wynikają z ustawienia kamery (nachylenie 50°, 220 m od punktu skupienia na starcie; zob. 05), a jasność została dobrana na oko. Liczby dobrano, gdy kamera oddalała się do 600 m. Od 2026-12-08 oddala się najwyżej na 270 m, żeby nie pokazywać pustki za górami (zob. 05), więc mgłę i zasięg cieni można jeszcze zacieśnić. Ostateczny wygląd ocenia zespół razem z grafikiem.
+To są wartości startowe. Cztery pierwsze wynikają z ustawienia kamery (nachylenie 50°, 220 m od punktu skupienia na starcie; zob. 05), a jasność została dobrana na oko. Liczby dobrano, gdy kamera oddalała się do 600 m. Od 2026-12-08 oddala się najwyżej na 240 m, żeby nie pokazywać pustki za górami (zob. 05), więc mgłę i zasięg cieni można jeszcze zacieśnić. Ostateczny wygląd ocenia zespół razem z grafikiem.
 
 ### Najważniejsze pliki
 
@@ -113,7 +113,7 @@ To są wartości startowe. Cztery pierwsze wynikają z ustawienia kamery (nachyl
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), 12 dla tego dokumentu (794 w całym projekcie):
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 12 dla tego dokumentu (796 w całym projekcie):
 
 - `MapMaterial_ProjectArt_UsesItsShader` (5 przypadków): trzy materiały mapy, materiał nieba i materiał przyziemnej mgły istnieją i każdy korzysta ze swojego shadera. Gdyby zgubił się plik `.meta` shadera, materiał przeszedłby na shader błędu, a mapa zrobiłaby się różowa.
 - `MapMaterial_ProjectArt_HasAllItsTextures` (4 przypadki): materiały gruntu i skał mają po 6 różnych obrazów (piasek, żwir i skała, każde z kolorem i mapą normalnych), materiał lodu 2, a materiał przyziemnej mgły 1 (mapę wysokości terenu). Test nie przejdzie, jeśli któryś obraz zniknie albo zmieni identyfikator.

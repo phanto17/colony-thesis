@@ -64,7 +64,7 @@ Wszystko to leży w osobnym assembly `Colony.EditorTools`, które istnieje tylko
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), 39 dla tego dokumentu (794 w całym projekcie):
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 39 dla tego dokumentu (796 w całym projekcie):
 
 - `MapHeightSurveyTests` (14): pusty pomiar zostawia wszystkie komórki wolne; punkt powyżej poziomu zabudowy oznacza swoją komórkę i żadną inną; punkt poniżej poziomu zabudowy albo dokładnie na nim nie oznacza; z dwóch punktów w jednej komórce liczy się wyższy, niezależnie od kolejności; punkty poza siatką są pomijane; zablokowana komórka jest przeszkodą nawet przy niskim gruncie, a blokowanie poza siatką jest pomijane; wysokość, która nie jest liczbą, oraz zerowy rozmiar siatki albo komórki są błędem programisty.
 - `ObstacleRectanglesTests` (10): brak przeszkód nie daje prostokątów; jedna komórka daje jeden prostokąt; ciąg wzdłuż wiersza i pełny blok dają po jednym prostokącie; kształt litery L daje dwa; komórki stykające się tylko rogami dają po jednym prostokącie; prostokąt przy krawędzi siatki nie wychodzi poza nią; rozrzucone kształty są pokryte dokładnie, każda komórka z przeszkodą raz i żadna wolna; przekazana tablica zostaje bez zmian; brak tablicy jest błędem programisty. Testy rysują komórki jako tekst, więc kształt widać w samym teście.
