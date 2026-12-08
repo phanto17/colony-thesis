@@ -25,11 +25,13 @@ namespace Colony.Game
         [SerializeField] private float _turnSmoothTimeSeconds = 0.3f;
         [SerializeField] private float _startDistanceMetres = 220f;
         [SerializeField] private float _minDistanceMetres = 60f;
-        [SerializeField] private float _maxDistanceMetres = 270f;
+        [SerializeField] private float _maxDistanceMetres = 240f;
 
         // Up to this distance the player may look anywhere on the grid. From here to the
-        // farthest zoom the reach shrinks to the map centre (see CameraPanRange).
+        // farthest zoom the reach shrinks (see CameraPanRange), down to the value below, so
+        // that panning still works at the farthest zoom.
         [SerializeField] private float _fullPanMaxDistanceMetres = 160f;
+        [SerializeField] private float _panLimitAtMaxDistanceMetres = 80f;
         [SerializeField] private float _zoomStepMetres = 30f;
         [SerializeField] private float _panSpeedMetresPerSecond = 150f;
 
@@ -57,7 +59,11 @@ namespace Colony.Game
             }
 
             _controls = controls;
-            _panRange = new CameraPanRange(fullPanLimitMetres, _fullPanMaxDistanceMetres, _maxDistanceMetres);
+            _panRange = new CameraPanRange(
+                fullPanLimitMetres,
+                _fullPanMaxDistanceMetres,
+                _maxDistanceMetres,
+                _panLimitAtMaxDistanceMetres);
             _focusPoint.position = new Vector3(0f, focusHeightMetres, 0f);
             _cinemachineCamera.Follow = _focusPoint;
 

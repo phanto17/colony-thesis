@@ -29,6 +29,7 @@ namespace Colony.Tests.Project
         private const string MIN_DISTANCE_PROPERTY = "_minDistanceMetres";
         private const string MAX_DISTANCE_PROPERTY = "_maxDistanceMetres";
         private const string FULL_PAN_MAX_DISTANCE_PROPERTY = "_fullPanMaxDistanceMetres";
+        private const string PAN_LIMIT_AT_MAX_DISTANCE_PROPERTY = "_panLimitAtMaxDistanceMetres";
         private const string CINEMACHINE_CAMERA_PROPERTY = "_cinemachineCamera";
         private const string LENS_FIELD_OF_VIEW_PROPERTY = "Lens.FieldOfView";
 
@@ -86,7 +87,8 @@ namespace Colony.Tests.Project
             CameraPanRange panRange = new CameraPanRange(
                 GetFullPanLimitMetres(gridSettings),
                 savedRig.FindProperty(FULL_PAN_MAX_DISTANCE_PROPERTY).floatValue,
-                maxDistanceMetres);
+                maxDistanceMetres,
+                savedRig.FindProperty(PAN_LIMIT_AT_MAX_DISTANCE_PROPERTY).floatValue);
 
             int distanceStepCount = Mathf.CeilToInt((maxDistanceMetres - minDistanceMetres) / CAMERA_DISTANCE_STEP_METRES);
 

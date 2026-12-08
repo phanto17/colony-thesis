@@ -1304,8 +1304,9 @@ MonoBehaviour:
   _turnSmoothTimeSeconds: 0.3
   _startDistanceMetres: 220
   _minDistanceMetres: 60
-  _maxDistanceMetres: 270
+  _maxDistanceMetres: 240
   _fullPanMaxDistanceMetres: 160
+  _panLimitAtMaxDistanceMetres: 80
   _zoomStepMetres: 30
   _panSpeedMetresPerSecond: 150
 --- !u!1 &1892000006
