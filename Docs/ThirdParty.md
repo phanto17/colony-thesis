@@ -12,8 +12,9 @@ Packages that come with every new Unity project (the project template and Unity'
 | Splines | `com.unity.splines` 2.9.1 | Unity Technologies ApS | Unity Companion License | Unity package registry (`https://packages.unity.com`) | 2026-12-01 | Added automatically: Cinemachine needs it. Not used by our code. |
 | Mathematics | `com.unity.mathematics` 1.4.0 | Unity Technologies ApS | Unity Companion License | Unity package (built in to the Unity 6.6 Editor) | 2026-12-01 | Added automatically: Splines needs it. Not used by our code. |
 | Settings Manager | `com.unity.settings-manager` 2.1.1 | Unity Technologies ApS | Unity Companion License | Unity package registry (`https://packages.unity.com`) | 2026-12-01 | Added automatically: Splines needs it. Editor only. Not used by our code. |
+| URP Volumetric Fog | `com.cqf.urpvolumetricfog` 0.5.91 | Cristian Qiu Félez | MIT | <https://github.com/CristianQiu/Unity-URP-Volumetric-Light> (by Oliwier's source list: commit 354ebc5 of 2026-09-07). Embedded package: its files are in `Packages/com.cqf.urpvolumetricfog/` | 2026-12-08 | Volumetric fog in the Mars atmosphere: dust in the air with shafts of sunlight (see `HowItWorks/pl/13`). Came with the Mars map package. Not used by our code. |
 
-The licence text of each package is in its `LICENSE.md`, which Unity keeps under `Library/PackageCache/` after the package is installed. The Unity Companion License: <http://www.unity3d.com/legal/licenses/Unity_Companion_License> (the address given in each package's `LICENSE.md`).
+The licence text of each Unity package is in its `LICENSE.md`, which Unity keeps under `Library/PackageCache/` after the package is installed. URP Volumetric Fog is embedded, so its `LICENSE.md` (MIT, "Copyright (c) 2024-2026 Cristian Qiu") is in the repository, in the package folder; the MIT licence requires keeping that notice with every copy. The Unity Companion License: <http://www.unity3d.com/legal/licenses/Unity_Companion_License> (the address given in each package's `LICENSE.md`).
 
 ## Assets
 
@@ -28,4 +29,4 @@ Textures of the Mars map (see `HowItWorks/pl/13`). All four sets come from Poly 
 
 Poly Haven's licence page: <https://polyhaven.com/license>. The CC0 1.0 text: <https://creativecommons.org/publicdomain/zero/1.0/>. Authors and publication years are taken from each asset's Poly Haven page (read 2026-12-07).
 
-The map itself (geometry, materials, the terrain shader and the Editor script) is the team's own work and is not listed here.
+The map itself (geometry, materials, the terrain, sky and ground fog shaders and the two Editor scripts) is the team's own work and is not listed here.

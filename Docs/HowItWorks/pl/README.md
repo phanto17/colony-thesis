@@ -23,8 +23,8 @@ Nazwy klas, plików, folderów i pozycji menu Unity zostają po angielsku, bo ta
 | 01 | [Repozytorium i praca zespołowa](01-repository-and-teamwork.md) | Git, Git LFS, gałęzie, pull requesty, chroniona gałąź `main`, pliki meta, łączenie scen |
 | 02 | [Architektura kodu](02-code-architecture.md) | Symulacja oddzielona od warstwy prezentacji, assembly, dane w ScriptableObjectach |
 | 03 | [Rdzeń symulacji](03-simulation-core.md) | Stałe ticki, zegar z pauzą i prędkością, kalendarz i dni, komunikaty między modułami |
-| 04 | [Pakiety i scena główna](04-packages-and-main-scene.md) | Używane pakiety, ustawienie wejścia, scena główna, `GameBootstrap` jako jedyny punkt wejścia, długość dnia w danych |
-| 05 | [Siatka i stawianie budynków](05-grid-and-building-placement.md) | Ukryta siatka kwadratowa, obrysy budynków, przyciąganie do siatki, sprawdzanie nachodzenia, siatka dopasowana do niecki mapy, przeszkody i złoża pod siatką, wiertnica tylko na złożu, jeden poziom zabudowy dla wszystkich budynków, pobieranie kosztu budowy, usuwanie budynków, stan do zapisu gry, kamera Cinemachine |
+| 04 | [Pakiety i scena główna](04-packages-and-main-scene.md) | Używane pakiety, pakiet osadzony, ustawienie wejścia, scena główna, `GameBootstrap` jako jedyny punkt wejścia, długość dnia w danych |
+| 05 | [Siatka i stawianie budynków](05-grid-and-building-placement.md) | Ukryta siatka kwadratowa, obrysy budynków, przyciąganie do siatki, sprawdzanie nachodzenia, siatka dopasowana do niecki mapy, przeszkody i złoża pod siatką, wiertnica tylko na złożu, jeden poziom zabudowy dla wszystkich budynków, pobieranie kosztu budowy, usuwanie budynków, stan do zapisu gry, kamera Cinemachine, granice widoku kamery |
 | 06 | [Dane gry: surowce, budynki, przepisy, złoża i baza danych gry](06-game-data.md) | Surowce i ich kategorie, koszty budowy i ulepszenia, załoga i energia budynków, poziom maksymalny, przepisy fabryki, rodzaje złóż, baza danych gry, układ mapy z przeszkodami wyznaczanymi z mapy i złożami układanymi ręcznie, sprawdzanie danych przed startem |
 | 07 | [Magazyn globalny](07-global-storage.md) | Jedna pula surowców, osobna pojemność każdego surowca, premia do pojemności z silosów, nadmiar, wydawanie „wszystko albo nic”, zapas startowy, stan do zapisu gry |
 | 08 | [Interfejs gracza](08-player-interface.md) | UI Toolkit, układ w UXML i wygląd w USS, skalowanie do ekranu, pasek wyboru budynku, kliknięcia w pasek, które nie trafiają w świat, HUD z dniem, godziną, surowcami i zasilaniem, przyciski pauzy i prędkości gry |
@@ -32,7 +32,7 @@ Nazwy klas, plików, folderów i pozycji menu Unity zostają po angielsku, bo ta
 | 10 | [Kolejka produkcji](10-production-queue.md) | Kolejka zleceń każdej fabryki, miejsca produkcji zależne od poziomu, wejścia pobierane przy zaczęciu przedmiotu, czas w tickach, ścisła kolejność, czekanie na miejsce w magazynie, pauza bez zasilania, panel fabryki, stan do zapisu gry |
 | 11 | [Koloniści, żywność i woda](11-colonists-food-and-water.md) | Liczba kolonistów, codzienne utrzymanie po rozpoczęciu dnia, budżet żywnościowy z żywności i wody, głód, przegrana kolonii i pauza, wiersz kolonistów w HUD, stan do zapisu gry |
 | 12 | [Zapis i wczytywanie gry](12-saving-and-loading.md) | Szybki zapis (F5) i szybkie wczytanie (F9), migawka kolonii, identyfikatory zamiast zasobów Unity, plik JSON z wersją formatu, zapis przez plik tymczasowy, kolejność odtwarzania systemów, wycofanie wczytania, komunikat w HUD |
-| 13 | [Mapa i teren](13-map-and-terrain.md) | Model mapy Marsa w 16 kaflach, niecka i góry ze zmierzonymi rozmiarami, trzy materiały, shader terenu liczony w przestrzeni świata, rzutowanie trójplanarne, tekstury z Poly Haven, przypisywanie materiałów skryptem edytora, duże pliki w Git LFS |
+| 13 | [Mapa i teren](13-map-and-terrain.md) | Model mapy Marsa w 16 kaflach, niecka i góry ze zmierzonymi rozmiarami, trzy materiały, shader terenu liczony w przestrzeni świata, rzutowanie trójplanarne, tekstury z Poly Haven, przypisywanie materiałów skryptem edytora, duże pliki w Git LFS, atmosfera Marsa: niebo, słońce, mgła odległościowa i wolumetryczna, efekty końcowe, zasięg cieni, polecenie ustawiające i liczby zmienione pod naszą kamerę |
 | 14 | [Przeszkody wyznaczane z mapy](14-obstacles-from-the-map.md) | Polecenie edytora, które mierzy model mapy, reguła komórki z przeszkodą (powyżej poziomu zabudowy albo lód w kraterze), najwyższy punkt w komórce, łączenie komórek w prostokąty, plik ustawień, assembly tylko dla edytora, test porównujący zapisane przeszkody z mapą |
 
 Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wzywanie kolonistów, pogoda, kopuła, trawa, najazdy, ekspedycje, samouczek).
@@ -49,6 +49,7 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wz
 | Czas nieskalowany | Czas klatki, którego Unity nie mnoży przez własną prędkość czasu. Symulacja dostaje właśnie ten czas, bo ma własną pauzę i prędkość. W kodzie: `Time.unscaledDeltaTime`. |
 | Cząstka energii | Tysięczna część jednostki energii (przy ticku 0,1 s). Bilans energii liczy w cząstkach, żeby ułamki, np. 1,5 jednostki na sekundę z turbiny, nie ginęły przy zaokrąglaniu; do magazynu trafiają tylko całe jednostki. |
 | Dzień w grze | Stała liczba ticków (28 800, czyli 48 minut gry przy normalnej prędkości; wartość do potwierdzenia). Reguły dzienne uruchamiają się, gdy zaczyna się nowy dzień. |
+| Efekty końcowe | Poprawki nakładane na gotowy obraz klatki, tak jak filtr na zdjęcie: mapowanie tonów, korekcja barw, poświata, winieta. Działają tylko na kamerze z włączonym Post Processing. W Unity: post-processing. |
 | Głód | Śmierć kolonistów spoza budżetu żywnościowego. Następuje raz dziennie, na początku dnia (GDD, rozdziały 6 i 15). |
 | Godzina w grze | Jedna dwudziesta czwarta dnia w grze. Istnieje tylko na ekranie (zegar w HUD); reguły gry liczą ticki. Przy obecnej długości dnia trwa 2 minuty czasu rzeczywistego. |
 | HUD | Stały panel nad obrazem gry z najważniejszymi informacjami: dniem, godziną, surowcami w magazynie, bilansem energii (z napisem „No power”, gdy kolonia nie ma zasilania) i liczbą kolonistów (z napisem „Colony lost” po przegranej), a po zapisie albo wczytaniu gry przez kilka sekund krótki komunikat. Na razie tylko je pokazuje. W kodzie: `HudView`. |
@@ -56,6 +57,7 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wz
 | JSON | Prosty format tekstowy do zapisywania danych: nazwy pól w cudzysłowach, wartości po dwukropku, listy w nawiasach kwadratowych. Czyta go zarówno komputer, jak i człowiek. W tym formacie jest plik zapisu gry. |
 | Kafel mapy | Jedna z 16 części, na które pocięty jest model mapy (około 307 × 307 m). Unity pomija przy rysowaniu kafle, których kamera nie widzi. W scenie: obiekty od `TILE_r0_c0` do `TILE_r3_c3`. |
 | Kamera wirtualna | Opis tego, gdzie kamera ma być i jak ma patrzeć, bez rysowania obrazu. Pakiet Cinemachine co klatkę przenosi ten opis na prawdziwą kamerę. W kodzie i w scenie: `CinemachineCamera`, obiekt `Isometric Camera`. |
+| Kaskady cieni | Pasy, na które URP dzieli zasięg cieni: blisko kamery cienie są dokładniejsze, dalej mniej dokładne. U nas są cztery. W Unity: shadow cascades. |
 | Kategoria surowca | Rodzaj surowca: przedmioty, żywność, woda albo energia. Służy regułom dla całego rodzaju, np. silos zwiększa pojemność każdego przedmiotu. |
 | Klatka | Jeden obraz narysowany na ekranie. Klatki trwają różnie długo, ticki zawsze tyle samo. |
 | Kolejka produkcji | Lista zleceń jednej fabryki, w kolejności dodania, razem z miejscami produkcji, w których powstają przedmioty. Każda fabryka ma własną. W kodzie: `ProductionQueue`. |
@@ -68,6 +70,8 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wz
 | Magazyn globalny | Jedna wspólna pula wszystkich surowców kolonii, bez transportu między budynkami. W kodzie: `GlobalStorage`. |
 | Mapa normalnych | Obraz, który zamiast koloru przechowuje kierunek, w którym zwrócony jest każdy punkt powierzchni. Światło liczone według niego pokazuje drobne wypukłości bez dodatkowych trójkątów. W kodzie: normal map. |
 | Materiał | Zasób Unity, który mówi, jak narysować powierzchnię: którym shaderem, z jakimi teksturami i z jakimi ustawieniami. |
+| Mgła odległościowa | Mgła, która miesza kolor punktu z kolorem pyłu tym mocniej, im dalej punkt leży od kamery. U nas zaczyna się 500 m od kamery, a pełna jest przy 1800 m. Ustawia się ją w **Window > Rendering > Lighting > Environment**. |
+| Mgła wolumetryczna | Mgła, która liczy, ile światła rozprasza pył na drodze od kamery do punktu, więc widać w niej smugi światła słonecznego. Pochodzi z zewnętrznego pakietu URP Volumetric Fog. |
 | Miejsce produkcji | Miejsce w fabryce, w którym powstaje jeden przedmiot naraz. Fabryka na poziomie 1 ma jedno, na poziomie 2 dwa. Miejsce jest wolne, robi przedmiot albo trzyma gotowy przedmiot, dla którego brakuje miejsca w magazynie. W kodzie: slot, `ProductionSlot`. |
 | Migawka kolonii | Stan całej kolonii z jednej chwili: liczba ticków i stany do zapisu gry wszystkich systemów (magazyn, budynki, zasilanie, koloniści). Powstaje przy zapisie i jest odtwarzana przy wczytaniu. W kodzie: `ColonySnapshot`. |
 | Model zastępczy | Prosta bryła (zwykłe pudełko) używana, dopóki nie ma właściwego modelu. W kodzie: placeholder. |
@@ -76,6 +80,7 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wz
 | Niecka | Płaskie zagłębienie pośrodku mapy, otoczone górami. Jej płaskie dno ma około 480 × 490 m i to je obejmuje siatka budowania. To część mapy przeznaczona do gry; tu stanie kolonia. |
 | Obrys budynku | Prostokąt komórek siatki, który zajmuje budynek, na przykład 2 × 2. W kodzie: footprint. |
 | Pakiet | Gotowa część Unity dołączona do projektu, na przykład Input System do obsługi klawiatury i myszy. Lista pakietów jest w `Packages/manifest.json`. |
+| Pakiet osadzony | Pakiet, którego pliki leżą w folderze `Packages/` projektu i w repozytorium, zamiast być pobierane z sieci. Nie ma go w `manifest.json`. U nas to pakiet mgły wolumetrycznej. W Unity: embedded package. |
 | Panel fabryki | Okno po prawej stronie ekranu, które otwiera się po kliknięciu fabryki: wybór przepisu i liczby sztuk, dodawanie i anulowanie zleceń, postęp miejsc produkcji. W kodzie: `FactoryPanelView`. |
 | Panel słoneczny | Budynek, który produkuje energię tylko w dzień, od wschodu do zachodu słońca (GDD, rozdział 10). W GDD: Solar Panel. |
 | Plik zapisu | Plik tekstowy JSON na dysku gracza, w którym leży zapisana kolonia (`colony-save.json`). Surowce, budynki i przepisy są w nim zapisane jako identyfikatory. W kodzie: `SaveFile`, `SaveFileStore`. |
@@ -84,6 +89,7 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wz
 | Poziom zabudowy | Jedna wysokość, na której stoją wszystkie budynki, niezależnie od tego, jak wygląda teren pod nimi. W kodzie: build level. |
 | Premia do pojemności | Liczba, o którą stojący budynek zwiększa pojemność magazynu dla każdego przedmiotu. Ma ją silos (200, wartość tymczasowa); inne budynki mają 0. Gdy budynek znika, premia też znika. W kodzie: `ItemCapacityBonus`. |
 | Prędkość gry | Ile razy szybciej niż normalnie działają reguły. Zmienia liczbę ticków na sekundę czasu rzeczywistego, a nie to, co dzieje się w jednym ticku. Gracz wybiera ją przyciskami „1×”, „2×” i „3×” w HUD; dostępne prędkości są w `SimulationSettings`. |
+| Profil efektów | Plik z listą efektów końcowych i ich ustawień. Obiekt Volume w scenie wskazuje profil i mówi, gdzie efekty działają; u nas w całej scenie. W Unity: Volume Profile, u nas plik `MARS_Atmosphere_Profile.asset`. |
 | Promień | Wyobrażona linia prosta od kamery przez wskaźnik myszy. Pozwala ustalić, na co wskazuje gracz. |
 | Próg ponownego włączenia | Ilość energii w magazynie, przy której kolonia bez zasilania znów je dostaje (wartość zastępcza 50). Dzięki niemu zasilanie nie miga, włączając się i wyłączając co chwilę. W kodzie: `RestartEnergyAmount`. |
 | Przegrana kolonii | Koniec gry, gdy głód zostawi tylu kolonistów albo mniej, ile mówi liczba w danych (wartość zastępcza 0, czyli „nikt nie został”). HUD pokazuje wtedy „Colony lost”, a czas staje. W kodzie: `ColonyLost`, `IsLost`. |
@@ -92,6 +98,7 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wz
 | Przyciąganie do siatki | Przesunięcie wskazanego miejsca do najbliższego dozwolonego, tutaj do całych komórek siatki. W kodzie: snapping. |
 | Pull request | Prośba o włączenie gałęzi do `main`. Zmiany są przedtem sprawdzane. |
 | Punkt skupienia | Niewidoczny punkt na poziomie zabudowy, na który patrzy kamera. Gracz przesuwa go klawiszami W, A, S, D, a kamera podąża za nim. Klawisze Q i E przesuwają kamerę w lewo i w prawo po okręgu wokół niego. W scenie: obiekt `Camera Focus`. |
+| Renderer feature | Dodatkowy krok dopisany do listy kroków, w których URP rysuje klatkę, np. rysowanie mgły wolumetrycznej. Lista jest w pliku renderera (`PC_Renderer.asset`). |
 | Rzutowanie trójplanarne | Nakładanie tekstury z trzech kierunków (wzdłuż osi X, Y i Z) i mieszanie wyników zależnie od tego, w którą stronę zwrócona jest powierzchnia. Dzięki temu tekstura nie rozciąga się na stromych ścianach. W kodzie: triplanar. |
 | Scena | Plik Unity z obiektami jednego miejsca w grze (kamera, światło, teren, obiekty gry). Nasza gra ma jedną scenę główną, `Main.unity`. |
 | ScriptableObject | Zasób Unity przechowujący dane (np. koszt budynku), które można zmieniać w Inspectorze. |
@@ -103,6 +110,7 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wz
 | Surowiec | Wszystko, co kolonia gromadzi w magazynie: przedmioty (np. żelazo, stal), żywność, woda i energia. W kodzie: resource. |
 | Symulacja | Część kodu, która przechowuje reguły i stan gry, niezależnie od tego, co widać na ekranie. |
 | Szybki zapis i szybkie wczytanie | Zapis kolonii do jednego pliku jednym klawiszem (F5) i wczytanie jej z powrotem drugim (F9), bez menu. Nowy zapis zastępuje poprzedni. |
+| Światło otoczenia | Słabe światło, które dociera wszędzie, także w cień, żeby miejsca bez słońca nie były czarne. U nas ma trzy kolory: nieba, horyzontu i gruntu. W Unity: ambient light. |
 | Tekstura | Obraz nakładany na model, np. zdjęcie piasku. Tekstury mapy pochodzą z biblioteki Poly Haven. |
 | Test Edit Mode | Test automatyczny uruchamiany w edytorze Unity bez wciskania Play. |
 | Tick | Jeden stały krok symulacji (0,1 s czasu gry). |
@@ -120,6 +128,8 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wz
 | Wycofanie wczytania | Przywrócenie kolonii sprzed wczytania, gdy któryś system odrzuci swoją część zapisu. Dzięki temu wczytanie udaje się w całości albo niczego nie zmienia. W kodzie: `ColonySaver.Apply`. |
 | Załoga | Liczba kolonistów, których trzeba przydzielić do budynku, żeby działał (GDD, rozdział 6). W kodzie: crew, `CrewRequired`. |
 | Zapas startowy | Surowce, które magazyn dostaje na początku nowej gry, np. 100 żelaza. Przy wczytaniu zapisu nie są dodawane. W kodzie: starting stock. |
+| Zasięg cieni | Odległość od kamery, do której URP rysuje cienie. U nas 500 m. W Unity: shadow distance, ustawiany w pliku `PC_RPAsset.asset`. |
+| Zasięg przesuwania kamery | Największa odległość od środka mapy, na jaką gracz może przesunąć punkt skupienia. Maleje, gdy kamera się oddala (cała siatka do 160 m, 80 m od środka mapy przy najdalszym oddaleniu, 240 m), żeby w kadr nie weszła pustka za górami. W kodzie: `CameraPanRange`. |
 | Zasilanie | Stan całej kolonii: ma zasilanie albo go nie ma. Kolonia traci zasilanie, gdy magazyn nie pokrywa niedoboru energii, i odzyskuje je przy progu ponownego włączenia albo gdy produkcja sama pokrywa zużycie. |
 | Zdarzenie | Komunikat wysyłany przez jedną część gry („aktywowano kopułę”), na który mogą zareagować inne części. |
 | Zlecenie | Polecenie gracza dla fabryki: przepis i liczba sztuk, np. 3 × stal. Wejścia każdej sztuki są pobierane dopiero wtedy, gdy ta sztuka się zaczyna. W kodzie: order, `ProductionOrder`. |

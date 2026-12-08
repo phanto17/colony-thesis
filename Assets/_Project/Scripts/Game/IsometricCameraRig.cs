@@ -25,22 +25,29 @@ namespace Colony.Game
         [SerializeField] private float _turnSmoothTimeSeconds = 0.3f;
         [SerializeField] private float _startDistanceMetres = 220f;
         [SerializeField] private float _minDistanceMetres = 60f;
-        [SerializeField] private float _maxDistanceMetres = 600f;
+        [SerializeField] private float _maxDistanceMetres = 240f;
+
+        // Up to this distance the player may look anywhere on the grid. From here to the
+        // farthest zoom the reach shrinks (see CameraPanRange), down to the value below, so
+        // that panning still works at the farthest zoom.
+        [SerializeField] private float _fullPanMaxDistanceMetres = 160f;
+        [SerializeField] private float _panLimitAtMaxDistanceMetres = 80f;
         [SerializeField] private float _zoomStepMetres = 30f;
         [SerializeField] private float _panSpeedMetresPerSecond = 150f;
 
         private PrototypeControls _controls;
-        private Vector2 _panLimitMetres;
+        private CameraPanRange _panRange;
         private float _currentYawDegrees;
         private float _targetYawDegrees;
         private float _currentTurnSpeedDegreesPerSecond;
 
         /// <param name="controls">Source of pan, zoom and turn input.</param>
         /// <param name="focusHeightMetres">Height of the plane the camera looks at.</param>
-        /// <param name="panLimitMetres">
-        /// How far from the map centre the looked-at point may move along X and Z.
+        /// <param name="fullPanLimitMetres">
+        /// How far from the map centre the looked-at point may move along X and Z while the
+        /// camera is close. A camera farther away gets a smaller reach.
         /// </param>
-        public void Initialize(PrototypeControls controls, float focusHeightMetres, Vector2 panLimitMetres)
+        public void Initialize(PrototypeControls controls, float focusHeightMetres, Vector2 fullPanLimitMetres)
         {
             if (!AreReferencesAssigned())
             {
@@ -52,7 +59,11 @@ namespace Colony.Game
             }
 
             _controls = controls;
-            _panLimitMetres = panLimitMetres;
+            _panRange = new CameraPanRange(
+                fullPanLimitMetres,
+                _fullPanMaxDistanceMetres,
+                _maxDistanceMetres,
+                _panLimitAtMaxDistanceMetres);
             _focusPoint.position = new Vector3(0f, focusHeightMetres, 0f);
             _cinemachineCamera.Follow = _focusPoint;
 
@@ -167,10 +178,14 @@ namespace Colony.Game
             Vector3 direction = heading * new Vector3(panInput.x, 0f, panInput.y);
             Vector3 focusPosition = _focusPoint.position;
             Vector3 movedFocusPosition = focusPosition + (direction * (_panSpeedMetresPerSecond * deltaSeconds));
+
+            // Clamped every frame, also without pan input: zooming out shrinks the reach,
+            // and the looked-at point has to follow it back towards the map centre.
+            Vector2 panLimitMetres = _panRange.GetLimitMetres(_positionComposer.CameraDistance);
             _focusPoint.position = new Vector3(
-                Mathf.Clamp(movedFocusPosition.x, -_panLimitMetres.x, _panLimitMetres.x),
+                Mathf.Clamp(movedFocusPosition.x, -panLimitMetres.x, panLimitMetres.x),
                 focusPosition.y,
-                Mathf.Clamp(movedFocusPosition.z, -_panLimitMetres.y, _panLimitMetres.y));
+                Mathf.Clamp(movedFocusPosition.z, -panLimitMetres.y, panLimitMetres.y));
         }
     }
 }

@@ -21,8 +21,8 @@ Each document answers the same questions, in this order:
 | 01 | [Repository and teamwork](01-repository-and-teamwork.md) | Git, Git LFS, branches, pull requests, protected `main`, meta files, merging scenes |
 | 02 | [Code architecture](02-code-architecture.md) | Simulation separate from presentation, assemblies, data in ScriptableObjects |
 | 03 | [Simulation core](03-simulation-core.md) | Fixed ticks, clock with pause and speed, calendar and days, messages between modules |
-| 04 | [Packages and main scene](04-packages-and-main-scene.md) | Packages in use, input setting, main scene, `GameBootstrap` as the single entry point, day length in data |
-| 05 | [Grid and building placement](05-grid-and-building-placement.md) | Hidden square grid, footprints, snapping, overlap check, the grid fitted to the basin of the map, obstacles and deposits under the grid, mining drills only on a deposit, one build level for all buildings, taking the build cost, removing buildings, state for saving, Cinemachine camera |
+| 04 | [Packages and main scene](04-packages-and-main-scene.md) | Packages in use, an embedded package, input setting, main scene, `GameBootstrap` as the single entry point, day length in data |
+| 05 | [Grid and building placement](05-grid-and-building-placement.md) | Hidden square grid, footprints, snapping, overlap check, the grid fitted to the basin of the map, obstacles and deposits under the grid, mining drills only on a deposit, one build level for all buildings, taking the build cost, removing buildings, state for saving, Cinemachine camera, camera view limits |
 | 06 | [Game data: resources, buildings, recipes, deposits and the game database](06-game-data.md) | Resources and their categories, build and upgrade costs, building crew and energy, max level, factory recipes, kinds of deposit, the game database, the map layout with obstacles from the map and deposits placed by hand, checking the data before the start |
 | 07 | [Global storage](07-global-storage.md) | One pool of resources, a separate capacity for every resource, capacity bonus from silos, overflow, "all or nothing" spending, starting stock, state for saving |
 | 08 | [Player interface](08-player-interface.md) | UI Toolkit, layout in UXML and look in USS, scaling to the screen, the building picker bar, clicks on the bar that do not reach the world, the HUD with day, hour, resources and power, pause and game speed buttons |
@@ -30,7 +30,7 @@ Each document answers the same questions, in this order:
 | 10 | [Production queue](10-production-queue.md) | Each factory's queue of orders, production slots by level, inputs taken when an item starts, time in ticks, strict order, waiting for storage space, paused without power, the factory panel, state for saving |
 | 11 | [Colonists, food and water](11-colonists-food-and-water.md) | The number of colonists, daily upkeep when a day starts, the food budget from food and water, starvation, losing the colony and the pause, the colonists line in the HUD, save state |
 | 12 | [Saving and loading](12-saving-and-loading.md) | Quick save (F5) and quick load (F9), the colony snapshot, ids instead of Unity assets, a JSON file with a format version, writing through a temporary file, the order in which systems are restored, load rollback, the message in the HUD |
-| 13 | [Map and terrain](13-map-and-terrain.md) | The Mars map model in 16 tiles, the basin and the mountains with their measured sizes, three materials, the terrain shader computed in world space, triplanar projection, textures from Poly Haven, assigning materials with an Editor script, large files in Git LFS |
+| 13 | [Map and terrain](13-map-and-terrain.md) | The Mars map model in 16 tiles, the basin and the mountains with their measured sizes, three materials, the terrain shader computed in world space, triplanar projection, textures from Poly Haven, assigning materials with an Editor script, large files in Git LFS, the Mars atmosphere: sky, sun, distance fog and volumetric fog, post-processing, shadow distance, the setup command and the numbers changed for our camera |
 | 14 | [Obstacles from the map](14-obstacles-from-the-map.md) | The Editor command that measures the map model, the rule for an obstacle cell (above the build level, or crater ice), highest point per cell, joining cells into rectangles, the settings file, the Editor-only assembly, the test that compares the stored obstacles with the map |
 
 New documents are added as systems are built (residential buildings and summoning colonists, weather, dome, grass, raids, expeditions, tutorial).
@@ -39,11 +39,13 @@ New documents are added as systems are built (residential buildings and summonin
 
 | Term | Meaning |
 | --- | --- |
+| Ambient light | A weak light that reaches everywhere, also into shadow, so that places without sun are not black. Ours has three colours: of the sky, the horizon and the ground. |
 | Assembly | A separately compiled piece of the code. Each of our modules is one assembly. |
 | Basin | The flat hollow in the middle of the map, ringed by mountains. Its flat floor is about 480 × 490 m, and the building grid covers it. It is the part of the map meant for play; the colony will stand here. |
 | Build cost | The list of resources and amounts that must be spent to place a building, e.g. 20 Iron and 5 Steel. |
 | Build level | The single height at which every building stands, whatever the terrain below looks like. |
 | Building level | How far a building is developed: 1 when placed, 2 after an upgrade. Not every building can be upgraded; its max level (1 or 2) says so. In code: level, `MaxLevel`. |
+| Camera pan range | The largest distance from the map centre to which the player can move the focus point. It shrinks as the camera moves away (the whole grid up to 160 m, 80 m from the map centre at the farthest zoom, 240 m), so that the empty space past the mountains does not enter the picture. In code: `CameraPanRange`. |
 | Capacity bonus | The amount by which a standing building raises the storage capacity for every item. The silo has one (200, a placeholder value); other buildings have 0. When the building goes, the bonus goes too. In code: `ItemCapacityBonus`. |
 | Colonist | An inhabitant of the colony. For now colonists are only a number that the population system remembers; each one eats and drinks a daily share. In code: colonist, `PopulationSystem.ColonistCount`. |
 | Colony lost | The end of the game when starvation leaves as many colonists as the number in the data or fewer (placeholder 0, meaning "nobody is left"). The HUD then shows "Colony lost" and time stops. In code: `ColonyLost`, `IsLost`. |
@@ -52,9 +54,12 @@ New documents are added as systems are built (residential buildings and summonin
 | Crew | The number of colonists that must be assigned to a building for it to work (GDD, section 6). In code: `CrewRequired`. |
 | Damping | Smoothing of the camera's movement: instead of jumping to a new place, the camera reaches it smoothly within a fraction of a second. |
 | Deposit | A place on the map with one resource, e.g. an iron deposit. A mining drill placed on it extracts that resource. A deposit data file describes a kind of deposit, not one place. In code: `DepositDefinition`. |
+| Distance fog | Fog that mixes a point's colour with the colour of dust, the more strongly the farther the point lies from the camera. Ours starts 500 m from the camera and is full at 1800 m. It is set in **Window > Rendering > Lighting > Environment**. |
 | Dome | The electromagnetic protective dome over the centre of the colony, produced by the Command Center (GDD, section 4). Most buildings must stand under it; the `PlaceableOutsideDome` field of a building's data says so. |
 | Edit Mode test | An automated test that runs inside the Unity Editor without pressing Play. |
 | Editor tool | Code that runs only in the Unity Editor and helps prepare the game's data. It is not part of the built game. Ours are in the assembly `Colony.EditorTools`. |
+| Effects profile | A file with the list of post-processing effects and their settings. A Volume object in the scene points at the profile and says where the effects work; ours work in the whole scene. In Unity: Volume Profile, here the file `MARS_Atmosphere_Profile.asset`. |
+| Embedded package | A package whose files lie in the project's `Packages/` folder and in the repository instead of being fetched from the network. It is not in `manifest.json`. Ours is the volumetric fog package. |
 | Energy balance | The rule that, every tick, sets the energy produced by standing buildings against the energy they use: it puts the surplus into storage and takes the deficit from it. In code: `PowerSystem`. |
 | Energy piece | A thousandth of an energy unit (with 0.1 s ticks). The energy balance counts in pieces so that fractions, e.g. 1.5 units per second from a turbine, are not lost to rounding; only whole units go into storage. |
 | Energy source | What a building's energy production depends on: constant (`Steady`), daytime only (`Solar`) or the wind strength (`Wind`). In code: `EnergySource`. |
@@ -87,6 +92,7 @@ New documents are added as systems are built (residential buildings and summonin
 | Overflow | The part of an added amount that did not fit into storage because the resource reached its capacity. Storage does not take it; it only reports how much it was. |
 | Package | A ready-made part of Unity added to the project, for example the Input System for keyboard and mouse. The package list is in `Packages/manifest.json`. |
 | Placeholder | A simple stand-in (a plain box) used until the real model exists. |
+| Post-processing | Corrections laid over the finished picture of a frame, like a filter on a photograph: tone mapping, colour grading, bloom, vignette. They work only on a camera with Post Processing on. |
 | Power | The state of the whole colony: it has power or it does not. The colony loses power when storage cannot cover an energy deficit, and gets it back at the restart amount or when production alone covers use. |
 | Production queue | One factory's list of orders, in the order they were added, together with the production slots where items are made. Every factory has its own. In code: `ProductionQueue`. |
 | Production slot | A place in a factory where one item is made at a time. A level 1 factory has one, a level 2 factory two. A slot is free, making an item, or holding a finished item that has no room in storage yet. In code: `ProductionSlot`. |
@@ -94,6 +100,7 @@ New documents are added as systems are built (residential buildings and summonin
 | Quick save and quick load | Saving the colony to one file with one key (F5) and loading it back with another (F9), without a menu. A new save replaces the previous one. |
 | Ray | An imaginary straight line from the camera through the mouse pointer, used to find what the player points at. |
 | Recipe | A description of one item the factory can make: what it takes from storage (inputs), what it puts into storage (outputs) and how many game seconds it takes. In code: `RecipeDefinition`. |
+| Renderer feature | An extra step added to the list of steps in which URP draws a frame, for example drawing the volumetric fog. The list is in the renderer file (`PC_Renderer.asset`). |
 | Resource | Anything the colony keeps in storage: items (e.g. Iron, Steel), food, water and energy. |
 | Resource category | The kind of resource: items, food, water or energy. Rules for a whole kind use it, e.g. a silo raises the capacity of every item. |
 | Restart amount | The amount of energy in storage at which a colony without power gets it back (placeholder 50). It keeps power from flickering on and off. In code: `RestartEnergyAmount`. |
@@ -103,6 +110,8 @@ New documents are added as systems are built (residential buildings and summonin
 | ScriptableObject | A Unity asset that stores data (e.g. a building's cost) editable in the Inspector. |
 | Serialization | Turning data in the game's memory into text (or another written form) that can be kept in a file, and turning the text back into data. For us, `JsonUtility`, a tool built into Unity, does it. |
 | Shader | A small program for the graphics card that works out the colour of every point of a drawn surface. The map's terrain and rocks are drawn by our `MarsTriplanar` shader. |
+| Shadow cascades | The bands into which URP splits the shadow distance: near the camera shadows are more precise, farther away less. We use four. |
+| Shadow distance | The distance from the camera up to which URP draws shadows. Ours is 500 m, set in the file `PC_RPAsset.asset`. |
 | Simulation | The part of the code that holds the game rules and state, independent of what is drawn on screen. |
 | Snapping | Moving a pointed position to the nearest allowed one, here to whole grid cells. |
 | Solar panel | A building that produces energy only in daytime, from sunrise to sunset (GDD, section 10). |
@@ -121,5 +130,6 @@ New documents are added as systems are built (residential buildings and summonin
 | UXML | A file with the layout of an interface in UI Toolkit: which elements are on the screen and what sits inside what. It works like HTML on web pages. |
 | Vertex | A corner point of a triangle in a 3D model. The obstacle tool measures the map by its vertices. |
 | Virtual camera | A description of where the camera should be and how it should look, without drawing a picture. The Cinemachine package applies this description to the real camera every frame. In code and in the scene: `CinemachineCamera`, the `Isometric Camera` object. |
+| Volumetric fog | Fog that computes how much light the dust scatters on the way from the camera to a point, so shafts of sunlight show in it. It comes from the external URP Volumetric Fog package. |
 | Wind strength | The share of full output that wind turbines give, in percent from 0 to 100 (placeholder 50). Fixed in the data for now; weather will change it in phase 2. |
 | Wind turbine | A building that produces energy depending on the wind strength, by day and by night (GDD, section 10). |
