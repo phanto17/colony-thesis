@@ -72,7 +72,7 @@ All of these except the three data classes are plain C# with no connection to th
 | `PrototypeControls` | The keys and mouse buttons of the prototype, read through Unity's Input System. `TurnDirection` says whether Q, the camera to the left (-1), or E, the camera to the right (1), is held right now, or neither or both (0). |
 | `BuildSite` | The build level in the scene: pointer on the screen → a footprint or a single cell, and cells → position in the world. |
 | `BuildingPlacementController` | Remembers the chosen building (from a key or from the bar). Every frame: skips the world while the pointer is over the bar or the factory panel, removes a building on a right click, opens the panel on a left click on a factory, finds the cells under the pointer, shows the preview, places on a left click. |
-| `BuildingPlaceholder` | A box standing in for a model: a building (sized to the footprint, 8 m tall) or a deposit (at a given height). |
+| `BuildingPlaceholder` | A box standing in for a model: a building (sized to the footprint, 8 m tall) or a deposit (at a given height). It is drawn with the material the view creating it passes in; in the scene all three views have the same `PlaceholderBox` material linked. The code gives each box its colour. |
 | `GroundFeaturesView` | Draws the deposits of the map layout as placeholder blocks, once, at the start. |
 | `PlacedBuildingsView` | Listens for `OnBuildingPlaced` and `OnBuildingRemoved`: creates a box for each placed building and destroys the box of a removed one. |
 | `IsometricCameraRig` | Sets the angle of the Cinemachine virtual camera, moves the focus point (pan), changes the camera's distance (zoom) and turns the camera. It keeps two turn angles: the current one and the target. A held Q or E moves the target by 90° per second, and every frame the current angle moves closer to the target as if on a spring (`Mathf.SmoothDamp`), with a turning speed the class also keeps. Every frame it also asks `CameraPanRange` for the pan range at the current distance and keeps the focus point inside it. |
@@ -128,6 +128,8 @@ Why the cell size and the build level are in a data asset and not in the code: t
 - `Assets/_Project/Tests/EditMode/Building/`: the tests.
 - `Assets/_Project/Scripts/Game/`: `GameBootstrap`, `PrototypeControls`, `BuildSite`, `BuildingPlacementController`, `BuildingPlaceholder`, `PlacedBuildingsView`, `GroundFeaturesView`, `IsometricCameraRig`, `CameraPanRange`.
 - `Assets/_Project/Tests/EditMode/Game/CameraPanRangeTests.cs` and `Assets/_Project/Tests/EditMode/Project/CameraViewTests.cs`: the tests of the camera view limits.
+- `Assets/_Project/Art/Materials/PlaceholderBox.mat`: the material of every box (URP's Lit shader, white).
+- `Assets/_Project/Tests/EditMode/Game/BuildingPlaceholderTests.cs` and the test `PlaceholderBoxView_MainScene_HasLitBoxMaterial` in `Assets/_Project/Tests/EditMode/Project/ProjectSetupTests.cs`: the tests of the box material.
 - `Assets/_Project/Scripts/UI/BuildingPickerView.cs` and `Assets/_Project/UI/`: the building picker bar (see 08).
 - `Assets/_Project/Scenes/Main.unity`: the main scene (see 04) (the `Main Camera` with `CinemachineBrain`, the `Isometric Camera` virtual camera, the `Camera Focus` point, light, the Mars map `MARS_MAP_TILES` (see 13), `Game Bootstrap`, `Building Placement`, `Placed Buildings`, `Ground Features`, `Game UI`, `Factory Panel`).
 
@@ -147,6 +149,11 @@ The camera view limits have 12 tests in two other folders:
 
 - `CameraPanRangeTests` (the `Game` folder, 11 tests): the whole pan range up to the full-range distance; at the farthest zoom and beyond it the range that is meant to be left there (also zero, if set so); between the two the range shrinks evenly, separately along X and Z; the range at the farthest zoom cannot be larger than the full one; when both distances are equal, the whole range holds up to the farthest zoom.
 - `CameraViewTests` (the `Project` folder, 1 test): takes the camera numbers saved in the main scene, the grid size and the terrain heights (the height image made for the ground fog, see 13). It places the camera at every 10 m of distance, at the centre, the sides and the corners of the allowed area, from 24 sides, and follows rays from 63 points of the picture until they meet the terrain. The test fails if even one ray leaves the map without meeting the ground. We checked that the test catches the mistake: with the old value of 600 m it fails.
+
+The box material has 4 tests:
+
+- `BuildingPlaceholderTests` (`Game` folder, 1 test): a box cannot be created without a material. A missing material gives an error at once, instead of a pink box only in the built game.
+- `PlaceholderBoxView_MainScene_HasLitBoxMaterial` (`Project` folder, 3 cases): in the saved main scene each of the three views that create boxes (`BuildingPlacementController`, `PlacedBuildingsView`, `GroundFeaturesView`) has a material with URP's Lit shader. We checked that the test catches the fault: before the material was linked in the scene, it failed.
 
 The rest of the scene part (pointer, preview, removing, bar, camera movement, obstacles and deposits) has no automated tests; it is checked by hand:
 
@@ -170,6 +177,7 @@ The rest of the scene part (pointer, preview, removing, bar, camera movement, ob
 18. At several different camera angles hold W: the view always moves up the screen. A, S and D also work relative to the screen.
 19. At several different camera angles (also crooked ones, for example after a short tap of Q) place a 3 × 2 building (key 3): the preview is exactly under the pointer, and the building appears where the preview was. Remove it with a right click on its base.
 20. When the colony is lost ("Colony lost", game time stands still, see 11), hold E: the camera still turns.
+21. Build the game for Windows (**File > Build Profiles**, **Build**) and run it: the preview, placed buildings and deposit blocks have the same colours as in the Editor. No box is pink.
 
 ## Likely questions
 
@@ -250,3 +258,5 @@ The rest of the scene part (pointer, preview, removing, bar, camera movement, ob
 **What has to change when the map gets ground around it?** Three numbers on the `Isometric Camera` object in the scene: the farthest zoom, the full-range distance and the range at the farthest zoom. The test `CameraViewTests` will tell whether the new values still keep the empty space out of the picture; before that, the terrain height image has to be refreshed with the artist's command (see 13).
 
 **Why is the camera angle not in the save file?** The save holds the state of the colony, and the camera is only a way of looking at it. Saving the camera's position and angle is on the list of possible later tasks, if the team decides it is needed.
+
+**Why were the boxes pink in the built game but not in the Editor?** A box is made while the game runs, with Unity's `GameObject.CreatePrimitive`, which gives it URP's default material. URP provides that material only in the Editor. In the built game it does not exist, so the box got Unity's old material, which URP cannot draw. Pink is the colour Unity uses for a surface without a working shader. The fix: the boxes use our own `PlaceholderBox` material, linked in the scene. Unity puts everything the scene refers to into the built game, so the material always gets there. A test makes sure the link is not lost.
