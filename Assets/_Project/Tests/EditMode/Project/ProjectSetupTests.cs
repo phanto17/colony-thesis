@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Colony.Core;
 using Colony.Data;
 using Colony.EditorTools;
+using Colony.Game;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -40,6 +41,10 @@ namespace Colony.Tests.Project
         // The name under which Unity stores a renderer's list of features. The test assembly
         // does not reference the render pipeline, so the list is read as serialized data.
         private const string RENDERER_FEATURES_PROPERTY = "m_RendererFeatures";
+
+        // The field of each view that makes placeholder boxes, read as serialized data
+        // because it is private.
+        private const string BOX_MATERIAL_PROPERTY = "_boxMaterial";
 
         // Sand, gravel and rock, each with a colour image and a normal map.
         private const int MAP_TERRAIN_TEXTURE_COUNT = 6;
@@ -233,6 +238,19 @@ namespace Colony.Tests.Project
             Assert.That(CountMissingScriptsInMainScene(), Is.Zero);
         }
 
+        // A box made while the game runs would otherwise get the render pipeline's default
+        // material, which exists only in the Editor: in a built game the box is drawn pink.
+        [TestCase(typeof(BuildingPlacementController))]
+        [TestCase(typeof(PlacedBuildingsView))]
+        [TestCase(typeof(GroundFeaturesView))]
+        public void PlaceholderBoxView_MainScene_HasLitBoxMaterial(System.Type viewType)
+        {
+            Material boxMaterial = ReadBoxMaterialInMainScene(viewType);
+
+            Assert.That(boxMaterial, Is.Not.Null, $"{viewType.Name} in {MAIN_SCENE_PATH} has no box material");
+            Assert.That(boxMaterial.shader.name, Is.EqualTo(LIT_SHADER_NAME));
+        }
+
         // The map is measured in the saved main scene, not in the model file: the scene decides
         // where the map stands and which material each of its meshes wears. A preview scene
         // is loaded beside whatever the Editor has open and changes none of it.
@@ -272,6 +290,32 @@ namespace Colony.Tests.Project
                 }
 
                 return missingScriptCount;
+            }
+            finally
+            {
+                EditorSceneManager.ClosePreviewScene(mainScenePreview);
+            }
+        }
+
+        private static Material ReadBoxMaterialInMainScene(System.Type viewType)
+        {
+            Scene mainScenePreview = EditorSceneManager.OpenPreviewScene(MAIN_SCENE_PATH);
+            try
+            {
+                List<Component> viewList = new List<Component>();
+
+                foreach (GameObject rootObject in mainScenePreview.GetRootGameObjects())
+                {
+                    viewList.AddRange(rootObject.GetComponentsInChildren(viewType, includeInactive: true));
+                }
+
+                Assert.That(viewList, Has.Count.EqualTo(1), $"Copies of {viewType.Name} in {MAIN_SCENE_PATH}");
+
+                SerializedProperty boxMaterialProperty =
+                    new SerializedObject(viewList[0]).FindProperty(BOX_MATERIAL_PROPERTY);
+                Assert.That(boxMaterialProperty, Is.Not.Null, $"No {BOX_MATERIAL_PROPERTY} in {viewType.Name}");
+
+                return boxMaterialProperty.objectReferenceValue as Material;
             }
             finally
             {
