@@ -72,7 +72,7 @@ Wszystkie te klasy, poza trzema klasami danych, to zwykły C# bez żadnego zwią
 | `PrototypeControls` | Klawisze i przyciski myszy używane w prototypie, odczytywane przez Input System z Unity. `TurnDirection` mówi, czy teraz jest trzymany Q, czyli kamera w lewo (-1), E, czyli kamera w prawo (1), czy żaden z nich albo oba naraz (0). |
 | `BuildSite` | Poziom zabudowy w scenie: wskaźnik na ekranie → obrys albo jedna komórka oraz komórki → pozycja w świecie. |
 | `BuildingPlacementController` | Pamięta wybrany budynek (z klawisza albo z paska). W każdej klatce: pomija świat, gdy wskaźnik jest nad paskiem albo panelem fabryki, usuwa budynek po kliknięciu prawym przyciskiem, otwiera panel po kliknięciu lewym w fabrykę, znajduje komórki pod wskaźnikiem, pokazuje podgląd, stawia budynek po kliknięciu lewym. |
-| `BuildingPlaceholder` | Pudełko zastępujące model: budynku (o rozmiarze obrysu i wysokości 8 m) albo złoża (o podanej wysokości). |
+| `BuildingPlaceholder` | Pudełko zastępujące model: budynku (o rozmiarze obrysu i wysokości 8 m) albo złoża (o podanej wysokości). Rysuje je materiał, który podaje widok tworzący pudełko; wszystkie trzy widoki mają w scenie podpięty ten sam materiał `PlaceholderBox`. Kolor każdego pudełka nadaje kod. |
 | `GroundFeaturesView` | Rysuje raz, przy starcie, złoża z układu mapy jako bloki zastępcze. |
 | `PlacedBuildingsView` | Nasłuchuje `OnBuildingPlaced` i `OnBuildingRemoved`: tworzy pudełko dla każdego postawionego budynku i niszczy pudełko usuniętego. |
 | `IsometricCameraRig` | Ustawia kąt kamery wirtualnej Cinemachine, przesuwa punkt skupienia, zmienia odległość kamery (przybliżanie) i obraca kamerę. Pamięta dwa kąty obrotu: obecny i docelowy. Trzymany Q albo E przesuwa docelowy o 90° na sekundę, a obecny co klatkę zbliża się do docelowego jak na sprężynie (`Mathf.SmoothDamp`), z prędkością, którą klasa też pamięta. Co klatkę pyta też `CameraPanRange` o zasięg przesuwania dla obecnej odległości i trzyma punkt skupienia w tym zasięgu. |
@@ -128,6 +128,8 @@ Dlaczego rozmiar komórki i poziom zabudowy są w zasobie z danymi, a nie w kodz
 - `Assets/_Project/Tests/EditMode/Building/`: testy.
 - `Assets/_Project/Scripts/Game/`: `GameBootstrap`, `PrototypeControls`, `BuildSite`, `BuildingPlacementController`, `BuildingPlaceholder`, `PlacedBuildingsView`, `GroundFeaturesView`, `IsometricCameraRig`, `CameraPanRange`.
 - `Assets/_Project/Tests/EditMode/Game/CameraPanRangeTests.cs` i `Assets/_Project/Tests/EditMode/Project/CameraViewTests.cs`: testy granic widoku kamery.
+- `Assets/_Project/Art/Materials/PlaceholderBox.mat`: materiał wszystkich pudełek (shader Lit z URP, kolor biały).
+- `Assets/_Project/Tests/EditMode/Game/BuildingPlaceholderTests.cs` i test `PlaceholderBoxView_MainScene_HasLitBoxMaterial` w `Assets/_Project/Tests/EditMode/Project/ProjectSetupTests.cs`: testy materiału pudełek.
 - `Assets/_Project/Scripts/UI/BuildingPickerView.cs` oraz `Assets/_Project/UI/`: pasek wyboru budynku (zob. 08).
 - `Assets/_Project/Scenes/Main.unity`: scena główna (zob. 04) (kamera `Main Camera` z `CinemachineBrain`, kamera wirtualna `Isometric Camera`, punkt `Camera Focus`, światło, mapa Marsa `MARS_MAP_TILES` (zob. 13), obiekty `Game Bootstrap`, `Building Placement`, `Placed Buildings`, `Ground Features`, `Game UI`, `Factory Panel`).
 
@@ -147,6 +149,11 @@ Granice widoku kamery mają 12 testów w dwóch innych folderach:
 
 - `CameraPanRangeTests` (folder `Game`, 11 testów): cały zasięg przesuwania aż do odległości pełnego zasięgu; przy najdalszym oddaleniu i za nim zasięg, który ma tam zostać (także zero, jeśli tak ustawiono); pomiędzy nimi zasięg maleje równomiernie, osobno wzdłuż osi X i Z; zasięg przy najdalszym oddaleniu nie może być większy niż pełny; gdy obie odległości są równe, cały zasięg obowiązuje aż do najdalszego oddalenia.
 - `CameraViewTests` (folder `Project`, 1 test): bierze liczby kamery zapisane w scenie głównej, rozmiar siatki i wysokości terenu (obraz wysokości, który powstał dla mgły przy gruncie, zob. 13). Ustawia kamerę co 10 m odległości, w środku, na bokach i w narożnikach dozwolonego obszaru, z 24 stron, i z 63 punktów kadru prowadzi promienie, aż trafią w teren. Test nie przechodzi, jeśli choć jeden promień wyleci poza mapę, nie trafiając w grunt. Sprawdziliśmy, że test wykrywa błąd: z dawną wartością 600 m nie przechodzi.
+
+Materiał pudełek mają 4 testy:
+
+- `BuildingPlaceholderTests` (folder `Game`, 1 test): pudełka bez materiału nie da się utworzyć. Brak materiału daje błąd od razu, zamiast różowego pudełka dopiero w zbudowanej grze.
+- `PlaceholderBoxView_MainScene_HasLitBoxMaterial` (folder `Project`, 3 przypadki): w zapisanej scenie głównej każdy z trzech widoków, które tworzą pudełka (`BuildingPlacementController`, `PlacedBuildingsView`, `GroundFeaturesView`), ma materiał z shaderem Lit z URP. Sprawdziliśmy, że test wykrywa błąd: zanim materiał został podpięty w scenie, nie przechodził.
 
 Reszta części działającej w scenie (wskaźnik, podgląd, usuwanie, pasek, ruch kamery, przeszkody i złoża) nie ma testów automatycznych; sprawdza się ją ręcznie:
 
@@ -170,6 +177,7 @@ Reszta części działającej w scenie (wskaźnik, podgląd, usuwanie, pasek, ru
 18. Przy kilku różnych kątach kamery przytrzymaj W: widok zawsze przesuwa się w górę ekranu. A, S i D też działają względem ekranu.
 19. Przy kilku różnych kątach kamery (także krzywych, np. po krótkim stuknięciu Q) postaw budynek 3 × 2 (klawisz 3): podgląd jest dokładnie pod wskaźnikiem, a budynek staje tam, gdzie był podgląd. Usuń go prawym przyciskiem, wskazując jego podstawę.
 20. Gdy kolonia przegra (napis „Colony lost”, czas w grze stoi, zob. 11), przytrzymaj E: kamera nadal się obraca.
+21. Zbuduj grę dla Windows (**File > Build Profiles**, **Build**) i uruchom ją: podgląd, postawione budynki i bloki złóż mają te same kolory co w edytorze. Żadne pudełko nie jest różowe.
 
 ## Pytania, które mogą paść
 
@@ -250,3 +258,5 @@ Reszta części działającej w scenie (wskaźnik, podgląd, usuwanie, pasek, ru
 **Co trzeba zmienić, gdy mapa dostanie teren dookoła?** Trzy liczby na obiekcie `Isometric Camera` w scenie: najdalsze oddalenie, odległość pełnego zasięgu i zasięg przy najdalszym oddaleniu. Test `CameraViewTests` powie, czy nowe wartości nadal trzymają pustkę poza kadrem; wcześniej trzeba odświeżyć obraz wysokości terenu poleceniem grafika (zob. 13).
 
 **Dlaczego kąta kamery nie ma w zapisie gry?** Zapis obejmuje stan kolonii, a kamera to tylko sposób patrzenia na nią. Zapisanie położenia i kąta kamery jest na liście możliwych dalszych zadań, jeśli zespół uzna, że jest potrzebne.
+
+**Dlaczego w zbudowanej grze pudełka były różowe, a w edytorze nie?** Pudełko powstaje w trakcie gry funkcją Unity `GameObject.CreatePrimitive`, która daje mu domyślny materiał URP. URP podaje ten materiał tylko w edytorze. W zbudowanej grze go nie ma, więc pudełko dostawało stary materiał Unity, którego URP nie umie narysować. Różowy to kolor, którym Unity oznacza powierzchnię bez działającego shadera. Naprawa: pudełka używają naszego materiału `PlaceholderBox`, podpiętego w scenie. Unity dołącza do zbudowanej gry wszystko, do czego scena się odwołuje, więc materiał zawsze tam trafia. Test pilnuje, żeby to podpięcie nie zginęło.

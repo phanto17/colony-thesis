@@ -10,6 +10,7 @@ namespace Colony.Game
     /// </summary>
     public sealed class PlacedBuildingsView : MonoBehaviour
     {
+        [SerializeField] private Material _boxMaterial;
         [SerializeField] private Color _buildingColor = Color.gray;
 
         private readonly Dictionary<PlacedBuilding, BuildingPlaceholder> _placeholderByBuilding =
@@ -39,7 +40,8 @@ namespace Colony.Game
         {
             BuildingPlaceholder placeholder = BuildingPlaceholder.Create(
                 placedBuilding.Definition.DisplayName,
-                transform);
+                transform,
+                _boxMaterial);
             placeholder.StandOn(
                 _site.GetWorldCenter(placedBuilding.Area),
                 _site.GetSizeMetres(placedBuilding.Area));

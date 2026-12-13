@@ -17,6 +17,7 @@ namespace Colony.Game
     {
         private const string PREVIEW_OBJECT_NAME = "Building Preview";
 
+        [SerializeField] private Material _boxMaterial;
         [SerializeField] private Color _allowedColor = Color.green;
         [SerializeField] private Color _refusedColor = Color.red;
 
@@ -46,7 +47,7 @@ namespace Colony.Game
             _factoryPanel = factoryPanel;
             _hud = hud;
             _placeableBuildingList = placeableBuildingList;
-            _preview = BuildingPlaceholder.Create(PREVIEW_OBJECT_NAME, transform);
+            _preview = BuildingPlaceholder.Create(PREVIEW_OBJECT_NAME, transform, _boxMaterial);
             _preview.Hide();
             _picker.OnBuildingPicked += Select;
             Select(placeableBuildingList[0]);

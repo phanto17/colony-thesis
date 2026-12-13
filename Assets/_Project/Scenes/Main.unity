@@ -795,6 +795,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8df4ea8a8ac642345acb7c613dfa08bb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Colony.Game::Colony.Game.BuildingPlacementController
+  _boxMaterial: {fileID: 2100000, guid: 714227c314a04054ebd09867a731da02, type: 2}
   _allowedColor: {r: 0, g: 1, b: 0, a: 1}
   _refusedColor: {r: 1, g: 0, b: 0, a: 1}
 --- !u!1 &956796151
@@ -959,6 +960,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fd32acffc1b65354f9ba6aae4cc11c04, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Colony.Game::Colony.Game.PlacedBuildingsView
+  _boxMaterial: {fileID: 2100000, guid: 714227c314a04054ebd09867a731da02, type: 2}
   _buildingColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
 --- !u!1 &1688027439
 GameObject:
@@ -1174,6 +1176,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a21d432336f1360419b2dca8c950e9ce, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Colony.Game::Colony.Game.GroundFeaturesView
+  _boxMaterial: {fileID: 2100000, guid: 714227c314a04054ebd09867a731da02, type: 2}
   _depositColor: {r: 0.55, g: 0.35, b: 0.2, a: 1}
 --- !u!1 &1753069929
 GameObject:
