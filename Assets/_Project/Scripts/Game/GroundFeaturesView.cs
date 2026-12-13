@@ -17,6 +17,7 @@ namespace Colony.Game
         // deepest ground under the build level and the terrain hides the rest of it.
         private const float DEPOSIT_BLOCK_DEPTH_METRES = 10f;
 
+        [SerializeField] private Material _boxMaterial;
         [SerializeField] private Color _depositColor = new Color(0.55f, 0.35f, 0.2f);
 
         public void Initialize(MapLayout layout, BuildSite site)
@@ -32,7 +33,7 @@ namespace Colony.Game
         private void ShowDepositBlock(string objectName, GridArea area, BuildSite site)
         {
             Vector3 blockFloorCenter = site.GetWorldCenter(area) + (Vector3.down * DEPOSIT_BLOCK_DEPTH_METRES);
-            BuildingPlaceholder block = BuildingPlaceholder.Create(objectName, transform);
+            BuildingPlaceholder block = BuildingPlaceholder.Create(objectName, transform, _boxMaterial);
             block.StandOn(blockFloorCenter, site.GetSizeMetres(area), DEPOSIT_BLOCK_DEPTH_METRES);
             block.SetColor(_depositColor);
         }

@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace Colony.Game
@@ -20,8 +21,18 @@ namespace Colony.Game
         private Renderer _renderer;
         private MaterialPropertyBlock _propertyBlock;
 
-        public static BuildingPlaceholder Create(string objectName, Transform parent)
+        /// <summary>
+        /// Makes a box drawn with the given material. The material must be an asset the scene
+        /// refers to: the render pipeline's default material, which a new box would otherwise
+        /// get, exists only in the Editor, so in a built game the box would be drawn pink.
+        /// </summary>
+        public static BuildingPlaceholder Create(string objectName, Transform parent, Material material)
         {
+            if (material == null)
+            {
+                throw new ArgumentNullException(nameof(material));
+            }
+
             GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
             box.name = objectName;
             box.transform.SetParent(parent, worldPositionStays: false);
@@ -31,6 +42,10 @@ namespace Colony.Game
 
             BuildingPlaceholder placeholder = box.AddComponent<BuildingPlaceholder>();
             placeholder._renderer = box.GetComponent<Renderer>();
+
+            // Shared, not copied: every box uses the one material and gets its own colour
+            // through the property block in SetColor.
+            placeholder._renderer.sharedMaterial = material;
             placeholder._propertyBlock = new MaterialPropertyBlock();
             return placeholder;
         }
