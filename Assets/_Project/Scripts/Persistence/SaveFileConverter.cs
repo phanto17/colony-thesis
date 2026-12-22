@@ -145,12 +145,16 @@ namespace Colony.Persistence
                 SavedProductionQueue savedQueue = building.Production == null
                     ? null
                     : ToSavedQueue(building.Production, $"building {i + 1}");
+                SavedMiningCycle savedCycle = building.Mining == null
+                    ? null
+                    : new SavedMiningCycle(building.Mining.TicksDone, building.Mining.TicksNeeded);
                 savedBuildingArray[i] = new SavedBuilding(
                     building.Definition.Id,
                     building.Origin.Column,
                     building.Origin.Row,
                     building.Level,
-                    savedQueue);
+                    savedQueue,
+                    savedCycle);
             }
 
             return savedBuildingArray;
@@ -237,11 +241,16 @@ namespace Colony.Persistence
                 ProductionQueueState queue = savedBuilding.Production == null
                     ? null
                     : ToQueueState(savedBuilding.Production, $"building {i + 1} ('{definition.Id}')");
+                SavedMiningCycle savedCycle = savedBuilding.Mining;
+                MiningCycleState cycle = savedCycle == null
+                    ? null
+                    : new MiningCycleState(savedCycle.TicksDone, savedCycle.TicksNeeded);
                 buildingArray[i] = new PlacedBuildingState(
                     definition,
                     new GridCell(savedBuilding.Column, savedBuilding.Row),
                     savedBuilding.Level,
-                    queue);
+                    queue,
+                    cycle);
             }
 
             return new BuildingRegistryState(buildingArray);

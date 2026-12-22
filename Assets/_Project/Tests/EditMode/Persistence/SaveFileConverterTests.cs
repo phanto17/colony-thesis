@@ -101,6 +101,25 @@ namespace Colony.Tests.Persistence
         }
 
         [Test]
+        public void ToSnapshot_SavedSnapshot_KeepsMiningProgress()
+        {
+            ColonySnapshot restored = RoundTrip(SaveTestSnapshots.Create(_definitions));
+
+            PlacedBuildingState drill = restored.Buildings.PlacedBuildings[2];
+            Assert.That(drill.Definition, Is.SameAs(_definitions.Drill));
+            Assert.That(drill.Mining.TicksDone, Is.EqualTo(SaveTestSnapshots.MINING_TICKS_DONE));
+            Assert.That(drill.Mining.TicksNeeded, Is.EqualTo(SaveTestDefinitions.MINING_CYCLE_TICKS));
+        }
+
+        [Test]
+        public void ToSnapshot_BuildingOnNoDeposit_HasNoMiningCycle()
+        {
+            ColonySnapshot restored = RoundTrip(SaveTestSnapshots.Create(_definitions));
+
+            Assert.That(restored.Buildings.PlacedBuildings[1].Mining, Is.Null);
+        }
+
+        [Test]
         public void ToSnapshot_SavedSnapshot_KeepsPowerAndColonists()
         {
             ColonySnapshot restored = RoundTrip(SaveTestSnapshots.Create(_definitions));

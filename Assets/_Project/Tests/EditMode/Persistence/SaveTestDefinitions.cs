@@ -7,7 +7,8 @@ namespace Colony.Tests.Persistence
     /// <summary>
     /// The game data the save tests share: five resources, a Steel recipe (2 Iron make 1 Steel
     /// in 100 ticks), a 2×2 factory with 1 slot at level 1 and 2 at level 2, a silo that adds
-    /// item capacity, and a plain house. Destroy it after each test.
+    /// item capacity, a plain house, and an iron deposit (1 Iron in 50 ticks) with a 2×2 mining
+    /// drill for it. Destroy it after each test.
     /// </summary>
     internal sealed class SaveTestDefinitions
     {
@@ -15,10 +16,13 @@ namespace Colony.Tests.Persistence
         public const int SILO_CAPACITY_BONUS = 50;
         public const int STARTING_COLONISTS = 3;
         public const int STEEL_TICKS = 100;
+        public const int MINING_CYCLE_TICKS = 50;
 
         private const int IRON_PER_STEEL = 2;
         private const float STEEL_SECONDS = 10f;
         private const int UPGRADE_IRON = 10;
+        private const int IRON_PER_MINING_CYCLE = 1;
+        private const float MINING_CYCLE_SECONDS = 5f;
         private const int FOOD_PER_COLONIST = 1;
         private const int WATER_PER_COLONIST = 1;
         private const int LOST_AT_COLONISTS = 0;
@@ -50,11 +54,16 @@ namespace Colony.Tests.Persistence
             Silo = Track(BuildingDefinition.CreateForTests("silo", footprintColumns: 1, footprintRows: 1));
             Silo.SetItemCapacityBonusForTests(SILO_CAPACITY_BONUS);
             House = Track(BuildingDefinition.CreateForTests("house", footprintColumns: 1, footprintRows: 1));
+            IronDeposit = Track(DepositDefinition.CreateForTests(
+                "iron-deposit", Iron, IRON_PER_MINING_CYCLE, MINING_CYCLE_SECONDS));
+            Drill = Track(BuildingDefinition.CreateForTests("mining-drill", footprintColumns: 2, footprintRows: 2));
+            Drill.SetRequiredDepositForTests(IronDeposit);
 
             Database = Track(GameDatabase.CreateForTests(
                 resourceArray,
-                new[] { Factory, Silo, House },
-                new[] { SteelRecipe }));
+                new[] { Factory, Silo, House, Drill },
+                new[] { SteelRecipe },
+                new[] { IronDeposit }));
 
             ResourceAmount[] capacityArray = new ResourceAmount[resourceArray.Length];
             for (int i = 0; i < resourceArray.Length; i++)
@@ -86,6 +95,10 @@ namespace Colony.Tests.Persistence
         public BuildingDefinition Silo { get; }
 
         public BuildingDefinition House { get; }
+
+        public DepositDefinition IronDeposit { get; }
+
+        public BuildingDefinition Drill { get; }
 
         public GameDatabase Database { get; }
 

@@ -23,6 +23,7 @@ namespace Colony.Tests.Persistence
         private const int STEEL_ORDER_ITEMS = 10;
         private const int TICKS_PAST_FIRST_DAY = 30;
         private const int TARGET_IRON = 5;
+        private const int TICKS_INTO_MINING_CYCLE = 20;
 
         private static readonly GridCell FACTORY_CELL = new GridCell(0, 0);
         private static readonly GridCell SILO_CELL = new GridCell(5, 5);
@@ -145,6 +146,31 @@ namespace Colony.Tests.Persistence
 
             AssertSameStorage(_saved.Storage, _target.Storage);
             Assert.That(_target.Population.ColonistCount, Is.EqualTo(_saved.Population.ColonistCount));
+        }
+
+        [Test]
+        public void Apply_SavedColonyWithADrill_RestoresItsMiningProgress()
+        {
+            PlaceOrFail(_saved, _definitions.Drill, SaveTestColony.IRON_DEPOSIT_CELL);
+            _saved.Simulation.Step(TICKS_INTO_MINING_CYCLE);
+
+            _target.Saver.Apply(_saved.Saver.Capture());
+
+            Assert.That(_target.Registry.TryGetBuildingAt(SaveTestColony.IRON_DEPOSIT_CELL, out PlacedBuilding drill), Is.True);
+            Assert.That(drill.MiningCycle.TicksDone, Is.EqualTo(TICKS_INTO_MINING_CYCLE));
+        }
+
+        [Test]
+        public void Apply_SavedColonyWithADrill_MinesOnLikeTheSavedColony()
+        {
+            PlaceOrFail(_saved, _definitions.Drill, SaveTestColony.IRON_DEPOSIT_CELL);
+            _saved.Simulation.Step(TICKS_INTO_MINING_CYCLE);
+            _target.Saver.Apply(_saved.Saver.Capture());
+
+            _saved.Simulation.Step(SaveTestDefinitions.MINING_CYCLE_TICKS);
+            _target.Simulation.Step(SaveTestDefinitions.MINING_CYCLE_TICKS);
+
+            AssertSameStorage(_saved.Storage, _target.Storage);
         }
 
         [Test]
