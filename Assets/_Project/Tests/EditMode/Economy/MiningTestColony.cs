@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Colony.Core;
 using Colony.Data;
 using Colony.Economy;
@@ -26,23 +25,23 @@ namespace Colony.Tests.Economy
         private const float SUNSET_HOUR = 18f;
         private const int NO_WIND_PERCENT = 0;
 
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
 
         public MiningTestColony()
         {
-            Iron = Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
-            Energy = Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
+            Iron = _tracker.Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
+            Energy = _tracker.Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
             IronDeposit = CreateDeposit("iron-deposit", Iron, IRON_PER_CYCLE, CYCLE_SECONDS);
 
             Simulation = new Simulation(TICK_SECONDS, DAY_LENGTH_SECONDS);
-            StorageSettings storageSettings = Track(StorageSettings.CreateForTests(new[]
+            StorageSettings storageSettings = _tracker.Track(StorageSettings.CreateForTests(new[]
             {
                 new ResourceAmount(Iron, IRON_CAPACITY),
                 new ResourceAmount(Energy, ENERGY_CAPACITY),
             }));
             Storage = new GlobalStorage(new[] { Iron, Energy }, storageSettings, Simulation.EventBus);
 
-            EnergySettings energySettings = Track(EnergySettings.CreateForTests(
+            EnergySettings energySettings = _tracker.Track(EnergySettings.CreateForTests(
                 Energy, SUNRISE_HOUR, SUNSET_HOUR, NO_WIND_PERCENT, RESTART_ENERGY_AMOUNT));
             Power = new PowerSystem(Storage, energySettings, Simulation.EventBus, TICK_SECONDS);
             Mining = new MiningSystem(Storage, Power, TICK_SECONDS);
@@ -66,7 +65,7 @@ namespace Colony.Tests.Economy
 
         public ResourceDefinition CreateResource(string id)
         {
-            return Track(ResourceDefinition.CreateForTests(id, ResourceCategory.Item));
+            return _tracker.Track(ResourceDefinition.CreateForTests(id, ResourceCategory.Item));
         }
 
         public DepositDefinition CreateDeposit(
@@ -75,7 +74,7 @@ namespace Colony.Tests.Economy
             int amountPerCycle,
             float cycleSeconds)
         {
-            return Track(DepositDefinition.CreateForTests(id, resource, amountPerCycle, cycleSeconds));
+            return _tracker.Track(DepositDefinition.CreateForTests(id, resource, amountPerCycle, cycleSeconds));
         }
 
         /// <summary>A cycle of a drill on the iron deposit, already running.</summary>
@@ -104,26 +103,15 @@ namespace Colony.Tests.Economy
         /// </summary>
         public BuildingDefinition AddEnergyUserWithNoReserve()
         {
-            BuildingDefinition energyUser = Track(BuildingDefinition.CreateForTests("energy-user", 1, 1));
-            energyUser.SetCrewAndEnergyForTests(crewRequired: 0, energyUsePerSecond: 1, energyProductionPerSecond: 0);
+            BuildingDefinition energyUser = _tracker.Track(BuildingDefinition.CreateForTests("energy-user", 1, 1));
+            energyUser.SetEnergyForTests(energyUsePerSecond: 1, energyProductionPerSecond: 0);
             Power.AddBuilding(energyUser);
             return energyUser;
         }
 
         public void DestroyAll()
         {
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
-        }
-
-        private T Track<T>(T createdObject) where T : Object
-        {
-            _createdObjectList.Add(createdObject);
-            return createdObject;
+            _tracker.DestroyAll();
         }
     }
 }

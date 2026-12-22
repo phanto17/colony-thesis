@@ -4,32 +4,36 @@ using NUnit.Framework;
 
 namespace Colony.Tests.Data
 {
+    /// <summary>
+    /// Checks the deposit checks of the game database: identity, the resource a deposit gives
+    /// and the numbers of its extraction cycle.
+    /// </summary>
     public sealed class GameDatabaseDepositTests
     {
         private const string IRON_ID = "iron";
         private const string IRON_DEPOSIT_ID = "iron-deposit";
         private const float VALID_CYCLE_SECONDS = 5f;
 
-        private readonly DataTestObjects _objects = new DataTestObjects();
+        private readonly DataTestObjects _testObjects = new DataTestObjects();
 
         private ResourceDefinition _iron;
 
         [SetUp]
         public void CreateResources()
         {
-            _iron = _objects.CreateResource(IRON_ID);
+            _iron = _testObjects.CreateResource(IRON_ID);
         }
 
         [TearDown]
         public void DestroyCreatedObjects()
         {
-            _objects.DestroyAll();
+            _testObjects.DestroyAll();
         }
 
         [Test]
         public void Validate_WithValidDeposit_ReturnsNoProblems()
         {
-            GameDatabase database = CreateDatabaseWith(_objects.CreateDeposit(IRON_DEPOSIT_ID, _iron));
+            GameDatabase database = CreateDatabaseWith(_testObjects.CreateDeposit(IRON_DEPOSIT_ID, _iron));
 
             Assert.That(database.Validate(), Is.Empty);
         }
@@ -37,7 +41,7 @@ namespace Colony.Tests.Data
         [Test]
         public void Validate_WithEmptyDepositSlot_ReportsTheSlot()
         {
-            GameDatabase database = CreateDatabaseWith(_objects.CreateDeposit(IRON_DEPOSIT_ID, _iron), null);
+            GameDatabase database = CreateDatabaseWith(_testObjects.CreateDeposit(IRON_DEPOSIT_ID, _iron), null);
 
             IReadOnlyList<string> problemList = database.Validate();
 
@@ -48,7 +52,7 @@ namespace Colony.Tests.Data
         [Test]
         public void Validate_WithEmptyDepositId_ReportsIt()
         {
-            GameDatabase database = CreateDatabaseWith(_objects.CreateDeposit(" ", _iron));
+            GameDatabase database = CreateDatabaseWith(_testObjects.CreateDeposit(" ", _iron));
 
             IReadOnlyList<string> problemList = database.Validate();
 
@@ -61,8 +65,8 @@ namespace Colony.Tests.Data
         public void Validate_WithDuplicateDepositId_ReportsTheSecondOne()
         {
             GameDatabase database = CreateDatabaseWith(
-                _objects.CreateDeposit(IRON_DEPOSIT_ID, _iron),
-                _objects.CreateDeposit(IRON_DEPOSIT_ID, _iron));
+                _testObjects.CreateDeposit(IRON_DEPOSIT_ID, _iron),
+                _testObjects.CreateDeposit(IRON_DEPOSIT_ID, _iron));
 
             IReadOnlyList<string> problemList = database.Validate();
 
@@ -73,7 +77,7 @@ namespace Colony.Tests.Data
         [Test]
         public void Validate_WithDepositWithoutResource_ReportsIt()
         {
-            GameDatabase database = CreateDatabaseWith(_objects.CreateDeposit(IRON_DEPOSIT_ID, null));
+            GameDatabase database = CreateDatabaseWith(_testObjects.CreateDeposit(IRON_DEPOSIT_ID, null));
 
             IReadOnlyList<string> problemList = database.Validate();
 
@@ -84,8 +88,8 @@ namespace Colony.Tests.Data
         [Test]
         public void Validate_WithDepositResourceMissingFromDatabase_ReportsIt()
         {
-            ResourceDefinition copper = _objects.CreateResource("copper");
-            GameDatabase database = CreateDatabaseWith(_objects.CreateDeposit("copper-deposit", copper));
+            ResourceDefinition copper = _testObjects.CreateResource("copper");
+            GameDatabase database = CreateDatabaseWith(_testObjects.CreateDeposit("copper-deposit", copper));
 
             IReadOnlyList<string> problemList = database.Validate();
 
@@ -97,8 +101,8 @@ namespace Colony.Tests.Data
         public void Validate_WithTwoDepositsOfTheSameResource_ReturnsNoProblems()
         {
             GameDatabase database = CreateDatabaseWith(
-                _objects.CreateDeposit(IRON_DEPOSIT_ID, _iron),
-                _objects.CreateDeposit("rich-iron-deposit", _iron));
+                _testObjects.CreateDeposit(IRON_DEPOSIT_ID, _iron),
+                _testObjects.CreateDeposit("rich-iron-deposit", _iron));
 
             Assert.That(database.Validate(), Is.Empty);
         }
@@ -106,7 +110,7 @@ namespace Colony.Tests.Data
         [Test]
         public void Validate_WithSmallestAmountAndShortCycle_ReturnsNoProblems()
         {
-            GameDatabase database = CreateDatabaseWith(_objects.CreateDeposit(
+            GameDatabase database = CreateDatabaseWith(_testObjects.CreateDeposit(
                 IRON_DEPOSIT_ID, _iron, DepositDefinition.MIN_AMOUNT_PER_CYCLE, cycleSeconds: 0.1f));
 
             Assert.That(database.Validate(), Is.Empty);
@@ -116,7 +120,7 @@ namespace Colony.Tests.Data
         [TestCase(-3)]
         public void Validate_WithAmountPerCycleBelowOne_ReportsIt(int amountPerCycle)
         {
-            GameDatabase database = CreateDatabaseWith(_objects.CreateDeposit(
+            GameDatabase database = CreateDatabaseWith(_testObjects.CreateDeposit(
                 IRON_DEPOSIT_ID, _iron, amountPerCycle, VALID_CYCLE_SECONDS));
 
             IReadOnlyList<string> problemList = database.Validate();
@@ -131,7 +135,7 @@ namespace Colony.Tests.Data
         [TestCase(float.PositiveInfinity)]
         public void Validate_WithCycleThatIsNotAboveZero_ReportsIt(float cycleSeconds)
         {
-            GameDatabase database = CreateDatabaseWith(_objects.CreateDeposit(
+            GameDatabase database = CreateDatabaseWith(_testObjects.CreateDeposit(
                 IRON_DEPOSIT_ID, _iron, DepositDefinition.MIN_AMOUNT_PER_CYCLE, cycleSeconds));
 
             IReadOnlyList<string> problemList = database.Validate();
@@ -142,7 +146,7 @@ namespace Colony.Tests.Data
 
         private GameDatabase CreateDatabaseWith(params DepositDefinition[] depositArray)
         {
-            return _objects.CreateDatabase(
+            return _testObjects.CreateDatabase(
                 new[] { _iron },
                 new BuildingDefinition[0],
                 depositArray: depositArray);

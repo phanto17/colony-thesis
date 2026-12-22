@@ -22,13 +22,13 @@ namespace Colony.Data
                 $"{buildingLabel}: build cost", building.BuildCost, knownResourceSet, problemList);
             ReportNumberBelowMinimum(
                 buildingLabel, "crew required", building.CrewRequired,
-                BuildingDefinition.MIN_CREW_OR_ENERGY, problemList);
+                BuildingDefinition.MIN_CREW_REQUIRED, problemList);
             ReportNumberBelowMinimum(
                 buildingLabel, "energy use per second", building.EnergyUsePerSecond,
-                BuildingDefinition.MIN_CREW_OR_ENERGY, problemList);
+                BuildingDefinition.MIN_ENERGY_PER_SECOND, problemList);
             ReportNumberBelowMinimum(
                 buildingLabel, "energy production per second", building.EnergyProductionPerSecond,
-                BuildingDefinition.MIN_CREW_OR_ENERGY, problemList);
+                BuildingDefinition.MIN_ENERGY_PER_SECOND, problemList);
             ReportEnergySourceWithoutProduction(buildingLabel, building, problemList);
             ReportNumberBelowMinimum(
                 buildingLabel, "item capacity bonus", building.ItemCapacityBonus,
@@ -118,11 +118,14 @@ namespace Colony.Data
             int slotsAtLevelOne = building.ProductionSlotsAtLevelOne;
             int slotsAtLevelTwo = building.ProductionSlotsAtLevelTwo;
             ReportNumberBelowMinimum(
-                buildingLabel, "production slot count at level 1", slotsAtLevelOne,
+                buildingLabel, $"production slot count at level {BuildingDefinition.MIN_LEVEL}", slotsAtLevelOne,
                 BuildingDefinition.MIN_PRODUCTION_SLOTS, problemList);
             ReportNumberBelowMinimum(
-                buildingLabel, "production slot count at level 2", slotsAtLevelTwo,
+                buildingLabel, $"production slot count at level {BuildingDefinition.MAX_LEVEL}", slotsAtLevelTwo,
                 BuildingDefinition.MIN_PRODUCTION_SLOTS, problemList);
+
+            // The two counts are compared only when both are valid numbers, so one bad number
+            // gives one problem.
             bool areCountsValid = slotsAtLevelOne >= BuildingDefinition.MIN_PRODUCTION_SLOTS
                 && slotsAtLevelTwo >= BuildingDefinition.MIN_PRODUCTION_SLOTS;
             if (!areCountsValid)
@@ -130,36 +133,50 @@ namespace Colony.Data
                 return;
             }
 
+            // A max level outside 1 or 2 is already reported by the upgrade check.
             if (building.MaxLevel == BuildingDefinition.MIN_LEVEL)
             {
-                if (slotsAtLevelTwo > 0)
-                {
-                    problemList.Add(
-                        $"{buildingLabel}: it cannot reach level 2, but it has {slotsAtLevelTwo} " +
-                        "production slot(s) at level 2.");
-                }
-
-                return;
+                ReportSlotsAtUnreachableLevel(buildingLabel, slotsAtLevelTwo, problemList);
             }
-
-            // A max level outside 1 or 2 is already reported by the upgrade check.
-            if (building.MaxLevel != BuildingDefinition.MAX_LEVEL)
+            else if (building.MaxLevel == BuildingDefinition.MAX_LEVEL)
             {
-                return;
+                ReportSlotsShrinkingWithUpgrade(buildingLabel, slotsAtLevelOne, slotsAtLevelTwo, problemList);
             }
+        }
 
-            // An upgrade adds throughput (GDD section 9); a level 2 that makes fewer items at
-            // once, or a queue that only appears at level 2, is almost certainly a typing mistake.
+        private static void ReportSlotsAtUnreachableLevel(
+            string buildingLabel,
+            int slotsAtLevelTwo,
+            List<string> problemList)
+        {
+            if (slotsAtLevelTwo > 0)
+            {
+                problemList.Add(
+                    $"{buildingLabel}: it cannot reach level {BuildingDefinition.MAX_LEVEL}, but it has " +
+                    $"{slotsAtLevelTwo} production slot(s) at level {BuildingDefinition.MAX_LEVEL}.");
+            }
+        }
+
+        // An upgrade adds throughput (GDD section 9); a level 2 that makes fewer items at once,
+        // or a queue that only appears at level 2, is almost certainly a typing mistake.
+        private static void ReportSlotsShrinkingWithUpgrade(
+            string buildingLabel,
+            int slotsAtLevelOne,
+            int slotsAtLevelTwo,
+            List<string> problemList)
+        {
             if (slotsAtLevelTwo < slotsAtLevelOne)
             {
                 problemList.Add(
-                    $"{buildingLabel}: it has {slotsAtLevelTwo} production slot(s) at level 2, fewer " +
-                    $"than the {slotsAtLevelOne} at level 1.");
+                    $"{buildingLabel}: it has {slotsAtLevelTwo} production slot(s) at level " +
+                    $"{BuildingDefinition.MAX_LEVEL}, fewer than the {slotsAtLevelOne} at level " +
+                    $"{BuildingDefinition.MIN_LEVEL}.");
             }
             else if (slotsAtLevelOne == 0 && slotsAtLevelTwo > 0)
             {
                 problemList.Add(
-                    $"{buildingLabel}: it has production slots at level 2 but none at level 1.");
+                    $"{buildingLabel}: it has production slots at level {BuildingDefinition.MAX_LEVEL} " +
+                    $"but none at level {BuildingDefinition.MIN_LEVEL}.");
             }
         }
 

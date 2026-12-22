@@ -2,10 +2,13 @@ using System;
 using System.Collections.Generic;
 using Colony.Data;
 using NUnit.Framework;
-using Object = UnityEngine.Object;
 
 namespace Colony.Tests.Data
 {
+    /// <summary>
+    /// Checks the capacity lookups of the storage settings and every problem their validation
+    /// reports: missing capacities, bad list entries and starting stock above capacity.
+    /// </summary>
     public sealed class StorageSettingsTests
     {
         private const int IRON_CAPACITY = 500;
@@ -13,7 +16,7 @@ namespace Colony.Tests.Data
         private const int WATER_CAPACITY = 150;
         private const int VALID_AMOUNT = 10;
 
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
 
         private ResourceDefinition _iron;
         private ResourceDefinition _steel;
@@ -39,12 +42,7 @@ namespace Colony.Tests.Data
         [TearDown]
         public void DestroyCreatedObjects()
         {
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
+            _tracker.DestroyAll();
         }
 
         [Test]
@@ -73,12 +71,27 @@ namespace Colony.Tests.Data
         }
 
         [Test]
-        public void HasCapacity_ListedAndMissingResource_AnswersEach()
+        public void HasCapacity_ListedResource_ReturnsTrue()
         {
             StorageSettings settings = CreateSettings(new[] { new ResourceAmount(_iron, IRON_CAPACITY) });
 
             Assert.That(settings.HasCapacity(_iron), Is.True);
+        }
+
+        [Test]
+        public void HasCapacity_MissingResource_ReturnsFalse()
+        {
+            StorageSettings settings = CreateSettings(new[] { new ResourceAmount(_iron, IRON_CAPACITY) });
+
             Assert.That(settings.HasCapacity(_steel), Is.False);
+        }
+
+        [Test]
+        public void HasCapacity_NullResource_Throws()
+        {
+            StorageSettings settings = CreateSettings(_validCapacityArray);
+
+            Assert.Throws<ArgumentNullException>(() => settings.HasCapacity(null));
         }
 
         [Test]
@@ -234,7 +247,7 @@ namespace Colony.Tests.Data
         private ResourceDefinition CreateResource(string id, ResourceCategory category)
         {
             ResourceDefinition resource = ResourceDefinition.CreateForTests(id, category);
-            _createdObjectList.Add(resource);
+            _tracker.Track(resource);
             return resource;
         }
 
@@ -243,7 +256,7 @@ namespace Colony.Tests.Data
             params ResourceAmount[] startingStockArray)
         {
             StorageSettings settings = StorageSettings.CreateForTests(capacityArray, startingStockArray);
-            _createdObjectList.Add(settings);
+            _tracker.Track(settings);
             return settings;
         }
     }

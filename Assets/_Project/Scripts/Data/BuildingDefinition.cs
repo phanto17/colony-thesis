@@ -21,8 +21,11 @@ namespace Colony.Data
         /// <summary>Highest level any building may reach (GDD section 5: level 2 only).</summary>
         public const int MAX_LEVEL = 2;
 
-        /// <summary>Smallest crew, energy use or energy production valid data may hold.</summary>
-        public const int MIN_CREW_OR_ENERGY = 0;
+        /// <summary>Smallest crew valid data may hold: a building that runs itself.</summary>
+        public const int MIN_CREW_REQUIRED = 0;
+
+        /// <summary>Smallest energy use or energy production per second valid data may hold.</summary>
+        public const int MIN_ENERGY_PER_SECOND = 0;
 
         /// <summary>Smallest item capacity bonus valid data may hold.</summary>
         public const int MIN_ITEM_CAPACITY_BONUS = 0;
@@ -37,9 +40,9 @@ namespace Colony.Data
         [SerializeField] private ResourceAmount[] _buildCostArray = Array.Empty<ResourceAmount>();
 
         [Header("Crew and energy")]
-        [SerializeField, Min(MIN_CREW_OR_ENERGY)] private int _crewRequired;
-        [SerializeField, Min(MIN_CREW_OR_ENERGY)] private int _energyUsePerSecond;
-        [SerializeField, Min(MIN_CREW_OR_ENERGY)] private int _energyProductionPerSecond;
+        [SerializeField, Min(MIN_CREW_REQUIRED)] private int _crewRequired;
+        [SerializeField, Min(MIN_ENERGY_PER_SECOND)] private int _energyUsePerSecond;
+        [SerializeField, Min(MIN_ENERGY_PER_SECOND)] private int _energyProductionPerSecond;
         [SerializeField] private EnergySource _energySource = EnergySource.Steady;
 
         [Header("Storage")]
@@ -150,9 +153,13 @@ namespace Colony.Data
             return definition;
         }
 
-        internal void SetCrewAndEnergyForTests(int crewRequired, int energyUsePerSecond, int energyProductionPerSecond)
+        internal void SetCrewRequiredForTests(int crewRequired)
         {
             _crewRequired = crewRequired;
+        }
+
+        internal void SetEnergyForTests(int energyUsePerSecond, int energyProductionPerSecond)
+        {
             _energyUsePerSecond = energyUsePerSecond;
             _energyProductionPerSecond = energyProductionPerSecond;
         }

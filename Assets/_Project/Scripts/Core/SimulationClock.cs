@@ -15,7 +15,8 @@ namespace Colony.Core
         /// </summary>
         public const double MAX_FRAME_SECONDS = 0.25;
 
-        private const double NORMAL_SPEED = 1.0;
+        /// <summary>The speed every game starts at.</summary>
+        public const double NORMAL_SPEED = 1.0;
 
         // Time that has passed but does not yet fill a whole tick, as a fraction of a tick.
         // Kept in ticks rather than seconds so that taking whole ticks out of it is exact.
@@ -49,6 +50,15 @@ namespace Colony.Core
 
         public bool IsPaused { get; private set; }
 
+        /// <summary>
+        /// Answers whether the game can run at this speed: a positive number, not infinite.
+        /// Stopping the game is not a speed; it is <see cref="Pause"/>.
+        /// </summary>
+        public static bool IsValidSpeed(double speed)
+        {
+            return IsPositiveFiniteNumber(speed);
+        }
+
         public void Pause()
         {
             IsPaused = true;
@@ -61,7 +71,7 @@ namespace Colony.Core
 
         public void SetSpeed(double speed)
         {
-            if (!IsPositiveFiniteNumber(speed))
+            if (!IsValidSpeed(speed))
             {
                 throw new ArgumentOutOfRangeException(
                     nameof(speed),
@@ -100,17 +110,17 @@ namespace Colony.Core
         }
 
         /// <summary>Counts an exact number of ticks, whatever the pause state and speed.</summary>
-        internal void AddTicks(int tickCount)
+        internal void AddTicks(int ticksToAdd)
         {
-            if (tickCount < 0)
+            if (ticksToAdd < 0)
             {
                 throw new ArgumentOutOfRangeException(
-                    nameof(tickCount),
-                    tickCount,
+                    nameof(ticksToAdd),
+                    ticksToAdd,
                     "The number of ticks to add cannot be negative.");
             }
 
-            TickCount += tickCount;
+            TickCount += ticksToAdd;
         }
 
         /// <summary>Sets the clock to a saved tick count and forgets any partial tick.</summary>

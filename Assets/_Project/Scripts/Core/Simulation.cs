@@ -68,10 +68,10 @@ namespace Colony.Core
         /// <summary>
         /// Runs an exact number of ticks, whatever the pause state and speed. For tests.
         /// </summary>
-        public void Step(int tickCount)
+        public void Step(int ticksToRun)
         {
             long previousTickCount = Clock.TickCount;
-            Clock.AddTicks(tickCount);
+            Clock.AddTicks(ticksToRun);
             RunTicksAfter(previousTickCount);
         }
 
@@ -85,9 +85,18 @@ namespace Colony.Core
             Calendar.Restore(tickCount);
         }
 
+        /// <summary>
+        /// Answers whether a day of this length can be simulated: it must last at least one
+        /// tick and must not be infinite.
+        /// </summary>
+        public static bool IsValidDayLength(double dayLengthSeconds, double tickSeconds = DEFAULT_TICK_SECONDS)
+        {
+            return dayLengthSeconds >= tickSeconds && !double.IsInfinity(dayLengthSeconds);
+        }
+
         private static long GetTicksPerDay(double dayLengthSeconds, double tickSeconds)
         {
-            if (!LastsAtLeastOneTick(dayLengthSeconds, tickSeconds))
+            if (!IsValidDayLength(dayLengthSeconds, tickSeconds))
             {
                 throw new ArgumentOutOfRangeException(
                     nameof(dayLengthSeconds),
@@ -96,11 +105,6 @@ namespace Colony.Core
             }
 
             return (long)Math.Round(dayLengthSeconds / tickSeconds);
-        }
-
-        private static bool LastsAtLeastOneTick(double dayLengthSeconds, double tickSeconds)
-        {
-            return dayLengthSeconds >= tickSeconds && !double.IsInfinity(dayLengthSeconds);
         }
 
         private void RunTicksAfter(long previousTickCount)

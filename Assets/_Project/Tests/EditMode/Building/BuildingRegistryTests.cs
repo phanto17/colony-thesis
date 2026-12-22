@@ -5,7 +5,6 @@ using Colony.Core;
 using Colony.Data;
 using Colony.Economy;
 using NUnit.Framework;
-using Object = UnityEngine.Object;
 
 namespace Colony.Tests.Building
 {
@@ -24,7 +23,7 @@ namespace Colony.Tests.Building
         private const int GENERATOR_USE_PER_SECOND = 1;
         private const int GENERATOR_PRODUCTION_PER_SECOND = 4;
 
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
 
         private ResourceDefinition _iron;
         private ResourceDefinition _energy;
@@ -41,8 +40,8 @@ namespace Colony.Tests.Building
         [SetUp]
         public void CreateEmptyRegistry()
         {
-            _iron = Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
-            _energy = Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
+            _iron = _tracker.Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
+            _energy = _tracker.Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
             _twoByTwoBuilding = CreateBuilding("two-by-two", BUILD_COST_IRON);
             _silo = CreateBuilding("silo", BUILD_COST_IRON);
             _silo.SetItemCapacityBonusForTests(SILO_BONUS);
@@ -58,12 +57,7 @@ namespace Colony.Tests.Building
         [TearDown]
         public void DestroyCreatedObjects()
         {
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
+            _tracker.DestroyAll();
         }
 
         // Constructor
@@ -695,8 +689,7 @@ namespace Colony.Tests.Building
         private BuildingDefinition CreateEnergyBuilding()
         {
             BuildingDefinition generator = CreateBuilding("generator", BUILD_COST_IRON);
-            generator.SetCrewAndEnergyForTests(
-                crewRequired: 0,
+            generator.SetEnergyForTests(
                 energyUsePerSecond: GENERATOR_USE_PER_SECOND,
                 energyProductionPerSecond: GENERATOR_PRODUCTION_PER_SECOND);
             return generator;
@@ -720,7 +713,7 @@ namespace Colony.Tests.Building
             ResourceAmount[] buildCostArray = buildCostIron > 0
                 ? new[] { new ResourceAmount(_iron, buildCostIron) }
                 : Array.Empty<ResourceAmount>();
-            return Track(BuildingDefinition.CreateForTests(
+            return _tracker.Track(BuildingDefinition.CreateForTests(
                 id,
                 footprintColumns: 2,
                 footprintRows: 2,
@@ -729,7 +722,7 @@ namespace Colony.Tests.Building
 
         private GlobalStorage CreateStorage(int startingIron)
         {
-            StorageSettings settings = Track(StorageSettings.CreateForTests(
+            StorageSettings settings = _tracker.Track(StorageSettings.CreateForTests(
                 new[] { new ResourceAmount(_iron, IRON_CAPACITY), new ResourceAmount(_energy, ENERGY_CAPACITY) },
                 new[] { new ResourceAmount(_iron, startingIron) }));
             GlobalStorage storage = new GlobalStorage(new[] { _iron, _energy }, settings, new EventBus());
@@ -739,7 +732,7 @@ namespace Colony.Tests.Building
 
         private PowerSystem CreatePowerSystem(GlobalStorage storage)
         {
-            EnergySettings settings = Track(EnergySettings.CreateForTests(
+            EnergySettings settings = _tracker.Track(EnergySettings.CreateForTests(
                 _energy, SUNRISE_HOUR, SUNSET_HOUR, NO_WIND_PERCENT, RESTART_ENERGY_AMOUNT));
             return new PowerSystem(storage, settings, new EventBus(), Simulation.DEFAULT_TICK_SECONDS);
         }
@@ -760,12 +753,6 @@ namespace Colony.Tests.Building
             registry.OnBuildingPlaced += CountPlacedEvent;
             registry.OnBuildingRemoved += CountRemovedEvent;
             return registry;
-        }
-
-        private T Track<T>(T createdObject) where T : Object
-        {
-            _createdObjectList.Add(createdObject);
-            return createdObject;
         }
 
         private void CountPlacedEvent(PlacedBuilding placedBuilding)

@@ -17,7 +17,7 @@ namespace Colony.Tests.Data
         private const string FACTORY_ID = "factory";
         private const int VALID_AMOUNT = 10;
 
-        private readonly DataTestObjects _objects = new DataTestObjects();
+        private readonly DataTestObjects _testObjects = new DataTestObjects();
 
         private ResourceDefinition _iron;
         private DepositDefinition _ironDeposit;
@@ -26,30 +26,46 @@ namespace Colony.Tests.Data
         [SetUp]
         public void CreateObjects()
         {
-            _iron = _objects.CreateResource(IRON_ID);
-            _ironDeposit = _objects.CreateDeposit(IRON_DEPOSIT_ID, _iron);
-            _factory = _objects.CreateBuilding(FACTORY_ID);
+            _iron = _testObjects.CreateResource(IRON_ID);
+            _ironDeposit = _testObjects.CreateDeposit(IRON_DEPOSIT_ID, _iron);
+            _factory = _testObjects.CreateBuilding(FACTORY_ID);
         }
 
         [TearDown]
         public void DestroyCreatedObjects()
         {
-            _objects.DestroyAll();
+            _testObjects.DestroyAll();
         }
 
         [Test]
         public void Validate_WithDefaultBuildingRules_ReturnsNoProblems()
         {
-            Assert.That(_factory.ItemCapacityBonus, Is.EqualTo(0));
-            Assert.That(_factory.MaxLevel, Is.EqualTo(BuildingDefinition.MIN_LEVEL));
-            Assert.That(_factory.PlaceableOutsideDome, Is.False);
             Assert.That(CreateDatabase().Validate(), Is.Empty);
+        }
+
+        [Test]
+        public void ItemCapacityBonus_ByDefault_IsZero()
+        {
+            Assert.That(_factory.ItemCapacityBonus, Is.EqualTo(BuildingDefinition.MIN_ITEM_CAPACITY_BONUS));
+        }
+
+        [Test]
+        public void MaxLevel_ByDefault_IsTheLevelABuildingIsPlacedAt()
+        {
+            Assert.That(_factory.MaxLevel, Is.EqualTo(BuildingDefinition.MIN_LEVEL));
+        }
+
+        [Test]
+        public void PlaceableOutsideDome_ByDefault_IsFalse()
+        {
+            Assert.That(_factory.PlaceableOutsideDome, Is.False);
         }
 
         [Test]
         public void Validate_WithAllRulesSetAndValid_ReturnsNoProblems()
         {
-            _factory.SetCrewAndEnergyForTests(crewRequired: 2, energyUsePerSecond: 3, energyProductionPerSecond: 1);
+            _factory.SetCrewRequiredForTests(crewRequired: 2);
+            _factory.SetEnergyForTests(energyUsePerSecond: 3, energyProductionPerSecond: 1);
             _factory.SetItemCapacityBonusForTests(VALID_AMOUNT);
             _factory.SetUpgradeForTests(BuildingDefinition.MAX_LEVEL, new[] { new ResourceAmount(_iron, VALID_AMOUNT) });
             _factory.SetRequiredDepositForTests(_ironDeposit);
@@ -66,7 +82,8 @@ namespace Colony.Tests.Data
             int energyProductionPerSecond,
             string expectedText)
         {
-            _factory.SetCrewAndEnergyForTests(crewRequired, energyUsePerSecond, energyProductionPerSecond);
+            _factory.SetCrewRequiredForTests(crewRequired);
+            _factory.SetEnergyForTests(energyUsePerSecond, energyProductionPerSecond);
 
             IReadOnlyList<string> problemList = CreateDatabase().Validate();
 
@@ -98,7 +115,7 @@ namespace Colony.Tests.Data
         [TestCase(EnergySource.Wind)]
         public void Validate_WithSolarOrWindSourceAndProduction_ReturnsNoProblems(EnergySource energySource)
         {
-            _factory.SetCrewAndEnergyForTests(crewRequired: 0, energyUsePerSecond: 0, energyProductionPerSecond: 3);
+            _factory.SetEnergyForTests(energyUsePerSecond: 0, energyProductionPerSecond: 3);
             _factory.SetEnergySourceForTests(energySource);
 
             Assert.That(CreateDatabase().Validate(), Is.Empty);
@@ -164,7 +181,7 @@ namespace Colony.Tests.Data
         [Test]
         public void Validate_WithUpgradeCostResourceMissingFromDatabase_ReportsTheEntry()
         {
-            ResourceDefinition copper = _objects.CreateResource("copper");
+            ResourceDefinition copper = _testObjects.CreateResource("copper");
             _factory.SetUpgradeForTests(BuildingDefinition.MAX_LEVEL, new[] { new ResourceAmount(copper, 1) });
 
             IReadOnlyList<string> problemList = CreateDatabase().Validate();
@@ -172,8 +189,6 @@ namespace Colony.Tests.Data
             Assert.That(problemList, Has.Count.EqualTo(1));
             Assert.That(problemList[0], Does.Contain("upgrade cost entry 1 uses 'copper'"));
         }
-
-        // Production slots
 
         [Test]
         public void Validate_WithOneSlotAtLevelOneAndTwoAtLevelTwo_ReturnsNoProblems()
@@ -261,7 +276,7 @@ namespace Colony.Tests.Data
 
         [TestCase(0, false)]
         [TestCase(1, true)]
-        public void HasProductionQueue_FollowsTheLevelOneSlots(int slotsAtLevelOne, bool expectedHasQueue)
+        public void HasProductionQueue_WithOrWithoutLevelOneSlots_IsTrueOnlyWithSlots(int slotsAtLevelOne, bool expectedHasQueue)
         {
             _factory.SetProductionSlotsForTests(slotsAtLevelOne, slotsAtLevelTwo: 0);
 
@@ -271,7 +286,7 @@ namespace Colony.Tests.Data
         [Test]
         public void Validate_WithRequiredDepositMissingFromDatabase_ReportsIt()
         {
-            DepositDefinition iceDeposit = _objects.CreateDeposit("ice-deposit", _iron);
+            DepositDefinition iceDeposit = _testObjects.CreateDeposit("ice-deposit", _iron);
             _factory.SetRequiredDepositForTests(iceDeposit);
 
             IReadOnlyList<string> problemList = CreateDatabase().Validate();
@@ -287,7 +302,7 @@ namespace Colony.Tests.Data
 
         private GameDatabase CreateDatabase()
         {
-            return _objects.CreateDatabase(
+            return _testObjects.CreateDatabase(
                 new[] { _iron },
                 new[] { _factory },
                 depositArray: new[] { _ironDeposit });

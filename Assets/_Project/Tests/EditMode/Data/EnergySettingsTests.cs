@@ -2,10 +2,13 @@ using System;
 using System.Collections.Generic;
 using Colony.Data;
 using NUnit.Framework;
-using Object = UnityEngine.Object;
 
 namespace Colony.Tests.Data
 {
+    /// <summary>
+    /// Checks every problem the validation of the energy settings reports: the energy resource,
+    /// the daylight hours, the wind strength and the restart amount.
+    /// </summary>
     public sealed class EnergySettingsTests
     {
         private const float SUNRISE_HOUR = 6f;
@@ -14,7 +17,7 @@ namespace Colony.Tests.Data
         private const int ENERGY_CAPACITY = 1000;
         private const int RESTART_ENERGY_AMOUNT = 50;
 
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
 
         private ResourceDefinition _energy;
         private ResourceDefinition[] _knownResourceArray;
@@ -23,21 +26,16 @@ namespace Colony.Tests.Data
         [SetUp]
         public void CreateObjects()
         {
-            _energy = Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
+            _energy = _tracker.Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
             _knownResourceArray = new[] { _energy };
-            _storageSettings = Track(StorageSettings.CreateForTests(
+            _storageSettings = _tracker.Track(StorageSettings.CreateForTests(
                 new[] { new ResourceAmount(_energy, ENERGY_CAPACITY) }));
         }
 
         [TearDown]
         public void DestroyCreatedObjects()
         {
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
+            _tracker.DestroyAll();
         }
 
         [Test]
@@ -49,7 +47,7 @@ namespace Colony.Tests.Data
         [Test]
         public void Validate_WithNoEnergyResource_ReportsIt()
         {
-            IReadOnlyList<string> problemList = Validate(CreateSettings(energyResource: null));
+            IReadOnlyList<string> problemList = Validate(CreateSettingsWithEnergyResource(null));
 
             Assert.That(problemList, Has.Count.EqualTo(1));
             Assert.That(problemList[0], Does.Contain("no energy resource is set"));
@@ -58,9 +56,9 @@ namespace Colony.Tests.Data
         [Test]
         public void Validate_WithEnergyResourceMissingFromDatabase_ReportsIt()
         {
-            ResourceDefinition otherEnergy = Track(ResourceDefinition.CreateForTests("other-energy", ResourceCategory.Energy));
+            ResourceDefinition otherEnergy = _tracker.Track(ResourceDefinition.CreateForTests("other-energy", ResourceCategory.Energy));
 
-            IReadOnlyList<string> problemList = Validate(CreateSettings(energyResource: otherEnergy));
+            IReadOnlyList<string> problemList = Validate(CreateSettingsWithEnergyResource(otherEnergy));
 
             Assert.That(problemList, Has.Count.EqualTo(1));
             Assert.That(problemList[0], Does.Contain("'other-energy' is not in the game database"));
@@ -69,10 +67,10 @@ namespace Colony.Tests.Data
         [Test]
         public void Validate_WithEnergyResourceOfAnotherCategory_ReportsIt()
         {
-            ResourceDefinition iron = Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
+            ResourceDefinition iron = _tracker.Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
             _knownResourceArray = new[] { _energy, iron };
 
-            IReadOnlyList<string> problemList = Validate(CreateSettings(energyResource: iron));
+            IReadOnlyList<string> problemList = Validate(CreateSettingsWithEnergyResource(iron));
 
             Assert.That(problemList, Has.Count.EqualTo(1));
             Assert.That(problemList[0], Does.Contain("has the category Item; it must be Energy"));
@@ -140,7 +138,7 @@ namespace Colony.Tests.Data
             IReadOnlyList<string> problemList = Validate(CreateSettings(restartEnergyAmount: ENERGY_CAPACITY + 1));
 
             Assert.That(problemList, Has.Count.EqualTo(1));
-            Assert.That(problemList[0], Does.Contain("more than the energy capacity of 1000"));
+            Assert.That(problemList[0], Does.Contain($"more than the energy capacity of {ENERGY_CAPACITY}"));
         }
 
         [Test]
@@ -156,11 +154,18 @@ namespace Colony.Tests.Data
         }
 
         [Test]
-        public void Validate_WithNullArguments_Throws()
+        public void Validate_WithoutKnownResources_Throws()
         {
             EnergySettings settings = CreateSettings();
 
             Assert.Throws<ArgumentNullException>(() => settings.Validate(null, _storageSettings));
+        }
+
+        [Test]
+        public void Validate_WithoutStorageSettings_Throws()
+        {
+            EnergySettings settings = CreateSettings();
+
             Assert.Throws<ArgumentNullException>(() => settings.Validate(_knownResourceArray, null));
         }
 
@@ -175,7 +180,7 @@ namespace Colony.Tests.Data
             int windStrengthPercent = WIND_STRENGTH_PERCENT,
             int restartEnergyAmount = RESTART_ENERGY_AMOUNT)
         {
-            return Track(EnergySettings.CreateForTests(
+            return _tracker.Track(EnergySettings.CreateForTests(
                 _energy,
                 sunriseHour,
                 sunsetHour,
@@ -183,20 +188,14 @@ namespace Colony.Tests.Data
                 restartEnergyAmount));
         }
 
-        private EnergySettings CreateSettings(ResourceDefinition energyResource)
+        private EnergySettings CreateSettingsWithEnergyResource(ResourceDefinition energyResource)
         {
-            return Track(EnergySettings.CreateForTests(
+            return _tracker.Track(EnergySettings.CreateForTests(
                 energyResource,
                 SUNRISE_HOUR,
                 SUNSET_HOUR,
                 WIND_STRENGTH_PERCENT,
                 RESTART_ENERGY_AMOUNT));
-        }
-
-        private T Track<T>(T createdObject) where T : Object
-        {
-            _createdObjectList.Add(createdObject);
-            return createdObject;
         }
     }
 }

@@ -43,6 +43,11 @@ namespace Colony.Data
         /// <summary>Answers whether the settings give the resource a capacity.</summary>
         public bool HasCapacity(ResourceDefinition resource)
         {
+            if (resource == null)
+            {
+                throw new ArgumentNullException(nameof(resource));
+            }
+
             for (int i = 0; i < _capacityArray.Length; i++)
             {
                 if (_capacityArray[i].Resource == resource)
@@ -59,18 +64,18 @@ namespace Colony.Data
         /// problem found, one sentence each. An empty list means the settings are valid.
         /// Changes nothing.
         /// </summary>
-        public IReadOnlyList<string> Validate(IReadOnlyList<ResourceDefinition> knownResources)
+        public IReadOnlyList<string> Validate(IReadOnlyList<ResourceDefinition> knownResourceList)
         {
-            if (knownResources == null)
+            if (knownResourceList == null)
             {
-                throw new ArgumentNullException(nameof(knownResources));
+                throw new ArgumentNullException(nameof(knownResourceList));
             }
 
             List<string> problemList = new List<string>();
-            HashSet<ResourceDefinition> knownResourceSet = new HashSet<ResourceDefinition>(knownResources);
+            HashSet<ResourceDefinition> knownResourceSet = new HashSet<ResourceDefinition>(knownResourceList);
             ResourceAmountListCheck.ReportProblems(
                 $"{LABEL} '{name}': capacity", _capacityArray, knownResourceSet, problemList);
-            ReportResourcesWithoutCapacity(knownResources, problemList);
+            ReportResourcesWithoutCapacity(knownResourceList, problemList);
             ResourceAmountListCheck.ReportProblems(
                 $"{LABEL} '{name}': starting stock", _startingStockArray, knownResourceSet, problemList);
             ReportStartingStockOverCapacity(problemList);
@@ -89,12 +94,12 @@ namespace Colony.Data
         }
 
         private void ReportResourcesWithoutCapacity(
-            IReadOnlyList<ResourceDefinition> knownResources,
+            IReadOnlyList<ResourceDefinition> knownResourceList,
             List<string> problemList)
         {
-            for (int i = 0; i < knownResources.Count; i++)
+            for (int i = 0; i < knownResourceList.Count; i++)
             {
-                ResourceDefinition resource = knownResources[i];
+                ResourceDefinition resource = knownResourceList[i];
                 if (resource != null && !HasCapacity(resource))
                 {
                     problemList.Add($"{LABEL} '{name}': '{resource.name}' has no capacity.");

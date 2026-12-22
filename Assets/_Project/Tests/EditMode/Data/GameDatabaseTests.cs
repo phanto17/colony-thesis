@@ -5,6 +5,10 @@ using UnityEngine;
 
 namespace Colony.Tests.Data
 {
+    /// <summary>
+    /// Checks the identity, footprint and build cost checks of the game database. The other
+    /// building rules, recipes and deposits have their own test classes.
+    /// </summary>
     public sealed class GameDatabaseTests
     {
         private const string IRON_ID = "iron";
@@ -13,7 +17,7 @@ namespace Colony.Tests.Data
         private const string FACTORY_ID = "factory";
         private const int VALID_AMOUNT = 10;
 
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
 
         private ResourceDefinition _iron;
         private ResourceDefinition _steel;
@@ -28,12 +32,7 @@ namespace Colony.Tests.Data
         [TearDown]
         public void DestroyCreatedObjects()
         {
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
+            _tracker.DestroyAll();
         }
 
         [Test]
@@ -119,7 +118,7 @@ namespace Colony.Tests.Data
             IReadOnlyList<string> problemList = database.Validate();
 
             Assert.That(problemList, Has.Count.EqualTo(1));
-            Assert.That(problemList[0], Does.Contain("'iron' is used more than once"));
+            Assert.That(problemList[0], Does.Contain($"'{IRON_ID}' is used more than once"));
         }
 
         [Test]
@@ -132,7 +131,7 @@ namespace Colony.Tests.Data
             IReadOnlyList<string> problemList = database.Validate();
 
             Assert.That(problemList, Has.Count.EqualTo(1));
-            Assert.That(problemList[0], Does.Contain("'silo' is used more than once"));
+            Assert.That(problemList[0], Does.Contain($"'{SILO_ID}' is used more than once"));
         }
 
         [Test]
@@ -207,7 +206,7 @@ namespace Colony.Tests.Data
             IReadOnlyList<string> problemList = database.Validate();
 
             Assert.That(problemList, Has.Count.EqualTo(1));
-            Assert.That(problemList[0], Does.Contain("'steel', which is not in the game database"));
+            Assert.That(problemList[0], Does.Contain($"'{STEEL_ID}', which is not in the game database"));
         }
 
         [Test]
@@ -224,7 +223,7 @@ namespace Colony.Tests.Data
             IReadOnlyList<string> problemList = database.Validate();
 
             Assert.That(problemList, Has.Count.EqualTo(1));
-            Assert.That(problemList[0], Does.Contain("build cost entry 2 lists 'iron' a second time"));
+            Assert.That(problemList[0], Does.Contain($"build cost entry 2 lists '{IRON_ID}' a second time"));
         }
 
         [Test]
@@ -254,7 +253,7 @@ namespace Colony.Tests.Data
         private ResourceDefinition CreateResource(string id)
         {
             ResourceDefinition resource = ResourceDefinition.CreateForTests(id, ResourceCategory.Item);
-            _createdObjectList.Add(resource);
+            _tracker.Track(resource);
             return resource;
         }
 
@@ -266,7 +265,7 @@ namespace Colony.Tests.Data
         {
             BuildingDefinition building = BuildingDefinition.CreateForTests(
                 id, footprintColumns, footprintRows, buildCostArray);
-            _createdObjectList.Add(building);
+            _tracker.Track(building);
             return building;
         }
 
@@ -275,7 +274,7 @@ namespace Colony.Tests.Data
             BuildingDefinition[] buildingArray)
         {
             GameDatabase database = GameDatabase.CreateForTests(resourceArray, buildingArray);
-            _createdObjectList.Add(database);
+            _tracker.Track(database);
             return database;
         }
     }
