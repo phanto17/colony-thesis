@@ -245,6 +245,24 @@ namespace Colony.Tests.Persistence
         }
 
         [Test]
+        public void Apply_TickCountPastTheLastCountableDay_ThrowsSaveFileExceptionAndKeepsColony()
+        {
+            ColonySnapshot savedSnapshot = _savedColony.Saver.Capture();
+            long tickCountPastTheLastDay = (int.MaxValue + 1L) * SaveTestColony.TICKS_PER_DAY;
+            ColonySnapshot brokenSnapshot = new ColonySnapshot(
+                tickCountPastTheLastDay,
+                savedSnapshot.Storage,
+                savedSnapshot.Buildings,
+                savedSnapshot.Power,
+                savedSnapshot.Population);
+            long tickCountBefore = _targetColony.Simulation.Clock.TickCount;
+
+            Assert.Throws<SaveFileException>(() => _targetColony.Saver.Apply(brokenSnapshot));
+
+            AssertTargetUnchanged(tickCountBefore);
+        }
+
+        [Test]
         public void Apply_NullSnapshot_ThrowsArgumentNullException()
         {
             Assert.Throws<ArgumentNullException>(() => _targetColony.Saver.Apply(null));
@@ -259,6 +277,50 @@ namespace Colony.Tests.Persistence
                 _targetColony.Storage,
                 _targetColony.Power,
                 _targetColony.Population));
+        }
+
+        [Test]
+        public void Constructor_NullRegistry_ThrowsArgumentNullException()
+        {
+            Assert.Throws<ArgumentNullException>(() => new ColonySaver(
+                _targetColony.Simulation,
+                null,
+                _targetColony.Storage,
+                _targetColony.Power,
+                _targetColony.Population));
+        }
+
+        [Test]
+        public void Constructor_NullStorage_ThrowsArgumentNullException()
+        {
+            Assert.Throws<ArgumentNullException>(() => new ColonySaver(
+                _targetColony.Simulation,
+                _targetColony.Registry,
+                null,
+                _targetColony.Power,
+                _targetColony.Population));
+        }
+
+        [Test]
+        public void Constructor_NullPowerSystem_ThrowsArgumentNullException()
+        {
+            Assert.Throws<ArgumentNullException>(() => new ColonySaver(
+                _targetColony.Simulation,
+                _targetColony.Registry,
+                _targetColony.Storage,
+                null,
+                _targetColony.Population));
+        }
+
+        [Test]
+        public void Constructor_NullPopulation_ThrowsArgumentNullException()
+        {
+            Assert.Throws<ArgumentNullException>(() => new ColonySaver(
+                _targetColony.Simulation,
+                _targetColony.Registry,
+                _targetColony.Storage,
+                _targetColony.Power,
+                null));
         }
 
         private static void PlaceOrFail(SaveTestColony colony, BuildingDefinition definition, GridCell origin)

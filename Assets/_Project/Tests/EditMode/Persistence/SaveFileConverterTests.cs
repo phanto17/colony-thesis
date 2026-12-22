@@ -173,33 +173,125 @@ namespace Colony.Tests.Persistence
         [Test]
         public void ToSnapshot_NegativeTickCount_ThrowsSaveFileException()
         {
-            SaveFile file = CreateFile(tickCount: -1, new SavedBuilding[0], new SavedPopulation(1, false));
+            SaveFile file = CreateFile(tickCount: -1);
 
             Assert.Throws<SaveFileException>(() => _converter.ToSnapshot(file));
         }
 
         [Test]
-        public void ToSnapshot_NoBuildingsPart_ThrowsSaveFileException()
+        public void ToSnapshot_NoStoredAmountsPart_ThrowsSaveFileExceptionNamingThePart()
         {
-            SaveFile file = CreateFile(tickCount: 0, buildingArray: null, new SavedPopulation(1, false));
+            SaveFile file = new SaveFile(
+                SaveFile.CURRENT_FORMAT_VERSION,
+                tickCount: 0,
+                storedAmountArray: null,
+                new SavedBuilding[0],
+                CreatePower(),
+                CreateLivingPopulation());
 
-            Assert.Throws<SaveFileException>(() => _converter.ToSnapshot(file));
+            AssertRefusedNaming("the stored amounts", file);
         }
 
         [Test]
-        public void ToSnapshot_NoColonistsPart_ThrowsSaveFileException()
+        public void ToSnapshot_NoBuildingsPart_ThrowsSaveFileExceptionNamingThePart()
         {
-            SaveFile file = CreateFile(tickCount: 0, new SavedBuilding[0], population: null);
+            SaveFile file = new SaveFile(
+                SaveFile.CURRENT_FORMAT_VERSION,
+                tickCount: 0,
+                new SavedResourceAmount[0],
+                buildingArray: null,
+                CreatePower(),
+                CreateLivingPopulation());
 
-            Assert.Throws<SaveFileException>(() => _converter.ToSnapshot(file));
+            AssertRefusedNaming("the buildings", file);
         }
 
         [Test]
-        public void ToSnapshot_EmptyBuildingEntry_ThrowsSaveFileException()
+        public void ToSnapshot_NoPowerPart_ThrowsSaveFileExceptionNamingThePart()
         {
-            SaveFile file = CreateFile(tickCount: 0, new SavedBuilding[] { null }, new SavedPopulation(1, false));
+            SaveFile file = new SaveFile(
+                SaveFile.CURRENT_FORMAT_VERSION,
+                tickCount: 0,
+                new SavedResourceAmount[0],
+                new SavedBuilding[0],
+                power: null,
+                CreateLivingPopulation());
 
-            Assert.Throws<SaveFileException>(() => _converter.ToSnapshot(file));
+            AssertRefusedNaming("the power state", file);
+        }
+
+        [Test]
+        public void ToSnapshot_NoColonistsPart_ThrowsSaveFileExceptionNamingThePart()
+        {
+            SaveFile file = new SaveFile(
+                SaveFile.CURRENT_FORMAT_VERSION,
+                tickCount: 0,
+                new SavedResourceAmount[0],
+                new SavedBuilding[0],
+                CreatePower(),
+                population: null);
+
+            AssertRefusedNaming("the colonists", file);
+        }
+
+        [Test]
+        public void ToSnapshot_EmptyStoredAmountEntry_ThrowsSaveFileExceptionNamingTheEntry()
+        {
+            SaveFile file = new SaveFile(
+                SaveFile.CURRENT_FORMAT_VERSION,
+                tickCount: 0,
+                new SavedResourceAmount[] { null },
+                new SavedBuilding[0],
+                CreatePower(),
+                CreateLivingPopulation());
+
+            AssertRefusedNaming("stored amount 1", file);
+        }
+
+        [Test]
+        public void ToSnapshot_EmptyBuildingEntry_ThrowsSaveFileExceptionNamingTheEntry()
+        {
+            AssertRefusedNaming("building 1", CreateFile(tickCount: 0, new SavedBuilding[] { null }));
+        }
+
+        [Test]
+        public void ToSnapshot_QueueWithoutOrders_ThrowsSaveFileExceptionNamingThePart()
+        {
+            SavedProductionQueue queue = new SavedProductionQueue(orderArray: null, new SavedProductionSlot[0]);
+
+            AssertRefusedNaming("the orders of building 1", CreateFileWithFactoryQueue(queue));
+        }
+
+        [Test]
+        public void ToSnapshot_QueueWithoutSlots_ThrowsSaveFileExceptionNamingThePart()
+        {
+            SavedProductionQueue queue = new SavedProductionQueue(new SavedProductionOrder[0], slotArray: null);
+
+            AssertRefusedNaming("the slots of building 1", CreateFileWithFactoryQueue(queue));
+        }
+
+        [Test]
+        public void ToSnapshot_EmptyOrderEntry_ThrowsSaveFileExceptionNamingTheEntry()
+        {
+            SavedProductionQueue queue = new SavedProductionQueue(
+                new SavedProductionOrder[] { null }, new SavedProductionSlot[0]);
+
+            AssertRefusedNaming("order 1", CreateFileWithFactoryQueue(queue));
+        }
+
+        [Test]
+        public void ToSnapshot_EmptySlotEntry_ThrowsSaveFileExceptionNamingTheEntry()
+        {
+            SavedProductionQueue queue = new SavedProductionQueue(
+                new SavedProductionOrder[0], new SavedProductionSlot[] { null });
+
+            AssertRefusedNaming("slot 1", CreateFileWithFactoryQueue(queue));
+        }
+
+        [Test]
+        public void ToSnapshot_NullFile_ThrowsArgumentNullException()
+        {
+            Assert.Throws<ArgumentNullException>(() => _converter.ToSnapshot(null));
         }
 
         [Test]
@@ -227,20 +319,76 @@ namespace Colony.Tests.Persistence
         }
 
         [Test]
+        public void Constructor_DatabaseWithAnEmptyEntry_ThrowsArgumentException()
+        {
+            DataTestObjects testObjects = new DataTestObjects();
+            try
+            {
+                GameDatabase database = testObjects.CreateDatabase(
+                    new ResourceDefinition[] { null },
+                    new[] { testObjects.CreateBuilding("house") });
+
+                Assert.Throws<ArgumentException>(() => new SaveFileConverter(database));
+            }
+            finally
+            {
+                testObjects.DestroyAll();
+            }
+        }
+
+        [Test]
+        public void ToSaveFile_BuildingWithoutADefinition_ThrowsArgumentException()
+        {
+            ColonySnapshot snapshot = CreateSnapshotWithBuildings(
+                plainBuilding: null, _definitions.SteelRecipe, _definitions.SteelRecipe);
+
+            Assert.Throws<ArgumentException>(() => _converter.ToSaveFile(snapshot));
+        }
+
+        [Test]
         public void ToSaveFile_NullSnapshot_ThrowsArgumentNullException()
         {
             Assert.Throws<ArgumentNullException>(() => _converter.ToSaveFile(null));
         }
 
-        private static SaveFile CreateFile(long tickCount, SavedBuilding[] buildingArray, SavedPopulation population)
+        // A save file of an empty, living colony, apart from what the test passes in.
+        private static SaveFile CreateFile(long tickCount, params SavedBuilding[] buildingArray)
         {
             return new SaveFile(
                 SaveFile.CURRENT_FORMAT_VERSION,
                 tickCount,
                 new SavedResourceAmount[0],
                 buildingArray,
-                new SavedPower(isPowered: true, pendingEnergyPieces: 0),
-                population);
+                CreatePower(),
+                CreateLivingPopulation());
+        }
+
+        private static SavedPower CreatePower()
+        {
+            return new SavedPower(isPowered: true, pendingEnergyPieces: 0);
+        }
+
+        private static SavedPopulation CreateLivingPopulation()
+        {
+            return new SavedPopulation(colonistCount: 1, isLost: false);
+        }
+
+        private SaveFile CreateFileWithFactoryQueue(SavedProductionQueue queue)
+        {
+            SavedBuilding factory = new SavedBuilding(
+                _definitions.Factory.Id,
+                SaveTestSnapshots.FACTORY_CELL.Column,
+                SaveTestSnapshots.FACTORY_CELL.Row,
+                BuildingDefinition.MIN_LEVEL,
+                queue,
+                mining: null);
+            return CreateFile(tickCount: 0, factory);
+        }
+
+        private void AssertRefusedNaming(string expectedPart, SaveFile file)
+        {
+            SaveFileException exception = Assert.Throws<SaveFileException>(() => _converter.ToSnapshot(file));
+            Assert.That(exception.Message, Does.Contain(expectedPart));
         }
 
         private ColonySnapshot CreateSnapshotWithBuildings(

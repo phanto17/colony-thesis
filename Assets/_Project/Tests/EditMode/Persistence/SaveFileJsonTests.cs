@@ -1,3 +1,4 @@
+using System;
 using Colony.Building;
 using Colony.Data;
 using Colony.Economy;
@@ -123,6 +124,22 @@ namespace Colony.Tests.Persistence
         public void FromJson_EmptyObject_ThrowsSaveFileException()
         {
             Assert.Throws<SaveFileException>(() => _converter.FromJson("{}"));
+        }
+
+        [Test]
+        public void ToJson_NullFile_ThrowsArgumentNullException()
+        {
+            Assert.Throws<ArgumentNullException>(() => SaveFileJson.ToJson(null));
+        }
+
+        // The text of a real save, cut down to its version and time. Whatever the JSON reader
+        // makes of the parts that are not there, the colony must not come out of it.
+        [Test]
+        public void FromJson_TextWithOnlyVersionAndTime_ThrowsSaveFileException()
+        {
+            string json = $"{{ \"_formatVersion\": {SaveFile.CURRENT_FORMAT_VERSION}, \"_tickCount\": 5 }}";
+
+            Assert.Throws<SaveFileException>(() => _converter.FromJson(json));
         }
 
         [Test]
