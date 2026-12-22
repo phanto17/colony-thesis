@@ -11,6 +11,8 @@ namespace Colony.EditorTools
     public sealed class MapHeightSurvey
     {
         private readonly BuildGridGeometry _geometry;
+        private readonly int _columnCount;
+        private readonly int _rowCount;
 
         // Null means no point was recorded in the cell.
         private readonly float?[,] _highestPointMetresByCell;
@@ -20,15 +22,11 @@ namespace Colony.EditorTools
         {
             // The geometry refuses a cell size or a grid size that makes no sense.
             _geometry = new BuildGridGeometry(cellSizeMetres, columnCount, rowCount);
-            ColumnCount = columnCount;
-            RowCount = rowCount;
+            _columnCount = columnCount;
+            _rowCount = rowCount;
             _highestPointMetresByCell = new float?[columnCount, rowCount];
             _isAlwaysBlockedByCell = new bool[columnCount, rowCount];
         }
-
-        public int ColumnCount { get; }
-
-        public int RowCount { get; }
 
         /// <summary>
         /// Notes one measured point of the map: where it lies and how high it is. A cell
@@ -76,10 +74,10 @@ namespace Colony.EditorTools
         /// </summary>
         public bool[,] FindObstacleCells(float buildLevelHeightMetres)
         {
-            bool[,] isObstacleByCell = new bool[ColumnCount, RowCount];
-            for (int column = 0; column < ColumnCount; column++)
+            bool[,] isObstacleByCell = new bool[_columnCount, _rowCount];
+            for (int column = 0; column < _columnCount; column++)
             {
-                for (int row = 0; row < RowCount; row++)
+                for (int row = 0; row < _rowCount; row++)
                 {
                     isObstacleByCell[column, row] = IsObstacle(column, row, buildLevelHeightMetres);
                 }
@@ -103,9 +101,9 @@ namespace Colony.EditorTools
         {
             cell = _geometry.GetCellAt(point);
             return cell.Column >= 0
-                && cell.Column < ColumnCount
+                && cell.Column < _columnCount
                 && cell.Row >= 0
-                && cell.Row < RowCount;
+                && cell.Row < _rowCount;
         }
     }
 }

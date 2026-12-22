@@ -20,15 +20,16 @@ namespace Colony.Tests.EditorTools
         private const float BUILD_LEVEL_HEIGHT_METRES = 3f;
         private const float ABOVE_BUILD_LEVEL_METRES = 5f;
         private const float BELOW_BUILD_LEVEL_METRES = 1f;
-        private const string LIT_SHADER_NAME = "Universal Render Pipeline/Lit";
 
         private static readonly Material[] NO_MATERIALS = new Material[0];
         private static readonly RectInt FIRST_CELL = new RectInt(0, 0, 1, 1);
         private static readonly RectInt LAST_CELL = new RectInt(3, 3, 1, 1);
 
-        // Carries a mesh made around the middle of the first cell into the last cell, and
-        // lifts it from below the build level to above it.
-        private static readonly Vector3 MOVE_TO_LAST_CELL_AND_UP = new Vector3(30f, 4f, 30f);
+        // Carries a mesh made around the middle of the first cell into the last cell.
+        private static readonly Vector3 MOVE_TO_LAST_CELL = new Vector3(30f, 0f, 30f);
+
+        // Lifts a mesh made below the build level to above it, without leaving its cell.
+        private static readonly Vector3 LIFT_ABOVE_BUILD_LEVEL = new Vector3(0f, 4f, 0f);
 
         private readonly TestObjectTracker _tracker = new TestObjectTracker();
 
@@ -38,12 +39,12 @@ namespace Colony.Tests.EditorTools
         [SetUp]
         public void CreateGridAndEmptyMap()
         {
-            _gridSettings = Track(BuildGridSettings.CreateForTests(
+            _gridSettings = _tracker.Track(BuildGridSettings.CreateForTests(
                 CELL_SIZE_METRES,
                 COLUMN_COUNT,
                 ROW_COUNT,
                 BUILD_LEVEL_HEIGHT_METRES));
-            _mapRoot = Track(new GameObject("Test map"));
+            _mapRoot = _tracker.Track(new GameObject("Test map"));
         }
 
         [TearDown]
@@ -96,12 +97,21 @@ namespace Colony.Tests.EditorTools
         }
 
         [Test]
-        public void FindObstacleAreas_MeshMovedInTheScene_MeasuresItWhereItStands()
+        public void FindObstacleAreas_HighMeshMovedSidewaysInTheScene_MeasuresItWhereItStands()
         {
-            GameObject meshObject = AddMeshInFirstCell(BELOW_BUILD_LEVEL_METRES);
-            meshObject.transform.position = MOVE_TO_LAST_CELL_AND_UP;
+            GameObject meshObject = AddMeshInFirstCell(ABOVE_BUILD_LEVEL_METRES);
+            meshObject.transform.position = MOVE_TO_LAST_CELL;
 
             Assert.That(FindObstacleAreas(), Is.EqualTo(new[] { LAST_CELL }));
+        }
+
+        [Test]
+        public void FindObstacleAreas_LowMeshLiftedInTheScene_MeasuresItsHeightWhereItStands()
+        {
+            GameObject meshObject = AddMeshInFirstCell(BELOW_BUILD_LEVEL_METRES);
+            meshObject.transform.position = LIFT_ABOVE_BUILD_LEVEL;
+
+            Assert.That(FindObstacleAreas(), Is.EqualTo(new[] { FIRST_CELL }));
         }
 
         [Test]
@@ -133,7 +143,7 @@ namespace Colony.Tests.EditorTools
         // child object of the map, the way the tiles hang under the map model.
         private GameObject AddMeshInFirstCell(float heightMetres)
         {
-            Mesh mesh = Track(new Mesh());
+            Mesh mesh = _tracker.Track(new Mesh());
             mesh.vertices = new[]
             {
                 new Vector3(-16f, heightMetres, -16f),
@@ -149,14 +159,7 @@ namespace Colony.Tests.EditorTools
 
         private Material CreateMaterial()
         {
-            return Track(new Material(Shader.Find(LIT_SHADER_NAME)));
-        }
-
-        private TObject Track<TObject>(TObject createdObject)
-            where TObject : Object
-        {
-            _tracker.Track(createdObject);
-            return createdObject;
+            return TestMaterials.CreateLit(_tracker);
         }
     }
 }
