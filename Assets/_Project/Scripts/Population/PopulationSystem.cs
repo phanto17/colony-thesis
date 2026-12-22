@@ -44,6 +44,7 @@ namespace Colony.Population
                 throw new ArgumentException("The population settings name no food or no water resource.", nameof(settings));
             }
 
+            RequireValidNumbers(settings);
             _storage = storage ?? throw new ArgumentNullException(nameof(storage));
             _eventBus = eventBus ?? throw new ArgumentNullException(nameof(eventBus));
             _settings = settings;
@@ -93,6 +94,25 @@ namespace Colony.Population
             ColonistCount = state.ColonistCount;
             IsLost = state.IsLost;
             _eventBus.Publish(new ColonistCountChanged(ColonistCount));
+        }
+
+        // The same limits PopulationSettings.Validate reports. A negative share would turn the
+        // food budget negative on the first day, after food had already been taken.
+        private static void RequireValidNumbers(PopulationSettings settings)
+        {
+            bool areValid = settings.StartingColonistCount >= PopulationSettings.MIN_STARTING_COLONISTS
+                && settings.FoodPerColonistPerDay >= PopulationSettings.MIN_UPKEEP_PER_COLONIST
+                && settings.WaterPerColonistPerDay >= PopulationSettings.MIN_UPKEEP_PER_COLONIST
+                && settings.LostAtColonistCount >= PopulationSettings.MIN_LOST_AT_COLONIST_COUNT;
+            if (!areValid)
+            {
+                throw new ArgumentException(
+                    $"The population settings hold a number below its minimum: {settings.StartingColonistCount} " +
+                    $"starting colonists, {settings.FoodPerColonistPerDay} food and " +
+                    $"{settings.WaterPerColonistPerDay} water per colonist per day, lost at " +
+                    $"{settings.LostAtColonistCount} colonists.",
+                    nameof(settings));
+            }
         }
 
         private void RunDailyUpkeep(int dayIndex)

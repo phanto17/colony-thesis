@@ -15,13 +15,16 @@ namespace Colony.Tests.Population
     public sealed class PopulationSystemTests
     {
         private const double TICK_SECONDS = 0.1;
-        private const double DAY_LENGTH_SECONDS = 1.0;
         private const int TICKS_PER_DAY = 10;
+        private const double DAY_LENGTH_SECONDS = TICKS_PER_DAY * TICK_SECONDS;
         private const int STORAGE_CAPACITY = 1000;
         private const int STARTING_COLONISTS = 10;
         private const int FOOD_PER_COLONIST = 1;
         private const int WATER_PER_COLONIST = 1;
         private const int LOST_AT_COLONISTS = 0;
+
+        // 50 food and 50 water feed 10 colonists, at 1 each per day, for five days.
+        private const int DAYS_THE_STOCK_LASTS = 5;
 
         private readonly TestObjectTracker _tracker = new TestObjectTracker();
         private readonly List<ColonistCountChanged> _countMessageList = new List<ColonistCountChanged>();
@@ -71,6 +74,87 @@ namespace Colony.Tests.Population
             Assert.That(
                 () => new PopulationSystem(simulation.Calendar, storage, CreateSettings(), simulation.EventBus),
                 Throws.ArgumentException);
+        }
+
+        [Test]
+        public void Constructor_WithSettingsWithoutAFoodResource_Throws()
+        {
+            Simulation simulation = new Simulation(TICK_SECONDS, DAY_LENGTH_SECONDS);
+            PopulationSettings settings = _tracker.Track(PopulationSettings.CreateForTests(
+                foodResource: null,
+                _water,
+                STARTING_COLONISTS,
+                FOOD_PER_COLONIST,
+                WATER_PER_COLONIST,
+                LOST_AT_COLONISTS));
+
+            Assert.That(
+                () => new PopulationSystem(simulation.Calendar, CreateStorage(simulation), settings, simulation.EventBus),
+                Throws.ArgumentException);
+        }
+
+        [TestCase(0, FOOD_PER_COLONIST, WATER_PER_COLONIST, LOST_AT_COLONISTS)]
+        [TestCase(STARTING_COLONISTS, -1, WATER_PER_COLONIST, LOST_AT_COLONISTS)]
+        [TestCase(STARTING_COLONISTS, FOOD_PER_COLONIST, -1, LOST_AT_COLONISTS)]
+        [TestCase(STARTING_COLONISTS, FOOD_PER_COLONIST, WATER_PER_COLONIST, -1)]
+        public void Constructor_WithANumberBelowItsMinimum_Throws(
+            int startingColonists,
+            int foodPerColonist,
+            int waterPerColonist,
+            int lostAtColonists)
+        {
+            Simulation simulation = new Simulation(TICK_SECONDS, DAY_LENGTH_SECONDS);
+            PopulationSettings settings = _tracker.Track(PopulationSettings.CreateForTests(
+                _food,
+                _water,
+                startingColonists,
+                foodPerColonist,
+                waterPerColonist,
+                lostAtColonists));
+
+            Assert.That(
+                () => new PopulationSystem(simulation.Calendar, CreateStorage(simulation), settings, simulation.EventBus),
+                Throws.ArgumentException);
+        }
+
+        [Test]
+        public void Constructor_WithoutACalendar_Throws()
+        {
+            Simulation simulation = new Simulation(TICK_SECONDS, DAY_LENGTH_SECONDS);
+
+            Assert.That(
+                () => new PopulationSystem(null, CreateStorage(simulation), CreateSettings(), simulation.EventBus),
+                Throws.ArgumentNullException);
+        }
+
+        [Test]
+        public void Constructor_WithoutStorage_Throws()
+        {
+            Simulation simulation = new Simulation(TICK_SECONDS, DAY_LENGTH_SECONDS);
+
+            Assert.That(
+                () => new PopulationSystem(simulation.Calendar, null, CreateSettings(), simulation.EventBus),
+                Throws.ArgumentNullException);
+        }
+
+        [Test]
+        public void Constructor_WithoutSettings_Throws()
+        {
+            Simulation simulation = new Simulation(TICK_SECONDS, DAY_LENGTH_SECONDS);
+
+            Assert.That(
+                () => new PopulationSystem(simulation.Calendar, CreateStorage(simulation), null, simulation.EventBus),
+                Throws.ArgumentNullException);
+        }
+
+        [Test]
+        public void Constructor_WithoutAnEventBus_Throws()
+        {
+            Simulation simulation = new Simulation(TICK_SECONDS, DAY_LENGTH_SECONDS);
+
+            Assert.That(
+                () => new PopulationSystem(simulation.Calendar, CreateStorage(simulation), CreateSettings(), null),
+                Throws.ArgumentNullException);
         }
 
         [Test]
@@ -203,16 +287,36 @@ namespace Colony.Tests.Population
         }
 
         [Test]
-        public void Step_WithEmptyStorage_EveryoneStarvesAndTheColonyIsLost()
+        public void Step_WithEmptyStorage_EveryoneStarves()
         {
             CreateColony(storedFood: 0, storedWater: 0);
 
             _simulation.Step(TICKS_PER_DAY);
 
             Assert.That(_population.ColonistCount, Is.Zero);
+        }
+
+        [Test]
+        public void Step_WithEmptyStorage_TheColonyIsLostOnDayOne()
+        {
+            CreateColony(storedFood: 0, storedWater: 0);
+
+            _simulation.Step(TICKS_PER_DAY);
+
             Assert.That(_population.IsLost, Is.True);
             Assert.That(_lostMessageList, Has.Count.EqualTo(1));
             Assert.That(_lostMessageList[0].DayIndex, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Step_WithStockForFiveDays_ColonySurvivesDayFive()
+        {
+            CreateColony(storedFood: 50, storedWater: 50);
+
+            _simulation.Step(DAYS_THE_STOCK_LASTS * TICKS_PER_DAY);
+
+            Assert.That(_population.ColonistCount, Is.EqualTo(STARTING_COLONISTS));
+            Assert.That(_population.IsLost, Is.False);
         }
 
         [Test]
@@ -220,13 +324,10 @@ namespace Colony.Tests.Population
         {
             CreateColony(storedFood: 50, storedWater: 50);
 
-            _simulation.Step(5 * TICKS_PER_DAY);
-            Assert.That(_population.ColonistCount, Is.EqualTo(STARTING_COLONISTS));
-            Assert.That(_population.IsLost, Is.False);
+            _simulation.Step((DAYS_THE_STOCK_LASTS + 1) * TICKS_PER_DAY);
 
-            _simulation.Step(TICKS_PER_DAY);
             Assert.That(_population.IsLost, Is.True);
-            Assert.That(_lostMessageList[0].DayIndex, Is.EqualTo(6));
+            Assert.That(_lostMessageList[0].DayIndex, Is.EqualTo(DAYS_THE_STOCK_LASTS + 1));
         }
 
         [Test]
@@ -345,6 +446,14 @@ namespace Colony.Tests.Population
                 _storage,
                 CreateSettings(foodPerColonist, waterPerColonist, lostAtColonists),
                 _simulation.EventBus);
+        }
+
+        // Empty storage that holds food and water, for the tests of the constructor's checks.
+        private GlobalStorage CreateStorage(Simulation simulation)
+        {
+            StorageSettings storageSettings = _tracker.Track(StorageSettings.CreateForTests(
+                new[] { new ResourceAmount(_food, STORAGE_CAPACITY), new ResourceAmount(_water, STORAGE_CAPACITY) }));
+            return new GlobalStorage(new[] { _food, _water }, storageSettings, simulation.EventBus);
         }
 
         private PopulationSettings CreateSettings(
