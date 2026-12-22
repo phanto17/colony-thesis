@@ -81,8 +81,10 @@ namespace Colony.Core
         /// </summary>
         public void Restore(long tickCount)
         {
-            Clock.Restore(tickCount);
+            // The calendar refuses everything the clock refuses and more, so it goes first: a
+            // tick count it does not accept leaves the clock untouched as well.
             Calendar.Restore(tickCount);
+            Clock.Restore(tickCount);
         }
 
         /// <summary>

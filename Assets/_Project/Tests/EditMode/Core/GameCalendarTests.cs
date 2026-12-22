@@ -150,5 +150,23 @@ namespace Colony.Tests.Core
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => _calendar.Restore(-1));
         }
+
+        [Test]
+        public void Restore_ToTheLastDayTheCalendarCanCount_SetsThatDay()
+        {
+            long firstTickOfTheLastDay = int.MaxValue * TICKS_PER_DAY;
+
+            _calendar.Restore(firstTickOfTheLastDay);
+
+            Assert.That(_calendar.DayIndex, Is.EqualTo(int.MaxValue));
+        }
+
+        [Test]
+        public void Restore_PastTheLastDayTheCalendarCanCount_Throws()
+        {
+            long firstTickPastTheLastDay = (int.MaxValue + 1L) * TICKS_PER_DAY;
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => _calendar.Restore(firstTickPastTheLastDay));
+        }
     }
 }

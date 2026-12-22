@@ -243,6 +243,15 @@ namespace Colony.Tests.Core
         }
 
         [Test]
+        public void Restore_ToATickPastTheLastDay_ThrowsAndLeavesTheClockUnchanged()
+        {
+            long firstTickPastTheLastDay = (int.MaxValue + 1L) * TICKS_PER_DAY;
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => _simulation.Restore(firstTickPastTheLastDay));
+            Assert.That(_simulation.Clock.TickCount, Is.EqualTo(0));
+        }
+
+        [Test]
         public void AddSystem_WithoutASystem_Throws()
         {
             Assert.Throws<ArgumentNullException>(() => _simulation.AddSystem(null));
