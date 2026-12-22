@@ -24,6 +24,7 @@ namespace Colony.Tests.Persistence
         private const int TICKS_PAST_FIRST_DAY = 30;
         private const int TARGET_IRON = 5;
         private const int TICKS_INTO_MINING_CYCLE = 20;
+        private const int TICKS_LEFT_IN_MINING_CYCLE = SaveTestDefinitions.MINING_CYCLE_TICKS - TICKS_INTO_MINING_CYCLE;
 
         private static readonly GridCell FACTORY_CELL = new GridCell(0, 0);
         private static readonly GridCell SILO_CELL = new GridCell(5, 5);
@@ -167,8 +168,9 @@ namespace Colony.Tests.Persistence
             _saved.Simulation.Step(TICKS_INTO_MINING_CYCLE);
             _target.Saver.Apply(_saved.Saver.Capture());
 
-            _saved.Simulation.Step(SaveTestDefinitions.MINING_CYCLE_TICKS);
-            _target.Simulation.Step(SaveTestDefinitions.MINING_CYCLE_TICKS);
+            // Just to the end of the saved cycle: a drill that started again would deliver nothing yet.
+            _saved.Simulation.Step(TICKS_LEFT_IN_MINING_CYCLE);
+            _target.Simulation.Step(TICKS_LEFT_IN_MINING_CYCLE);
 
             AssertSameStorage(_saved.Storage, _target.Storage);
         }
