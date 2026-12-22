@@ -1,3 +1,5 @@
+using System;
+
 namespace Colony.Building
 {
     /// <summary>
@@ -8,6 +10,17 @@ namespace Colony.Building
     {
         public GroundPoint(float xMetres, float zMetres)
         {
+            // A distance that is not a number would turn into an arbitrary cell further on.
+            if (!float.IsFinite(xMetres))
+            {
+                throw new ArgumentOutOfRangeException(nameof(xMetres), xMetres, "The distance must be a number of metres.");
+            }
+
+            if (!float.IsFinite(zMetres))
+            {
+                throw new ArgumentOutOfRangeException(nameof(zMetres), zMetres, "The distance must be a number of metres.");
+            }
+
             XMetres = xMetres;
             ZMetres = zMetres;
         }
