@@ -115,7 +115,7 @@ Manual check:
 
 **Why is the silo bonus not in the save file?** Because it follows from the buildings, which are already in the save. After loading, the registry places the buildings again, and each silo adds its bonus. One source of truth means the bonus and the buildings cannot drift apart.
 
-**What happens when a resource is full?** `Add` takes as much as fits and returns the rest. Nothing disappears silently: whoever adds knows how much did not fit. A factory never causes an overflow: a finished item waits in its production slot until all its products fit in storage (`GetFreeSpace`), and only then hands them over (decided 2026-12-03, see 10). What a mining drill does with the overflow will be decided with mining.
+**What happens when a resource is full?** `Add` takes as much as fits and returns the rest. Nothing disappears silently: whoever adds knows how much did not fit. A factory never causes an overflow: a finished item waits in its production slot until all its products fit in storage (`GetFreeSpace`), and only then hands them over (decided 2026-12-03, see 10). A mining drill does the same: its finished extraction cycle waits until the whole amount fits (decided 2026-12-22, see 15).
 
 **Why can a construction not take part of the cost?** Because then, if the second resource were short, the colony would lose the first one without getting a building. `TryRemove` checks the whole list before taking anything.
 

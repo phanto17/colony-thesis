@@ -34,6 +34,7 @@ Nazwy klas, plików, folderów i pozycji menu Unity zostają po angielsku, bo ta
 | 12 | [Zapis i wczytywanie gry](12-saving-and-loading.md) | Szybki zapis (F5) i szybkie wczytanie (F9), migawka kolonii, identyfikatory zamiast zasobów Unity, plik JSON z wersją formatu, zapis przez plik tymczasowy, kolejność odtwarzania systemów, wycofanie wczytania, komunikat w HUD |
 | 13 | [Mapa i teren](13-map-and-terrain.md) | Model mapy Marsa w 16 kaflach, niecka i góry ze zmierzonymi rozmiarami, trzy materiały, shader terenu liczony w przestrzeni świata, rzutowanie trójplanarne, tekstury z Poly Haven, przypisywanie materiałów skryptem edytora, duże pliki w Git LFS, atmosfera Marsa: niebo, słońce, mgła odległościowa i wolumetryczna, efekty końcowe, zasięg cieni, polecenie ustawiające i liczby zmienione pod naszą kamerę |
 | 14 | [Przeszkody wyznaczane z mapy](14-obstacles-from-the-map.md) | Polecenie edytora, które mierzy model mapy, reguła komórki z przeszkodą (powyżej poziomu zabudowy albo lód w kraterze), najwyższy punkt w komórce, łączenie komórek w prostokąty, plik ustawień, assembly tylko dla edytora, test porównujący zapisane przeszkody z mapą |
+| 15 | [Wydobycie](15-mining.md) | Cykl wydobycia każdej wiertnicy, tempo w danych złoża, czas w tickach, cała porcja albo czekanie na miejsce w magazynie, pauza bez zasilania, kolejność systemów w ticku, złoża bez końca, stan do zapisu gry |
 
 Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wzywanie kolonistów, pogoda, kopuła, trawa, najazdy, ekspedycje, samouczek).
 
@@ -46,6 +47,7 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wz
 | Bilans energii | Reguła, która w każdym ticku zestawia energię wytwarzaną i zużywaną przez stojące budynki: nadwyżkę wkłada do magazynu, niedobór z niego bierze. W kodzie: `PowerSystem`. |
 | Budżet żywnościowy | Liczba kolonistów, których na początku dnia wykarmi i napoi zapas z magazynu: najmniejsza z trzech liczb (żyjący koloniści, ilu wykarmi żywność, ilu napoi woda). Koloniści spoza budżetu umierają tego dnia. |
 | Commit | Zapisana w gicie migawka zmian razem z opisem, co zmieniono. |
+| Cykl wydobycia | Odliczanie jednej wiertnicy: ile ticków minęło i ile potrzeba do następnej porcji surowca. Gdy cykl się kończy, a cała porcja mieści się w magazynie, porcja trafia do magazynu i cykl zaczyna się od nowa. W kodzie: `MiningCycle`. |
 | Czas nieskalowany | Czas klatki, którego Unity nie mnoży przez własną prędkość czasu. Symulacja dostaje właśnie ten czas, bo ma własną pauzę i prędkość. W kodzie: `Time.unscaledDeltaTime`. |
 | Cząstka energii | Tysięczna część jednostki energii (przy ticku 0,1 s). Bilans energii liczy w cząstkach, żeby ułamki, np. 1,5 jednostki na sekundę z turbiny, nie ginęły przy zaokrąglaniu; do magazynu trafiają tylko całe jednostki. |
 | Dzień w grze | Stała liczba ticków (28 800, czyli 48 minut gry przy normalnej prędkości; wartość do potwierdzenia). Reguły dzienne uruchamiają się, gdy zaczyna się nowy dzień. |
@@ -121,11 +123,12 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wz
 | USS | Plik z wyglądem interfejsu w UI Toolkit: kolory, rozmiary, odstępy. Działa jak CSS na stronach internetowych. |
 | Utrzymanie | Codzienne zużycie żywności i wody przez kolonistów, pobierane z magazynu na początku każdego dnia. W kodzie: upkeep. |
 | UXML | Plik z układem interfejsu w UI Toolkit: jakie elementy są na ekranie i co w czym leży. Działa jak HTML na stronach internetowych. |
-| Wersja formatu | Numer na początku pliku zapisu, który mówi, w jakim układzie plik został zapisany (teraz 2). Gra czyta tylko pliki swojej wersji, a inne odrzuca z wyjaśnieniem. W kodzie: `SaveFile.CURRENT_FORMAT_VERSION`. |
+| Wersja formatu | Numer na początku pliku zapisu, który mówi, w jakim układzie plik został zapisany (teraz 3). Gra czyta tylko pliki swojej wersji, a inne odrzuca z wyjaśnieniem. W kodzie: `SaveFile.CURRENT_FORMAT_VERSION`. |
 | Wiertnica | Budynek, który wydobywa surowiec ze złoża, na którym stoi (GDD, rozdział 3). W GDD: Mining Drill. |
 | Wierzchołek | Narożnik trójkąta w modelu 3D. Narzędzie do przeszkód mierzy mapę po jej wierzchołkach. W kodzie: vertex. |
 | Wschód i zachód słońca | Godziny, między którymi panele słoneczne produkują energię (wartości zastępcze 6:00 i 18:00). Ustawione w `EnergySettings.asset`. |
 | Wycofanie wczytania | Przywrócenie kolonii sprzed wczytania, gdy któryś system odrzuci swoją część zapisu. Dzięki temu wczytanie udaje się w całości albo niczego nie zmienia. W kodzie: `ColonySaver.Apply`. |
+| Wydobycie | Reguła, według której wiertnice stojące na złożach co pewien czas dodają do magazynu surowiec swojego złoża (złoże żelaza: 1 żelazo co 5 sekund, wartość zastępcza). Bez zasilania staje. W kodzie: mining, `MiningSystem`. |
 | Załoga | Liczba kolonistów, których trzeba przydzielić do budynku, żeby działał (GDD, rozdział 6). W kodzie: crew, `CrewRequired`. |
 | Zapas startowy | Surowce, które magazyn dostaje na początku nowej gry, np. 100 żelaza. Przy wczytaniu zapisu nie są dodawane. W kodzie: starting stock. |
 | Zasięg cieni | Odległość od kamery, do której URP rysuje cienie. U nas 500 m. W Unity: shadow distance, ustawiany w pliku `PC_RPAsset.asset`. |
@@ -134,5 +137,5 @@ Kolejne dokumenty powstają razem z kolejnymi systemami (budynki mieszkalne i wz
 | Zbudowana gra | Gra spakowana przez Unity do osobnego programu, który działa bez edytora, u nas `colony-thesis.exe` dla Windows. Trafia do niej tylko to, do czego odwołują się sceny gry (oraz to, co Unity dołącza zawsze), a części dostępne wyłącznie w edytorze w niej nie działają. W Unity: build albo player. |
 | Zdarzenie | Komunikat wysyłany przez jedną część gry („aktywowano kopułę”), na który mogą zareagować inne części. |
 | Zlecenie | Polecenie gracza dla fabryki: przepis i liczba sztuk, np. 3 × stal. Wejścia każdej sztuki są pobierane dopiero wtedy, gdy ta sztuka się zaczyna. W kodzie: order, `ProductionOrder`. |
-| Złoże | Miejsce na mapie z jednym surowcem, np. złoże żelaza. Wiertnica postawiona na złożu wydobywa ten surowiec. Plik danych złoża opisuje rodzaj złoża, a nie jedno miejsce. W kodzie: deposit, `DepositDefinition`. |
+| Złoże | Miejsce na mapie z jednym surowcem, np. złoże żelaza. Wiertnica postawiona na złożu wydobywa ten surowiec w tempie zapisanym w danych złoża (zob. 15). Plik danych złoża opisuje rodzaj złoża, a nie jedno miejsce. W kodzie: deposit, `DepositDefinition`. |
 | Źródło energii | To, od czego zależy produkcja energii budynku: stała (`Steady`), tylko w dzień (`Solar`) albo według siły wiatru (`Wind`). W kodzie: `EnergySource`. |

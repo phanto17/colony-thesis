@@ -115,7 +115,7 @@ Sprawdzenie ręczne:
 
 **Dlaczego premii silosów nie ma w zapisie gry?** Bo wynika z budynków, które już są w zapisie. Po wczytaniu rejestr stawia budynki od nowa, a każdy silos dodaje swoją premię. Jedno źródło prawdy oznacza, że premia i budynki nie mogą się rozjechać.
 
-**Co się dzieje, gdy surowiec jest pełny?** `Add` przyjmuje tyle, ile się zmieści, i zwraca resztę. Nic nie znika po cichu: ten, kto dodaje, wie, ile się nie zmieściło. Fabryka nie dopuszcza do nadmiaru: gotowy przedmiot czeka w swoim miejscu produkcji, aż w magazynie zmieszczą się wszystkie jego wyroby (`GetFreeSpace`), i dopiero wtedy je oddaje (decyzja z 2026-12-03, zob. 10). Co zrobi z nadmiarem wiertnica, zdecydujemy przy wydobyciu.
+**Co się dzieje, gdy surowiec jest pełny?** `Add` przyjmuje tyle, ile się zmieści, i zwraca resztę. Nic nie znika po cichu: ten, kto dodaje, wie, ile się nie zmieściło. Fabryka nie dopuszcza do nadmiaru: gotowy przedmiot czeka w swoim miejscu produkcji, aż w magazynie zmieszczą się wszystkie jego wyroby (`GetFreeSpace`), i dopiero wtedy je oddaje (decyzja z 2026-12-03, zob. 10). Wiertnica robi tak samo: skończony cykl wydobycia czeka, aż zmieści się cała porcja (decyzja z 2026-12-22, zob. 15).
 
 **Dlaczego budowa nie może zabrać części kosztu?** Bo wtedy przy braku drugiego surowca kolonia straciłaby pierwszy bez budynku. `TryRemove` sprawdza całą listę, zanim cokolwiek zabierze.
 

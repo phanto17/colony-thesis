@@ -6,7 +6,7 @@
 
 ## Why we need it
 
-The factory is the heart of the economy (GDD, section 9): mining drills extract resources, and the factory turns them into construction materials, components and Tools. Without it the player would only have what they dig up and could not build the more expensive buildings (e.g. the wind turbine, which needs steel).
+The factory is the heart of the economy (GDD, section 9): mining drills extract resources (see 15), and the factory turns them into construction materials, components and Tools. Without it the player would only have what they dig up and could not build the more expensive buildings (e.g. the wind turbine, which needs steel).
 
 The GDD describes what the player does: pick a recipe, set the number of items and add the order to the queue. Every item needs resources and time. A level 1 factory makes one item at a time, a level 2 factory two. So we need a rule that:
 
@@ -27,7 +27,7 @@ The GDD describes what the player does: pick a recipe, set the number of items a
 5. **Time in ticks.** A recipe has a duration in seconds (e.g. 10 s). The queue turns it into ticks when the item starts: 10 s with 0.1 s ticks is 100 ticks. The duration is rounded to the nearest tick, and a very short recipe takes at least 1 tick. Example: an order is added between ticks; on the first tick the item starts (Iron drops by 2), and on the hundredth tick the steel arrives in storage.
 6. **Missing resources.** When storage does not hold the inputs of the first order, the slot stays free and nothing is taken. The queue then notes that it is **waiting for materials**, and the factory panel shows it. Later orders do not jump ahead of the first one: the queue goes strictly in order. When the resources arrive, the item starts on the next tick.
 7. **Full storage.** When the finished outputs do not fit in storage, the item waits in its slot ("storage full") and nothing is lost. The slot is taken meanwhile. When space frees up in storage, the item goes in and the slot starts the next one. This answers the open question from storage, "what does production do with overflow" (decided 3 December 2026).
-8. **No power.** Every tick the production system asks the energy balance (see 09) whether the colony has power. If not, no queue moves: progress does not change, nothing starts and nothing is delivered. Progress is not lost; when power returns, the item carries on. The production system is added to the simulation after the energy balance, so the tick in which energy runs out already stops production.
+8. **No power.** Every tick the production system asks the energy balance (see 09) whether the colony has power. If not, no queue moves: progress does not change, nothing starts and nothing is delivered. Progress is not lost; when power returns, the item carries on. The production system is added to the simulation after the energy balance and after mining (see 15), so the tick in which energy runs out already stops production.
 9. **Several factories.** Queues run in the order the factories were placed. When the resources are enough for only one item, the factory placed first gets them.
 10. **Cancelling an order.** The player can cancel an order in the queue. The items not started yet disappear. An item already in a production slot is finished. There is nothing to give back, because items not started have taken nothing.
 11. **Removing a factory.** When the player removes a factory, it goes together with its queue. The resources in items that were being made are lost, following the rule "nothing comes back on removal" (see 05).
@@ -88,7 +88,7 @@ The panel only calls the queue's public methods (`AddOrder`, `CancelOrder`) and 
 - `Assets/_Project/Scripts/Data/BuildingDefinition.cs`, `BuildingDefinitionCheck.cs`: the number of production slots at each level and its check.
 - `Assets/_Project/Scripts/Building/`: `PlacedBuilding` (level and queue), `PlacedBuildingState`, `BuildingRegistry`.
 - `Assets/_Project/Scripts/UI/FactoryPanelView.cs`, `FactoryPanelText.cs`; `Assets/_Project/UI/FactoryPanel.uxml`, `FactoryPanel.uss`: the factory panel.
-- `Assets/_Project/Scripts/Game/BuildingPlacementController.cs`: the click on a factory; `GameBootstrap.cs`: creates the production system after the energy balance.
+- `Assets/_Project/Scripts/Game/BuildingPlacementController.cs`: the click on a factory; `GameBootstrap.cs`: creates the production system after the energy balance and the mining system.
 - `Assets/_Project/Data/Buildings/Factory.asset`: the factory's number of production slots.
 - `Main.unity`: the `Factory Panel` object (UI Document and `FactoryPanelView`), assigned to `Game Bootstrap`.
 - `Assets/_Project/Tests/EditMode/Economy/ProductionQueueTests.cs`, `ProductionSystemTests.cs`, `ProductionTestColony.cs`; `Assets/_Project/Tests/EditMode/Building/BuildingRegistryProductionTests.cs`; `Assets/_Project/Tests/EditMode/Data/GameDatabaseBuildingRulesTests.cs`; `Assets/_Project/Tests/EditMode/UI/FactoryPanelTextTests.cs`: tests.

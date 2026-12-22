@@ -32,6 +32,7 @@ Each document answers the same questions, in this order:
 | 12 | [Saving and loading](12-saving-and-loading.md) | Quick save (F5) and quick load (F9), the colony snapshot, ids instead of Unity assets, a JSON file with a format version, writing through a temporary file, the order in which systems are restored, load rollback, the message in the HUD |
 | 13 | [Map and terrain](13-map-and-terrain.md) | The Mars map model in 16 tiles, the basin and the mountains with their measured sizes, three materials, the terrain shader computed in world space, triplanar projection, textures from Poly Haven, assigning materials with an Editor script, large files in Git LFS, the Mars atmosphere: sky, sun, distance fog and volumetric fog, post-processing, shadow distance, the setup command and the numbers changed for our camera |
 | 14 | [Obstacles from the map](14-obstacles-from-the-map.md) | The Editor command that measures the map model, the rule for an obstacle cell (above the build level, or crater ice), highest point per cell, joining cells into rectangles, the settings file, the Editor-only assembly, the test that compares the stored obstacles with the map |
+| 15 | [Mining](15-mining.md) | Each drill's extraction cycle, the rate in the deposit's data, time in ticks, the whole amount or waiting for room in storage, the pause without power, the order of systems in a tick, endless deposits, state for a saved game |
 
 New documents are added as systems are built (residential buildings and summoning colonists, weather, dome, grass, raids, expeditions, tutorial).
 
@@ -54,7 +55,7 @@ New documents are added as systems are built (residential buildings and summonin
 | Commit | A saved snapshot of changes in git, with a message describing them. |
 | Crew | The number of colonists that must be assigned to a building for it to work (GDD, section 6). In code: `CrewRequired`. |
 | Damping | Smoothing of the camera's movement: instead of jumping to a new place, the camera reaches it smoothly within a fraction of a second. |
-| Deposit | A place on the map with one resource, e.g. an iron deposit. A mining drill placed on it extracts that resource. A deposit data file describes a kind of deposit, not one place. In code: `DepositDefinition`. |
+| Deposit | A place on the map with one resource, e.g. an iron deposit. A mining drill placed on it extracts that resource at the rate written in the deposit's data (see 15). A deposit data file describes a kind of deposit, not one place. In code: `DepositDefinition`. |
 | Distance fog | Fog that mixes a point's colour with the colour of dust, the more strongly the farther the point lies from the camera. Ours starts 500 m from the camera and is full at 1800 m. It is set in **Window > Rendering > Lighting > Environment**. |
 | Dome | The electromagnetic protective dome over the centre of the colony, produced by the Command Center (GDD, section 4). Most buildings must stand under it; the `PlaceableOutsideDome` field of a building's data says so. |
 | Edit Mode test | An automated test that runs inside the Unity Editor without pressing Play. |
@@ -65,11 +66,12 @@ New documents are added as systems are built (residential buildings and summonin
 | Energy piece | A thousandth of an energy unit (with 0.1 s ticks). The energy balance counts in pieces so that fractions, e.g. 1.5 units per second from a turbine, are not lost to rounding; only whole units go into storage. |
 | Energy source | What a building's energy production depends on: constant (`Steady`), daytime only (`Solar`) or the wind strength (`Wind`). In code: `EnergySource`. |
 | Event | A message one part of the game sends ("the dome was activated") that other parts can react to. |
+| Extraction cycle | One drill's countdown: how many ticks have passed and how many are needed for the next amount of resource. When the cycle ends and the whole amount fits in storage, the amount goes into storage and the cycle starts again. In code: `MiningCycle`. |
 | Factory panel | The window on the right of the screen that opens when the player clicks a factory: picking a recipe and a number of items, adding and cancelling orders, the progress of the production slots. In code: `FactoryPanelView`. |
 | Focus point | An invisible point on the build level that the camera looks at. The player moves it with W, A, S, D, and the camera follows it. Q and E move the camera left and right along a circle around it. In the scene: the `Camera Focus` object. |
 | Food budget | The number of colonists that the stock in storage can feed and serve water to at the start of a day: the smallest of three numbers (colonists alive, how many the food can feed, how many the water can serve). Colonists outside the budget die that day. |
 | Footprint | The rectangle of grid cells a building covers, for example 2 × 2. |
-| Format version | A number at the start of the save file that says which layout the file was written in (now 2). The game reads only files of its own version and rejects others with an explanation. In code: `SaveFile.CURRENT_FORMAT_VERSION`. |
+| Format version | A number at the start of the save file that says which layout the file was written in (now 3). The game reads only files of its own version and rejects others with an explanation. In code: `SaveFile.CURRENT_FORMAT_VERSION`. |
 | Frame | One picture drawn on the screen. Frames take a varying amount of time; ticks do not. |
 | Game database | One data file listing every resource, deposit, recipe and building in the game. Before the game starts, it checks that the data is complete and consistent. In code: `GameDatabase`. |
 | Game hour | One twenty-fourth of an in-game day. It exists only on the screen (the clock in the HUD); the game rules count ticks. With the current day length it lasts 2 minutes of real time. |
@@ -86,6 +88,7 @@ New documents are added as systems are built (residential buildings and summonin
 | Map tile | One of the 16 parts the map model is cut into (about 307 × 307 m). Unity skips tiles the camera cannot see when drawing. In the scene: the objects `TILE_r0_c0` to `TILE_r3_c3`. |
 | Material | A Unity asset that says how to draw a surface: with which shader, which textures and which settings. |
 | Mesh | A surface of a 3D model, built from triangles. The map consists of 83 meshes. |
+| Mining | The rule by which drills standing on deposits add their deposit's resource to storage every so often (iron deposit: 1 Iron every 5 seconds, a placeholder). It stops without power. In code: `MiningSystem`. |
 | Mining drill | A building that extracts a resource from the deposit it stands on (GDD, section 3). |
 | Normal map | An image that stores, instead of colour, the direction each point of a surface faces. Light worked out from it shows small bumps without extra triangles. |
 | Obstacle | Grid cells no building may stand on, for example a rock. A cell is an obstacle when the ground or a rock in it rises above the build level, or when it lies under crater ice. Obstacles are stored in the map layout; the game draws no marker for them, because the rocks and craters themselves are visible. |

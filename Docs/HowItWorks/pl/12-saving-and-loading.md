@@ -17,7 +17,7 @@ Od zadania T03 każdy system umie skopiować swój stan i go odtworzyć (stan do
 
 ## Jak to działa
 
-1. **Migawka kolonii.** `ColonySaver.Capture()` prosi każdy system o jego stan do zapisu gry i składa je w jedną migawkę kolonii (`ColonySnapshot`): liczbę ticków od startu gry (z niej wynika dzień i godzina, zob. 03), zawartość magazynu, listę budynków z poziomami i kolejkami produkcji, stan zasilania oraz liczbę kolonistów i to, czy kolonia przegrała. Migawka trzyma obiekty gry, np. plik danych budynku, a nie tekst.
+1. **Migawka kolonii.** `ColonySaver.Capture()` prosi każdy system o jego stan do zapisu gry i składa je w jedną migawkę kolonii (`ColonySnapshot`): liczbę ticków od startu gry (z niej wynika dzień i godzina, zob. 03), zawartość magazynu, listę budynków z poziomami, kolejkami produkcji i cyklami wydobycia, stan zasilania oraz liczbę kolonistów i to, czy kolonia przegrała. Migawka trzyma obiekty gry, np. plik danych budynku, a nie tekst.
 2. **Identyfikatory zamiast odwołań.** W grze budynek wskazuje swój plik danych (zasób Unity). Takiego wskazania nie da się zapisać w zwykłym pliku tekstowym poza Unity. Dlatego `SaveFileConverter` zamienia każdy surowiec, budynek i przepis na jego identyfikator (zob. 06), np. `silo` albo `steel`. Przy wczytaniu robi odwrotnie: szuka identyfikatora w bazie danych gry. Nieznany identyfikator, np. budynek usunięty z gry po zapisaniu, to błąd z dokładnym miejscem, np. „Saved building 3: unknown building 'x'”.
 3. **Tekst JSON.** Zamieniona migawka (`SaveFile`) jest zapisywana jako tekst w formacie JSON przez `JsonUtility`, narzędzie wbudowane w Unity. Zamiana danych na tekst i z powrotem to serializacja. Tekst jest wcięty, więc każdy w zespole może otworzyć plik i przeczytać, co zapisano. Fragment z jednym silosem:
 
@@ -32,13 +32,18 @@ Od zadania T03 każdy system umie skopiować swój stan i go odtworzyć (stan do
            "_production": {
                "_orderArray": [],
                "_slotArray": []
+           },
+           "_hasMining": false,
+           "_mining": {
+               "_ticksDone": 0,
+               "_ticksNeeded": 0
            }
        }
    ],
    ```
 
-4. **Wersja formatu.** Na początku pliku jest numer wersji formatu (`_formatVersion`, teraz 2). Gra czyta tylko pliki tej wersji. Plik pusty, niebędący JSON-em albo z innym numerem jest odrzucany z wyjaśnieniem, np. „The save file has format version 1; this game reads version 2”. Numer podnosimy zawsze, gdy stare pliki zostałyby źle odczytane. Dzieje się tak, gdy zmienia się układ pliku, ale też wtedy, gdy te same liczby zaczynają znaczyć coś innego. Wersja 2 pojawiła się 2026-12-07 razem z dopasowaniem siatki do mapy (zob. 05): numer komórki ze starej siatki 100 × 100 wskazuje na siatce 48 × 48 inne miejsce albo żadne.
-5. **Ograniczenia `JsonUtility`.** To narzędzie nie umie zapisać „braku obiektu” ani „braku tekstu”. Dlatego budynek bez kolejki produkcji ma w pliku znacznik `_hasProduction: false`, a wolne miejsce produkcji ma pusty identyfikator przepisu. Klasy pliku same zamieniają to z powrotem na „brak kolejki” i „wolne miejsce”, więc reszta kodu tego nie widzi.
+4. **Wersja formatu.** Na początku pliku jest numer wersji formatu (`_formatVersion`, teraz 3). Gra czyta tylko pliki tej wersji. Plik pusty, niebędący JSON-em albo z innym numerem jest odrzucany z wyjaśnieniem, np. „The save file has format version 2; this game reads version 3”. Numer podnosimy zawsze, gdy stare pliki zostałyby źle odczytane. Dzieje się tak, gdy zmienia się układ pliku, ale też wtedy, gdy te same liczby zaczynają znaczyć coś innego. Wersja 2 pojawiła się 2026-12-07 razem z dopasowaniem siatki do mapy (zob. 05): numer komórki ze starej siatki 100 × 100 wskazuje na siatce 48 × 48 inne miejsce albo żadne. Wersja 3 pojawiła się 2026-12-22 razem z wydobyciem (zob. 15): wiertnica ma teraz w pliku swój cykl wydobycia, a w starszych plikach go nie ma.
+5. **Ograniczenia `JsonUtility`.** To narzędzie nie umie zapisać „braku obiektu” ani „braku tekstu”. Dlatego budynek bez kolejki produkcji ma w pliku znacznik `_hasProduction: false`, budynek bez cyklu wydobycia znacznik `_hasMining: false`, a wolne miejsce produkcji ma pusty identyfikator przepisu. Klasy pliku same zamieniają to z powrotem na „brak kolejki” i „wolne miejsce”, więc reszta kodu tego nie widzi.
 6. **Zapis na dysk bez ryzyka.** `SaveFileStore` najpierw zapisuje nowy tekst do pliku tymczasowego obok (`colony-save.json.tmp`), a dopiero potem jednym krokiem podmienia nim stary plik. Gdyby gra przerwała się w trakcie pisania, stary zapis zostaje cały. Plik leży w folderze danych gry (`Application.persistentDataPath`); na Windowsie to `%USERPROFILE%\AppData\LocalLow\DefaultCompany\colony-thesis\colony-save.json`.
 7. **Wczytanie: najpierw sprawdzenie pliku.** F9 czyta tekst z dysku, sprawdza wersję, sprawdza, czy są wszystkie części (czas, magazyn, budynki, zasilanie, koloniści), i zamienia identyfikatory z powrotem na obiekty gry. Każdy błąd na tym etapie kończy wczytanie, zanim cokolwiek w grze się zmieni.
 8. **Wczytanie: kolejność systemów.** `ColonySaver.Apply(migawka)` odtwarza systemy w stałej kolejności: najpierw czas (`Simulation.Restore`, bez wywołania zdarzeń dnia, zob. 03), potem budynki, potem magazyn, zasilanie i kolonistów. Budynki idą przed magazynem i zasilaniem, bo ich zamiana zmienia pojemność magazynu (silosy, zob. 07) i sumy produkcji i zużycia energii (zob. 09). Zapisane ilości i stan zasilania kładziemy na kolonię, którą tworzą już wczytane budynki.
@@ -52,7 +57,7 @@ Od zadania T03 każdy system umie skopiować swój stan i go odtworzyć (stan do
 | --- | --- |
 | Liczba ticków od startu gry | Dzień i godzina, bo wynikają z liczby ticków. |
 | Zawartość magazynu (identyfikator surowca i ilość) | Pojemność magazynu i premie silosów, bo wynikają z danych i postawionych budynków. |
-| Budynki: identyfikator, komórka narożnika, poziom, kolejka produkcji (zlecenia i miejsca z postępem w tickach) | Zajęte komórki, bo wynikają z obrysu budynku. Przeszkody i złoża, bo pochodzą z układu mapy w danych (zob. 05). |
+| Budynki: identyfikator, komórka narożnika, poziom, kolejka produkcji (zlecenia i miejsca z postępem w tickach), cykl wydobycia wiertnicy (ticki zrobione i potrzebne) | Zajęte komórki, bo wynikają z obrysu budynku. Przeszkody i złoża, bo pochodzą z układu mapy w danych (zob. 05). |
 | Zasilanie: czy kolonia je ma i reszta cząstek energii | Sumy produkcji i zużycia energii, bo wracają razem z budynkami. |
 | Koloniści: liczba i to, czy kolonia przegrała | Ustawienia populacji (porcje, liczba startowa), bo są w danych. |
 | Numer wersji formatu | Pauza i prędkość gry (decyzja z T00b). Położenie kamery. |
@@ -99,11 +104,11 @@ Wszystkie są w `Colony.Persistence`, chyba że napisano inaczej.
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), 57 dla tego dokumentu (796 w całym projekcie). Testy budują kolonię z małych danych testowych: pięć surowców, przepis na stal, fabrykę 2 × 2, silos i dom.
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 64 dla tego dokumentu (873 w całym projekcie). Testy budują kolonię z małych danych testowych: pięć surowców, przepis na stal, fabrykę 2 × 2, silos, dom oraz złoże żelaza z wiertnicą 2 × 2.
 
-- `SaveFileConverterTests` (18): migawka zamieniona na plik i z powrotem zachowuje liczbę ticków, ilości w magazynie, budynki z komórkami i poziomami, zlecenia, zajęte i wolne miejsce produkcji, zasilanie i kolonistów; budynek bez kolejki nadal jej nie ma; nieznany surowiec, budynek, przepis w zleceniu i przepis w miejscu są odrzucane z nazwą i miejscem błędu; ujemna liczba ticków, brak budynków, brak kolonistów i pusty wpis budynku są odrzucane; baza danych z powtórzonym identyfikatorem, brak bazy i brak migawki dają błąd.
-- `SaveFileJsonTests` (12): przez tekst JSON przechodzą czas, zasilanie, koloniści, magazyn, budynki i kolejka; budynek bez kolejki i wolne miejsce produkcji przetrwają, choć `JsonUtility` nie zapisuje „braku”; brak tekstu (trzy przypadki), tekst niebędący JSON-em, pusty obiekt `{}` i inna wersja formatu są odrzucane, a komunikat podaje obie wersje; plik w wersji 1, sprzed dopasowania siatki do mapy, też jest odrzucany.
-- `ColonySaverTests` (14): migawka działającej kolonii (fabryka ze zleceniem 10 stali, silos i dom, dzień i 30 ticków) wczytana do innej kolonii przywraca liczbę ticków i dzień, magazyn, budynki w miejsce starych, premię silosu, kolejkę fabryki, zasilanie i kolonistów; obie kolonie po kolejnym dniu mają te same ilości; cała droga przez tekst JSON daje tę samą kolonię; przegrana kolonia zostaje przegrana; nachodzące budynki i ujemna liczba kolonistów są odrzucane, a kolonia wraca do stanu sprzed wczytania (czas, budynki, magazyn, pojemność, koloniści); brak migawki i brak symulacji dają błąd.
+- `SaveFileConverterTests` (20): migawka zamieniona na plik i z powrotem zachowuje liczbę ticków, ilości w magazynie, budynki z komórkami i poziomami, zlecenia, zajęte i wolne miejsce produkcji, zasilanie i kolonistów; budynek bez kolejki nadal jej nie ma; postęp cyklu wydobycia wiertnicy wraca, a budynek bez złoża nadal nie ma cyklu; nieznany surowiec, budynek, przepis w zleceniu i przepis w miejscu są odrzucane z nazwą i miejscem błędu; ujemna liczba ticków, brak budynków, brak kolonistów i pusty wpis budynku są odrzucane; baza danych z powtórzonym identyfikatorem, brak bazy i brak migawki dają błąd.
+- `SaveFileJsonTests` (15): przez tekst JSON przechodzą czas, zasilanie, koloniści, magazyn, budynki, kolejka i cykl wydobycia; budynek bez kolejki, budynek bez cyklu wydobycia i wolne miejsce produkcji przetrwają, choć `JsonUtility` nie zapisuje „braku”; brak tekstu (trzy przypadki), tekst niebędący JSON-em, pusty obiekt `{}` i inna wersja formatu są odrzucane, a komunikat podaje obie wersje; pliki w wersji 1, sprzed dopasowania siatki do mapy, i w wersji 2, sprzed wydobycia, też są odrzucane.
+- `ColonySaverTests` (16): migawka działającej kolonii (fabryka ze zleceniem 10 stali, silos i dom, dzień i 30 ticków) wczytana do innej kolonii przywraca liczbę ticków i dzień, magazyn, budynki w miejsce starych, premię silosu, kolejkę fabryki, zasilanie i kolonistów; wiertnica postawiona przed zapisem wraca z tym samym postępem cyklu, a potem obie kolonie wydobywają tyle samo; obie kolonie po kolejnym dniu mają te same ilości; cała droga przez tekst JSON daje tę samą kolonię; przegrana kolonia zostaje przegrana; nachodzące budynki i ujemna liczba kolonistów są odrzucane, a kolonia wraca do stanu sprzed wczytania (czas, budynki, magazyn, pojemność, koloniści); brak migawki i brak symulacji dają błąd.
 - `SaveFileStoreTests` (9): zapisany tekst wraca przy odczycie; nowy zapis podmienia stary; brakujący folder jest tworzony; po dwóch zapisach w folderze jest tylko plik zapisu, bez pliku tymczasowego; brak pliku daje błąd ze ścieżką; brak tekstu i brak ścieżki (trzy przypadki) dają błąd.
 - `HudTextTests` (4 dla tego dokumentu): „Could not save: …” i „Could not load: …” z powodem; brak powodu daje błąd.
 
@@ -114,7 +119,7 @@ Sprawdzenie ręczne:
 3. Usuń jeden budynek prawym przyciskiem i postaw inny w innym miejscu. Ilości w HUD się zmieniają.
 4. Wciśnij F9. Pojawia się „Game loaded”, budynki i ilości są takie jak w kroku 2, a dzień i godzina cofają się do chwili zapisu.
 5. Otwórz plik `%USERPROFILE%\AppData\LocalLow\DefaultCompany\colony-thesis\colony-save.json` w Notatniku. Znajdziesz w nim identyfikatory postawionych budynków i ich komórki.
-6. Wyjdź z Play. W pliku zmień `"_formatVersion": 2` na `1` i zapisz. Wciśnij Play i F9: HUD pokazuje „Could not load: The save file has format version 1; this game reads version 2.”, a gra działa dalej. Przywróć `2`.
+6. Wyjdź z Play. W pliku zmień `"_formatVersion": 3` na `2` i zapisz. Wciśnij Play i F9: HUD pokazuje „Could not load: The save file has format version 2; this game reads version 3.”, a gra działa dalej. Przywróć `3`.
 7. Zmień w pliku identyfikator jednego budynku na `xyz`. W Play wciśnij F9: HUD pokazuje „unknown building 'xyz'”, a kolonia się nie zmienia. Usuń plik, żeby zacząć od czystej gry.
 8. Przeczytaj test `Apply_NegativeColonistCount_ThrowsSaveFileExceptionAndPutsBackEarlierParts` w `ColonySaverTests.cs`: pokazuje wycofanie wczytania, gdy błąd wychodzi dopiero przy ostatnim systemie.
 
@@ -124,7 +129,7 @@ Sprawdzenie ręczne:
 
 **Co się stanie, gdy w nowej wersji gry usuniemy budynek, który jest w czyimś zapisie?** Wczytanie zgłosi „unknown building” z numerem budynku w pliku i niczego nie zmieni. Gra nie zgaduje, co zrobić z nieznanym budynkiem.
 
-**Po co numer wersji formatu?** Żeby gra rozpoznała plik zapisany w innym układzie i odrzuciła go z jasnym komunikatem, zamiast źle go odczytać. Zmiana nazwy pola w klasach pliku wymaga podniesienia tego numeru. Tak samo zmiana znaczenia zapisanych liczb: po dopasowaniu siatki do mapy numer wzrósł z 1 do 2, bo komórki w starych plikach wskazywały inne miejsca.
+**Po co numer wersji formatu?** Żeby gra rozpoznała plik zapisany w innym układzie i odrzuciła go z jasnym komunikatem, zamiast źle go odczytać. Zmiana nazwy pola w klasach pliku wymaga podniesienia tego numeru. Tak samo zmiana znaczenia zapisanych liczb: po dopasowaniu siatki do mapy numer wzrósł z 1 do 2, bo komórki w starych plikach wskazywały inne miejsca. Z 2 do 3 wzrósł razem z wydobyciem, bo wiertnice w starych plikach nie mają cyklu wydobycia.
 
 **Co się dzieje z zapisami sprzed dopasowania siatki do mapy?** Gra odrzuca je z komunikatem o wersji i działa dalej. Nie przeliczamy ich, bo budynki ze starej siatki mogłyby trafić pod góry albo poza nową siatkę (decyzja z 2026-12-07).
 

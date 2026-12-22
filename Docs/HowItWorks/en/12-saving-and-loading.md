@@ -17,7 +17,7 @@ Since task T03 every system can copy its state and put it back (state for a save
 
 ## How it works
 
-1. **Colony snapshot.** `ColonySaver.Capture()` asks every system for its state for a saved game and puts them together into one colony snapshot (`ColonySnapshot`): the number of ticks since the game started (the day and hour follow from it, see 03), the contents of storage, the list of buildings with their levels and production queues, the power state, and the number of colonists and whether the colony is lost. The snapshot holds game objects, e.g. a building's data file, not text.
+1. **Colony snapshot.** `ColonySaver.Capture()` asks every system for its state for a saved game and puts them together into one colony snapshot (`ColonySnapshot`): the number of ticks since the game started (the day and hour follow from it, see 03), the contents of storage, the list of buildings with their levels, production queues and extraction cycles, the power state, and the number of colonists and whether the colony is lost. The snapshot holds game objects, e.g. a building's data file, not text.
 2. **Ids instead of references.** In the game, a building points to its data file (a Unity asset). Such a pointer cannot be written into a plain text file outside Unity. So `SaveFileConverter` turns every resource, building and recipe into its id (see 06), e.g. `silo` or `steel`. On loading it does the reverse: it looks the id up in the game database. An unknown id, e.g. a building removed from the game after saving, is an error with the exact place, e.g. "Saved building 3: unknown building 'x'".
 3. **JSON text.** The converted snapshot (`SaveFile`) is written as text in the JSON format by `JsonUtility`, a tool built into Unity. Turning data into text and back is serialization. The text is indented, so anyone on the team can open the file and read what was saved. A fragment with one silo:
 
@@ -32,13 +32,18 @@ Since task T03 every system can copy its state and put it back (state for a save
            "_production": {
                "_orderArray": [],
                "_slotArray": []
+           },
+           "_hasMining": false,
+           "_mining": {
+               "_ticksDone": 0,
+               "_ticksNeeded": 0
            }
        }
    ],
    ```
 
-4. **Format version.** At the start of the file is the format version number (`_formatVersion`, now 2). The game reads only files of this version. A file that is empty, is not JSON or has another number is rejected with an explanation, e.g. "The save file has format version 1; this game reads version 2". We raise the number whenever old files would be read wrong. That happens when the layout of the file changes, and also when the same numbers start to mean something else. Version 2 came on 2026-12-07 with the grid fitted to the map (see 05): a cell number from the old 100 × 100 grid points at a different place on the 48 × 48 grid, or at no place at all.
-5. **Limits of `JsonUtility`.** This tool cannot write "no object" or "no text". So a building without a production queue has the flag `_hasProduction: false` in the file, and an idle production slot has an empty recipe id. The file classes turn this back into "no queue" and "idle slot" themselves, so the rest of the code never sees it.
+4. **Format version.** At the start of the file is the format version number (`_formatVersion`, now 3). The game reads only files of this version. A file that is empty, is not JSON or has another number is rejected with an explanation, e.g. "The save file has format version 2; this game reads version 3". We raise the number whenever old files would be read wrong. That happens when the layout of the file changes, and also when the same numbers start to mean something else. Version 2 came on 2026-12-07 with the grid fitted to the map (see 05): a cell number from the old 100 × 100 grid points at a different place on the 48 × 48 grid, or at no place at all. Version 3 came on 2026-12-22 with mining (see 15): a drill now has its extraction cycle in the file, and older files do not have it.
+5. **Limits of `JsonUtility`.** This tool cannot write "no object" or "no text". So a building without a production queue has the flag `_hasProduction: false` in the file, a building without an extraction cycle the flag `_hasMining: false`, and an idle production slot has an empty recipe id. The file classes turn this back into "no queue" and "idle slot" themselves, so the rest of the code never sees it.
 6. **Writing to disk without risk.** `SaveFileStore` first writes the new text to a temporary file next to it (`colony-save.json.tmp`), and only then replaces the old file with it in one step. If the game stopped while writing, the old save stays whole. The file lives in the game's data folder (`Application.persistentDataPath`); on Windows that is `%USERPROFILE%\AppData\LocalLow\DefaultCompany\colony-thesis\colony-save.json`.
 7. **Loading: the file is checked first.** F9 reads the text from disk, checks the version, checks that all parts are there (time, storage, buildings, power, colonists), and turns the ids back into game objects. Any error at this stage ends the load before anything in the game changes.
 8. **Loading: the order of systems.** `ColonySaver.Apply(snapshot)` restores the systems in a fixed order: first the time (`Simulation.Restore`, without raising day events, see 03), then buildings, then storage, power and colonists. Buildings come before storage and power because replacing them changes storage capacity (silos, see 07) and the totals of energy production and use (see 09). The saved amounts and power state are put on top of the colony that the loaded buildings already make.
@@ -52,7 +57,7 @@ Since task T03 every system can copy its state and put it back (state for a save
 | --- | --- |
 | The number of ticks since the game started | The day and hour, because they follow from the number of ticks. |
 | The contents of storage (resource id and amount) | Storage capacity and silo bonuses, because they follow from the data and the placed buildings. |
-| Buildings: id, corner cell, level, production queue (orders, and slots with progress in ticks) | The occupied cells, because they follow from the building's footprint. Obstacles and deposits, because they come from the map layout in the data (see 05). |
+| Buildings: id, corner cell, level, production queue (orders, and slots with progress in ticks), a drill's extraction cycle (ticks done and ticks needed) | The occupied cells, because they follow from the building's footprint. Obstacles and deposits, because they come from the map layout in the data (see 05). |
 | Power: whether the colony has it, and the remaining energy pieces | The totals of energy production and use, because they come back with the buildings. |
 | Colonists: the number and whether the colony is lost | Population settings (portions, starting number), because they are in the data. |
 | The format version number | Pause and game speed (decision from T00b). The camera position. |
@@ -99,11 +104,11 @@ All are in `Colony.Persistence` unless stated otherwise.
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 57 for this document (796 in the whole project). The tests build a colony from small test data: five resources, a Steel recipe, a 2 × 2 factory, a silo and a house.
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 64 for this document (873 in the whole project). The tests build a colony from small test data: five resources, a Steel recipe, a 2 × 2 factory, a silo, a house, and an iron deposit with a 2 × 2 mining drill.
 
-- `SaveFileConverterTests` (18): a snapshot turned into a file and back keeps the number of ticks, the stored amounts, the buildings with their cells and levels, the orders, a busy and an idle production slot, power and colonists; a building without a queue still has none; an unknown resource, building, recipe in an order and recipe in a slot are rejected with the name and place of the error; a negative number of ticks, no buildings, no colonists and an empty building entry are rejected; a game database with a repeated id, no database and no snapshot give an error.
-- `SaveFileJsonTests` (12): time, power, colonists, storage, buildings and the queue pass through JSON text; a building without a queue and an idle production slot survive, although `JsonUtility` cannot write "nothing"; no text (three cases), text that is not JSON, the empty object `{}` and another format version are rejected, and the message names both versions; a file of version 1, from before the grid was fitted to the map, is rejected as well.
-- `ColonySaverTests` (14): a snapshot of a running colony (a factory with an order of 10 Steel, a silo and a house, one day and 30 ticks) loaded into another colony restores the tick count and day, storage, the buildings in place of the old ones, the silo bonus, the factory queue, power and colonists; after another day both colonies hold the same amounts; the whole way through JSON text gives the same colony; a lost colony stays lost; overlapping buildings and a negative number of colonists are rejected, and the colony returns to its state before the load (time, buildings, storage, capacity, colonists); no snapshot and no simulation give an error.
+- `SaveFileConverterTests` (20): a snapshot turned into a file and back keeps the number of ticks, the stored amounts, the buildings with their cells and levels, the orders, a busy and an idle production slot, power and colonists; a building without a queue still has none; a drill's extraction cycle progress comes back, and a building on no deposit still has no cycle; an unknown resource, building, recipe in an order and recipe in a slot are rejected with the name and place of the error; a negative number of ticks, no buildings, no colonists and an empty building entry are rejected; a game database with a repeated id, no database and no snapshot give an error.
+- `SaveFileJsonTests` (15): time, power, colonists, storage, buildings, the queue and the extraction cycle pass through JSON text; a building without a queue, a building without an extraction cycle and an idle production slot survive, although `JsonUtility` cannot write "nothing"; no text (three cases), text that is not JSON, the empty object `{}` and another format version are rejected, and the message names both versions; files of version 1, from before the grid was fitted to the map, and of version 2, from before mining, are rejected as well.
+- `ColonySaverTests` (16): a snapshot of a running colony (a factory with an order of 10 Steel, a silo and a house, one day and 30 ticks) loaded into another colony restores the tick count and day, storage, the buildings in place of the old ones, the silo bonus, the factory queue, power and colonists; a drill placed before saving comes back with the same cycle progress, and afterwards both colonies extract the same amount; after another day both colonies hold the same amounts; the whole way through JSON text gives the same colony; a lost colony stays lost; overlapping buildings and a negative number of colonists are rejected, and the colony returns to its state before the load (time, buildings, storage, capacity, colonists); no snapshot and no simulation give an error.
 - `SaveFileStoreTests` (9): written text comes back when read; a new save replaces the old one; a missing folder is created; after two saves only the save file is in the folder, with no temporary file; a missing file gives an error with the path; no text and no path (three cases) give an error.
 - `HudTextTests` (4 for this document): "Could not save: …" and "Could not load: …" with the reason; no reason gives an error.
 
@@ -114,7 +119,7 @@ Manual check:
 3. Remove one building with the right mouse button and place another somewhere else. The amounts in the HUD change.
 4. Press F9. "Game loaded" appears, the buildings and amounts are as in step 2, and the day and hour go back to the moment of saving.
 5. Open the file `%USERPROFILE%\AppData\LocalLow\DefaultCompany\colony-thesis\colony-save.json` in Notepad. It contains the ids of the placed buildings and their cells.
-6. Exit Play. In the file, change `"_formatVersion": 2` to `1` and save. Press Play and F9: the HUD shows "Could not load: The save file has format version 1; this game reads version 2.", and the game goes on. Change it back to `2`.
+6. Exit Play. In the file, change `"_formatVersion": 3` to `2` and save. Press Play and F9: the HUD shows "Could not load: The save file has format version 2; this game reads version 3.", and the game goes on. Change it back to `3`.
 7. Change the id of one building in the file to `xyz`. In Play, press F9: the HUD shows "unknown building 'xyz'", and the colony does not change. Delete the file to start from a clean game.
 8. Read the test `Apply_NegativeColonistCount_ThrowsSaveFileExceptionAndPutsBackEarlierParts` in `ColonySaverTests.cs`: it shows the load rollback when the error comes only at the last system.
 
@@ -124,7 +129,7 @@ Manual check:
 
 **What happens if a new version of the game removes a building that is in someone's save?** Loading reports "unknown building" with the building's number in the file and changes nothing. The game does not guess what to do with an unknown building.
 
-**Why a format version number?** So the game recognises a file written in a different layout and rejects it with a clear message instead of reading it wrong. Renaming a field in the file classes requires raising this number. So does a change in what the stored numbers mean: when the grid was fitted to the map, the number went from 1 to 2, because the cells in old files pointed at other places.
+**Why a format version number?** So the game recognises a file written in a different layout and rejects it with a clear message instead of reading it wrong. Renaming a field in the file classes requires raising this number. So does a change in what the stored numbers mean: when the grid was fitted to the map, the number went from 1 to 2, because the cells in old files pointed at other places. It went from 2 to 3 with mining, because drills in old files have no extraction cycle.
 
 **What happens to saves made before the grid was fitted to the map?** The game rejects them with the version message and goes on. We do not convert them, because buildings from the old grid could land under the mountains or outside the new grid (decided 2026-12-07).
 
