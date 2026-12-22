@@ -67,6 +67,8 @@ We describe recipes, deposits and the new building fields now, before the rules 
 | `DepositPlacement` | One deposit in the map layout: the kind of deposit and a rectangle of cells. |
 | `BuildingDefinitionCheck` | The checks for one building (everything except its id and name). Split out of `GameDatabase` so that class stays short. |
 | `ResourceAmountListCheck` | The checks for one list of amounts; the same for costs, recipes and storage settings. |
+| `RoleResourceCheck` | The checks for a resource that settings pick for a role (energy, food, water): it is set, it is in the database and it has the right category. Shared by the energy and the colonist settings. |
+| `DefinitionListCheck` | Answers whether a definition is on a list; used wherever settings check that what they name is in the database. |
 | `GameBootstrap` | At start calls `Validate()` on the database and the map layout and passes the building list to building placement. |
 
 ## Why this approach
@@ -88,7 +90,7 @@ We describe recipes, deposits and the new building fields now, before the rules 
 
 ## Where it lives
 
-- `Assets/_Project/Scripts/Data/`: `ResourceCategory`, `ResourceDefinition`, `ResourceAmount`, `DepositDefinition`, `RecipeDefinition`, `BuildingDefinition`, `BuildingDefinitionCheck`, `ResourceAmountListCheck`, `GameDatabase`, `MapLayout`, `DepositPlacement`.
+- `Assets/_Project/Scripts/Data/`: `ResourceCategory`, `ResourceDefinition`, `ResourceAmount`, `DepositDefinition`, `RecipeDefinition`, `BuildingDefinition`, `BuildingDefinitionCheck`, `ResourceAmountListCheck`, `RoleResourceCheck`, `DefinitionListCheck`, `GameDatabase`, `MapLayout`, `DepositPlacement`.
 - `Assets/_Project/Data/ResourceTypes/`: the resource files (Iron, Steel, Food, Water, Energy).
 - `Assets/_Project/Data/Deposits/`: the deposit files (IronDeposit).
 - `Assets/_Project/Data/Recipes/`: the recipe files (Steel).
@@ -99,14 +101,14 @@ We describe recipes, deposits and the new building fields now, before the rules 
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 105 for this document (873 in the whole project):
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 110 for this document (1005 in the whole project):
 
 - `GameDatabaseTests` (22): valid data and an empty database give no problems; each kind of resource and building mistake (empty entry, empty id including only spaces and no value, repeated resource id and building id, footprint 0 and below, cost without a resource, amount 0 and negative, resource outside the database, the same resource twice in one cost) gives exactly one problem with the right description; an amount of 1 is valid; the same id for a resource and a building is allowed; the same resource in the costs of two buildings is allowed; several mistakes at once give several descriptions.
 - `GameDatabaseDepositTests` (14): a valid deposit gives no problems; an empty entry, an empty and a repeated id, a deposit without a resource and a deposit with a resource outside the database give one problem each; two deposits of the same resource are allowed; a deposit with an amount of 1 and a short cycle is valid; an amount of 0 or −3 and a cycle time of 0, −5, "not a number" or infinite give one problem each.
 - `GameDatabaseRecipeTests` (17): a valid recipe gives no problems; an empty entry, an empty and a repeated id, a duration of 0, negative, "not a number" and infinite, no inputs, no outputs, an input amount of 0 and an output outside the database give one problem each; a very short positive duration (0.001 s and 0.1 s) is valid; the same id for a recipe and a resource is allowed; the same resource as input and output is allowed.
-- `GameDatabaseBuildingRulesTests` (32): a new building with default values (level 1, under the dome, energy source `Steady`) is valid; so is a building with every field set correctly; negative crew, negative energy use and negative energy production, a negative capacity bonus, levels 0, 3 and −1, level 2 without an upgrade cost, level 1 with an upgrade cost, an amount of 0 in the upgrade cost, a resource outside the database in the upgrade cost and a required deposit outside the database give one problem each; a `Solar` or `Wind` source with a production of 0 gives a problem, and with a production above 0 it does not; a negative number of production slots at level 1 or 2, slots at level 2 with a max level of 1, fewer slots at level 2 than at level 1, and slots only at level 2 give one problem each, while 1 and 2 slots, or 1 slot with a max level of 1, are valid; a building without slots has no queue, and one with slots has one; `GetProductionSlots` returns the slot count for level 1 and 2, and reports an error for any other level.
+- `GameDatabaseBuildingRulesTests` (35): a new building with default values (level 1, under the dome, energy source `Steady`) is valid; so is a building with every field set correctly; negative crew, negative energy use and negative energy production, a negative capacity bonus, levels 0, 3 and −1, level 2 without an upgrade cost, level 1 with an upgrade cost, an amount of 0 in the upgrade cost, a resource outside the database in the upgrade cost and a required deposit outside the database give one problem each; a `Solar` or `Wind` source with a production of 0 gives a problem, and with a production above 0 it does not; a negative number of production slots at level 1 or 2, slots at level 2 with a max level of 1, fewer slots at level 2 than at level 1, and slots only at level 2 give one problem each, while 1 and 2 slots, or 1 slot with a max level of 1, are valid; a building without slots has no queue, and one with slots has one; `GetProductionSlots` returns the slot count for level 1 and 2, and reports an error for any other level.
 - `MapLayoutTests` (17): an empty layout, a valid layout and a rectangle touching the grid's far corner give no problems; a rectangle with width or height 0, one past the far edge, one starting at a negative row, a deposit without a kind, a deposit outside the database, an obstacle over a deposit and two overlapping deposits give one problem each; a rectangle outside the grid is not also reported as overlapping; a missing database or grid settings is a programming error; replacing the obstacles swaps the whole list, later changes to the list that was passed in do not reach the layout, and a missing list is a programming error.
-- `ProjectSetupTests` (3 for this document): the project's real `GameDatabase.asset` exists, has no problems and holds at least one building, one recipe and one deposit; the real `MapLayout.asset` has no problems for that database and grid. So broken data shows up in the tests, even without pressing Play.
+- `ProjectSetupTests` (5 for this document): the project's real `GameDatabase.asset` exists, has no problems and holds at least one building, one recipe and one deposit; the real `MapLayout.asset` has no problems for that database and grid. So broken data shows up in the tests, even without pressing Play.
 
 To check by hand:
 

@@ -20,7 +20,7 @@ Potrzebujemy też jednego miejsca, które odpowiada na pytanie „który jest dz
 6. **Jeden tick, w stałej kolejności.** W każdym ticku najpierw przesuwany jest kalendarz (dzięki temu reguły dzienne działają na początku pierwszego ticka dnia), a potem wykonywany jest tick każdego systemu, zawsze w kolejności, w jakiej systemy zostały dodane.
 7. **Systemy.** System to jeden fragment logiki gry, na przykład „bilans energii”. Implementuje `ISimulationSystem` i w każdym ticku dostaje `TickContext`: numer ticka, długość ticka w sekundach, dzień oraz to, jaka część dnia już minęła (0 na początku dnia, blisko 1 pod koniec; panele słoneczne wykorzystają to do odróżniania dnia od nocy).
 8. **Komunikaty między modułami.** `EventBus` (szyna zdarzeń) działa jak tablica ogłoszeń. Moduł publikuje komunikat, na przykład `DomeActivated`, a każdy moduł, który zasubskrybował ten rodzaj komunikatu, zostaje wywołany. Nadawca nie wie, kto słucha, więc moduły nie muszą się do siebie odwoływać.
-9. **Wczytanie zapisu.** `Simulation.Restore(tickCount)` ustawia zegar i kalendarz na zapisaną liczbę ticków. Nie wykonuje żadnych ticków i nie wywołuje zdarzeń dnia, bo te dni minęły już przed zapisaniem gry.
+9. **Wczytanie zapisu.** `Simulation.Restore(tickCount)` ustawia zegar i kalendarz na zapisaną liczbę ticków. Nie wykonuje żadnych ticków i nie wywołuje zdarzeń dnia, bo te dni minęły już przed zapisaniem gry. Liczba ticków tak duża, że nie dałoby się policzyć jej dnia (może ją zawierać tylko uszkodzony zapis), jest odrzucana; najpierw pytany jest kalendarz, więc odrzucone wczytanie nie zmienia też zegara.
 
 ### Najważniejsze klasy
 
@@ -57,9 +57,9 @@ Inne moduły mogą odczytywać zegar i kalendarz, włączać pauzę, zmieniać p
 Testy Edit Mode (**Window > General > Test Runner > EditMode**), 83 dla tego modułu:
 
 - `SimulationClockTests`: klatka krótsza niż tick niczego nie uruchamia, a jej czas przechodzi dalej; długa klatka jest ograniczana do 0,25 s; prędkość podwaja albo zmniejsza o połowę liczbę ticków; w czasie pauzy nic się nie wykonuje, a niepełny tick sprzed pauzy zostaje zachowany; wczytanie zapisu kasuje niepełny tick; nieprawidłowe wartości są odrzucane.
-- `GameCalendarTests`: ostatni tick dnia należy jeszcze do tego dnia, a następny zaczyna nowy; przekroczenie trzech dni naraz ogłasza dni 1, 2, 3 po kolei; wczytanie zapisu niczego nie ogłasza; kalendarz nie pozwala cofnąć czasu.
+- `GameCalendarTests`: ostatni tick dnia należy jeszcze do tego dnia, a następny zaczyna nowy; przekroczenie trzech dni naraz ogłasza dni 1, 2, 3 po kolei; wczytanie zapisu niczego nie ogłasza; kalendarz nie pozwala cofnąć czasu i odrzuca zapisaną liczbę ticków spoza ostatniego dnia, który potrafi policzyć.
 - `EventBusTests`: komunikat dociera do każdego subskrybenta swojego rodzaju, w kolejności subskrypcji, i do nikogo więcej; wypisanie się działa, nawet z wnętrza metody obsługującej komunikat.
-- `SimulationTests`: ticki systemów wykonują się w kolejności ich dodania; dzień jest ogłaszany przed tickami systemów; ten sam łączny czas w 4 długich klatkach albo w 40 krótkich daje te same 10 ticków; wczytanie zapisu ustawia tick i dzień, niczego nie uruchamiając.
+- `SimulationTests`: ticki systemów wykonują się w kolejności ich dodania; dzień jest ogłaszany przed tickami systemów; ten sam łączny czas w 4 długich klatkach albo w 40 krótkich daje te same 10 ticków; wczytanie zapisu ustawia tick i dzień, niczego nie uruchamiając, a odrzucona liczba ticków nie zmienia zegara.
 
 Sprawdzenie ręczne: uruchom testy w Test Runnerze. W scenie widać, że symulacja działa: HUD pokazuje dzień i godzinę, która rośnie o minutę co około 2 sekundy (zob. 08).
 

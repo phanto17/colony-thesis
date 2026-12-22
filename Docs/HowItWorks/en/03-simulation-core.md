@@ -20,7 +20,7 @@ We also need one place that answers "what day is it?", because several rules hap
 6. **One tick, in order.** For every tick: first the calendar is moved (so daily rules run at the start of the day's first tick), then every system is ticked, always in the order the systems were added.
 7. **Systems.** A system is one piece of game logic, for example "power balance". It implements `ISimulationSystem` and receives a `TickContext` each tick: the tick number, the tick length in seconds, the day, and how far the day has progressed (0 at its start, close to 1 at its end; solar panels will use this for day and night).
 8. **Messages between modules.** The `EventBus` is a message board. A module publishes a message, for example `DomeActivated`, and every module that subscribed to that kind of message is called. The publisher does not know who listens, so modules do not have to reference each other.
-9. **Loading a save.** `Simulation.Restore(tickCount)` sets the clock and calendar to a saved tick count. It runs no ticks and raises no day events, because those days already happened before the game was saved.
+9. **Loading a save.** `Simulation.Restore(tickCount)` sets the clock and calendar to a saved tick count. It runs no ticks and raises no day events, because those days already happened before the game was saved. A tick count so large that its day could not be counted (only a damaged save can hold one) is refused; the calendar is asked first, so a refused load leaves the clock untouched as well.
 
 ### Key classes
 
@@ -57,9 +57,9 @@ Other modules may read the clock and calendar, pause, change speed and subscribe
 Edit Mode tests (**Window > General > Test Runner > EditMode**), 83 for this module:
 
 - `SimulationClockTests`: a frame shorter than a tick runs nothing and is carried over; a long frame is capped at 0.25 s; speed doubles or halves the ticks; nothing runs while paused, and the partial tick from before the pause is kept; loading forgets the partial tick; invalid values are rejected.
-- `GameCalendarTests`: the last tick of a day is still that day and the next tick starts the new one; crossing three days at once announces days 1, 2, 3 in order; loading announces nothing; the calendar refuses to go backwards.
+- `GameCalendarTests`: the last tick of a day is still that day and the next tick starts the new one; crossing three days at once announces days 1, 2, 3 in order; loading announces nothing; the calendar refuses to go backwards, and refuses a saved tick count past the last day it can count.
 - `EventBusTests`: a message reaches every subscriber of its kind, in subscription order, and nobody else; unsubscribing works, even from inside a handler.
-- `SimulationTests`: systems tick in the order they were added; the day is announced before the systems tick; the same total time in 4 long frames or 40 short frames gives the same 10 ticks; loading sets the tick and day without running anything.
+- `SimulationTests`: systems tick in the order they were added; the day is announced before the systems tick; the same total time in 4 long frames or 40 short frames gives the same 10 ticks; loading sets the tick and day without running anything, and a refused tick count leaves the clock unchanged.
 
 To check by hand: run the tests in the Test Runner. In the scene you can see the simulation running: the HUD shows the day and an hour that goes up by a minute about every 2 seconds (see 08).
 

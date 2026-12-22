@@ -37,13 +37,13 @@ Example with a deposit: one of the iron deposits covers cells (36, 26) to (38, 2
 
 | Class | Job |
 | --- | --- |
-| `BuildGridSettings` (data) | Cell size, number of columns and rows, height of the build level. |
+| `BuildGridSettings` (data) | Cell size, number of columns and rows, height of the build level. `Validate()` reports a cell size that is not above 0, a grid without cells and a height that is not a number, so `GameBootstrap` lists them with the other data problems. |
 | `BuildingDefinition` (data) | One building type: id, name, footprint in cells, build cost and the other building data (see 06). The list of buildings to choose from comes from the game database (`GameDatabase`). |
 | `MapLayout` (data) | The hand-placed map layout: rectangles of obstacles and deposits (see 06). |
 | `GridCell` | Address of one cell: column and row. |
 | `GridArea` | A rectangle of cells: the footprint of a building at a given place. `FromRect` turns a rectangle from data into such an area. |
 | `GroundMap` | The ground under the grid: for each cell an obstacle, a deposit or nothing. Answers whether an area has an obstacle and whether all of it lies on a given kind of deposit. |
-| `GroundPoint` | A position on the build level in metres (X and Z only). |
+| `GroundPoint` | A position on the build level in metres (`XMetres` and `ZMetres` only). It refuses a distance that is not a number. |
 | `BuildGridGeometry` | Converts metres to cells (snapping, the cell under a point) and cells back to metres. |
 | `BuildGrid` | Stands on the ground (`GroundMap`) and remembers which building covers each cell; answers allowed / outside the grid / obstacle / occupied; takes and frees a building's cells. |
 | `PlacementResult` | The answer to "may the building stand here?": allowed, outside the grid, obstacle, occupied, not on the required deposit, not enough resources. |
@@ -72,11 +72,11 @@ All of these except the three data classes are plain C# with no connection to th
 | `PrototypeControls` | The keys and mouse buttons of the prototype, read through Unity's Input System. `TurnDirection` says whether Q, the camera to the left (-1), or E, the camera to the right (1), is held right now, or neither or both (0). |
 | `BuildSite` | The build level in the scene: pointer on the screen → a footprint or a single cell, and cells → position in the world. |
 | `BuildingPlacementController` | Remembers the chosen building (from a key or from the bar). Every frame: skips the world while the pointer is over the bar or the factory panel, removes a building on a right click, opens the panel on a left click on a factory, finds the cells under the pointer, shows the preview, places on a left click. |
-| `BuildingPlaceholder` | A box standing in for a model: a building (sized to the footprint, 8 m tall) or a deposit (at a given height). It is drawn with the material the view creating it passes in; in the scene all three views have the same `PlaceholderBox` material linked. The code gives each box its colour. |
+| `PlaceholderBox` | A box standing in for a model: a building (sized to the footprint, 8 m tall) or a deposit (at a given height). It is drawn with the material the view creating it passes in; in the scene all three views have the same `PlaceholderBox` material linked. The code gives each box its colour. |
 | `GroundFeaturesView` | Draws the deposits of the map layout as placeholder blocks, once, at the start. |
 | `PlacedBuildingsView` | Listens for `OnBuildingPlaced` and `OnBuildingRemoved`: creates a box for each placed building and destroys the box of a removed one. |
 | `IsometricCameraRig` | Sets the angle of the Cinemachine virtual camera, moves the focus point (pan), changes the camera's distance (zoom) and turns the camera. It keeps two turn angles: the current one and the target. A held Q or E moves the target by 90° per second, and every frame the current angle moves closer to the target as if on a spring (`Mathf.SmoothDamp`), with a turning speed the class also keeps. Every frame it also asks `CameraPanRange` for the pan range at the current distance and keeps the focus point inside it. |
-| `CameraPanRange` | The camera pan range: says how far from the map centre the focus point may lie at a given camera distance. Up to the full-range distance (160 m) it gives the whole grid, at the farthest zoom (240 m) the range that is meant to be left there (80 m), and in between it shrinks the range evenly. It is a plain struct with one function (`GetLimitMetres`) and no access to the scene, so it has its own tests. All three numbers are saved in the scene, on the `Isometric Camera` object. |
+| `CameraPanRange` | The camera pan range: says how far from the map centre the focus point may lie at a given camera distance. Up to the full-range distance (160 m) it gives the whole grid, at the farthest zoom (240 m) the range that is meant to be left there (80 m), and in between it shrinks the range evenly. It is a plain struct with no access to the scene, so it has its own tests. `GetLimitMetres` answers for one camera distance; `GetFullLimitMetres` gives the reach of a close camera, half the grid along each axis, and is the one place that computes it. All three numbers are saved in the scene, on the `Isometric Camera` object. |
 | `BuildingPickerView` (in `Colony.UI`) | The bar of building buttons: reports clicks, highlights the chosen building, answers whether the pointer is over the bar (see 08). |
 | `FactoryPanelView` (in `Colony.UI`) | The factory panel: the production queue of one factory, recipe and order buttons; answers whether the pointer is over the panel (see 08 and 10). |
 
@@ -120,39 +120,42 @@ Why the cell size and the build level are in a data asset and not in the code: t
 
 ## Where it lives
 
-- `Assets/_Project/Scripts/Building/`: `GridCell`, `GridArea`, `GroundPoint`, `GroundMap`, `PlacementResult`, `BuildGrid`, `BuildGridGeometry`, `PlacedBuilding`, `BuildingRegistry`, `BuildingRegistryState`, `PlacedBuildingState`.
+- `Assets/_Project/Scripts/Building/`: `GridCell`, `GridArea`, `GroundPoint`, `GroundMap`, `PlacementResult`, `BuildGrid`, `BuildGridGeometry`, `GridSizeCheck`, `PlacedBuilding`, `BuildingRegistry`, `BuildingRegistryState`, `PlacedBuildingState`.
 - `Assets/_Project/Scripts/Data/`: `BuildGridSettings`, `BuildingDefinition`, `MapLayout`, `DepositPlacement`.
 - `Assets/_Project/Data/BuildGridSettings.asset`: the grid values.
 - `Assets/_Project/Data/MapLayout.asset`: the obstacles and deposits on the map.
 - `Assets/_Project/Data/Buildings/`: one asset per building type.
 - `Assets/_Project/Tests/EditMode/Building/`: the tests.
-- `Assets/_Project/Scripts/Game/`: `GameBootstrap`, `PrototypeControls`, `BuildSite`, `BuildingPlacementController`, `BuildingPlaceholder`, `PlacedBuildingsView`, `GroundFeaturesView`, `IsometricCameraRig`, `CameraPanRange`.
+- `Assets/_Project/Scripts/Game/`: `GameBootstrap`, `PrototypeControls`, `BuildSite`, `BuildingPlacementController`, `PlaceholderBox`, `PlacedBuildingsView`, `GroundFeaturesView`, `IsometricCameraRig`, `CameraPanRange`.
 - `Assets/_Project/Tests/EditMode/Game/CameraPanRangeTests.cs` and `Assets/_Project/Tests/EditMode/Project/CameraViewTests.cs`: the tests of the camera view limits.
 - `Assets/_Project/Art/Materials/PlaceholderBox.mat`: the material of every box (URP's Lit shader, white).
-- `Assets/_Project/Tests/EditMode/Game/BuildingPlaceholderTests.cs` and the test `PlaceholderBoxView_MainScene_HasLitBoxMaterial` in `Assets/_Project/Tests/EditMode/Project/ProjectSetupTests.cs`: the tests of the box material.
+- `Assets/_Project/Tests/EditMode/Game/PlaceholderBoxTests.cs` and the test `PlaceholderBoxView_MainScene_HasLitBoxMaterial` in `Assets/_Project/Tests/EditMode/Project/ProjectSetupTests.cs`: the tests of the box material.
 - `Assets/_Project/Scripts/UI/BuildingPickerView.cs` and `Assets/_Project/UI/`: the building picker bar (see 08).
 - `Assets/_Project/Scenes/Main.unity`: the main scene (see 04) (the `Main Camera` with `CinemachineBrain`, the `Isometric Camera` virtual camera, the `Camera Focus` point, light, the Mars map `MARS_MAP_TILES` (see 13), `Game Bootstrap`, `Building Placement`, `Placed Buildings`, `Ground Features`, `Game UI`, `Factory Panel`).
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 175 in the `Building` folder:
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 203 in the `Building` folder:
 
-- `BuildGridGeometryTests`: snapping for odd and even footprints, a pointer exactly on a cell border, a pointer outside the grid, and that the snapped centre is never more than half a cell from the pointer; the cell under a point, also on a cell border and outside the grid.
+- `BuildGridGeometryTests`: snapping for odd and even footprints, a pointer exactly on a cell border, a pointer outside the grid, and that the snapped centre is never more than half a cell from the pointer; the cell under a point, also on a cell border and outside the grid; a footprint without cells is refused.
 - `BuildGridTests`: a footprint touching the grid edge is allowed, one cell past it is refused; overlapping one taken cell is refused; standing next to a building is allowed; a footprint over one obstacle cell gets the answer "obstacle", and standing next to it is allowed; a footprint both outside the grid and over an obstacle gets "outside the grid"; vacating a building frees exactly its cells, and vacating a building that does not stand there is an error; finding the building on a taken cell, a free cell and a cell outside the grid.
 - `BuildingRegistryTests`: a registry is not created without an energy balance or without a production system; placing adds the building, raises the event once and takes the cost exactly once; with a cost equal to what storage holds the building is placed and storage is empty; one unit short and the building is not placed and nothing changes; a second building on the same cells is refused and takes no cost; a spot that is both occupied and too expensive answers "occupied"; a building is found from any of its cells; removing frees the cells, raises the event once and gives nothing back; removing the same building twice, or a building from another registry, is an error; a copied state restored into a new registry gives the same buildings without taking the cost; a state with overlapping buildings, a building outside the grid or an empty entry is rejected and changes nothing; placing, removing and loading a silo changes storage capacity by its bonus (details in 07); placing, removing and loading a building changes the energy balance totals, and a refused placement leaves them unchanged (details in 09).
 - `BuildingRegistryProductionTests`: a placed factory has level 1 and an empty queue with one slot, which runs in the production system, and a silo has no queue; removing a factory stops its queue; saving and loading give back the level and the queue, and the old queue of a replaced factory stops running; a factory loaded at level 2 has two slots; loading a level the building does not have, a factory without a queue, a queue on a building that makes nothing, or a broken queue is rejected and changes nothing; `PlacedBuilding` rejects a factory without a queue, a queue with the wrong number of slots and a level above the maximum.
-- `GroundMapTests`: obstacles and deposits cover exactly their cells; an obstacle or deposit outside the grid or on cells that already hold something is rejected; an area wholly on a deposit, one cell past it, on another kind of deposit and across two touching deposits of the same kind; ground built from a map layout.
+- `GroundMapTests`: obstacles and deposits cover exactly their cells; an obstacle or deposit outside the grid or on cells that already hold something is rejected; an area wholly on a deposit, one cell past it, on another kind of deposit and across two touching deposits of the same kind; ground built from a map layout; asking whether a cell outside the grid is an obstacle is an error.
 - `BuildingRegistryGroundTests`: a drill wholly on its deposit is placed and pays once; a drill half on its deposit, on another kind of deposit and on plain ground is refused and pays nothing; a drill on its deposit over another building gets "occupied"; a drill off its deposit with storage short gets "not on the required deposit" first; an ordinary building may stand on a deposit; a building over an obstacle is refused and pays nothing; loading a drill off its deposit or a building on an obstacle is rejected and changes nothing.
 - `GridAreaTests`: a footprint with zero or negative size is rejected; `FromRect` reads the column, row, width and height.
+- `GroundPointTests`: a point holds its two distances; a distance that is not a number or is infinite is refused.
+- `BuildingRegistryStateTests`: a saved state cannot be made without a list, and keeps its own copy of the list it was given.
+- `BuildGridSettingsTests` (the `Data` folder, 12 tests): valid numbers and the smallest grid give no problems; a cell size of 0, negative, infinite or not a number, a side without cells and a build level that is not a number give one problem each; a build level below zero is valid.
 
-The camera view limits have 12 tests in two other folders:
+The camera view limits have 21 tests in two other folders:
 
-- `CameraPanRangeTests` (the `Game` folder, 11 tests): the whole pan range up to the full-range distance; at the farthest zoom and beyond it the range that is meant to be left there (also zero, if set so); between the two the range shrinks evenly, separately along X and Z; the range at the farthest zoom cannot be larger than the full one; when both distances are equal, the whole range holds up to the farthest zoom.
+- `CameraPanRangeTests` (the `Game` folder, 20 tests): the whole pan range up to the full-range distance; at the farthest zoom and beyond it the range that is meant to be left there (also zero, if set so); between the two the range shrinks evenly, separately along X and Z; the range at the farthest zoom cannot be larger than the full one; when both distances are equal, the whole range holds up to the farthest zoom; the reach of a close camera is half the grid along each axis; a negative limit, and a full-range distance that is negative or beyond the farthest zoom, are refused.
 - `CameraViewTests` (the `Project` folder, 1 test): takes the camera numbers saved in the main scene, the grid size and the terrain heights (the height image made for the ground fog, see 13). It places the camera at every 10 m of distance, at the centre, the sides and the corners of the allowed area, from 24 sides, and follows rays from 63 points of the picture until they meet the terrain. The test fails if even one ray leaves the map without meeting the ground. We checked that the test catches the mistake: with the old value of 600 m it fails.
 
 The box material has 4 tests:
 
-- `BuildingPlaceholderTests` (`Game` folder, 1 test): a box cannot be created without a material. A missing material gives an error at once, instead of a pink box only in the built game.
+- `PlaceholderBoxTests` (`Game` folder, 1 test): a box cannot be created without a material. A missing material gives an error at once, instead of a pink box only in the built game.
 - `PlaceholderBoxView_MainScene_HasLitBoxMaterial` (`Project` folder, 3 cases): in the saved main scene each of the three views that create boxes (`BuildingPlacementController`, `PlacedBuildingsView`, `GroundFeaturesView`) has a material with URP's Lit shader. We checked that the test catches the fault: before the material was linked in the scene, it failed.
 
 The rest of the scene part (pointer, preview, removing, bar, camera movement, obstacles and deposits) has no automated tests; it is checked by hand:

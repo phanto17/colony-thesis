@@ -113,7 +113,7 @@ To są wartości startowe. Cztery pierwsze wynikają z ustawienia kamery (nachyl
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), 12 dla tego dokumentu (796 w całym projekcie):
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 12 dla tego dokumentu (1005 w całym projekcie):
 
 - `MapMaterial_ProjectArt_UsesItsShader` (5 przypadków): trzy materiały mapy, materiał nieba i materiał przyziemnej mgły istnieją i każdy korzysta ze swojego shadera. Gdyby zgubił się plik `.meta` shadera, materiał przeszedłby na shader błędu, a mapa zrobiłaby się różowa.
 - `MapMaterial_ProjectArt_HasAllItsTextures` (4 przypadki): materiały gruntu i skał mają po 6 różnych obrazów (piasek, żwir i skała, każde z kolorem i mapą normalnych), materiał lodu 2, a materiał przyziemnej mgły 1 (mapę wysokości terenu). Test nie przejdzie, jeśli któryś obraz zniknie albo zmieni identyfikator.
