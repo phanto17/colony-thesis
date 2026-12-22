@@ -74,8 +74,6 @@ namespace Colony.Tests.Building
             _tracker.DestroyAll();
         }
 
-        // Mining drill
-
         [Test]
         public void CheckPlacement_DrillWhollyOnItsDeposit_ReturnsAllowed()
         {
@@ -154,8 +152,6 @@ namespace Colony.Tests.Building
             Assert.That(result, Is.EqualTo(PlacementResult.NotOnRequiredDeposit));
         }
 
-        // Ordinary buildings and obstacles
-
         [Test]
         public void TryPlace_OrdinaryBuildingOnADeposit_PlacesIt()
         {
@@ -181,8 +177,6 @@ namespace Colony.Tests.Building
             Assert.That(_registry.PlacedBuildings, Is.Empty);
             Assert.That(_storage.GetAmount(_iron), Is.EqualTo(STARTING_IRON));
         }
-
-        // Restore
 
         [Test]
         public void Restore_ADrillOnItsDeposit_PutsItBack()
@@ -211,8 +205,6 @@ namespace Colony.Tests.Building
             Assert.Throws<ArgumentException>(() => _registry.Restore(state));
             AssertOnlyTheBuildingOnPlainGroundStands();
         }
-
-        // Helpers
 
         private static BuildingRegistryState CreateState(params PlacedBuildingState[] entryArray)
         {

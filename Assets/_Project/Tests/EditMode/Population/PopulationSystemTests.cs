@@ -50,8 +50,6 @@ namespace Colony.Tests.Population
             _lostMessageList.Clear();
         }
 
-        // Starting state
-
         [Test]
         public void Constructor_NewColony_StartsWithTheStartingColonists()
         {
@@ -86,8 +84,6 @@ namespace Colony.Tests.Population
             Assert.That(_storage.GetAmount(_water), Is.EqualTo(50));
             Assert.That(_upkeepMessageList, Is.Empty);
         }
-
-        // Enough food and water
 
         [Test]
         public void Step_ToDayOneWithEnoughStock_FeedsEveryColonist()
@@ -137,8 +133,6 @@ namespace Colony.Tests.Population
             Assert.That(_storage.GetAmount(_food), Is.Zero);
             Assert.That(_storage.GetAmount(_water), Is.Zero);
         }
-
-        // Starvation
 
         [Test]
         public void Step_WithFoodForSix_SixLiveAndFourStarve()
@@ -208,8 +202,6 @@ namespace Colony.Tests.Population
             Assert.That(_population.IsLost, Is.False);
         }
 
-        // Losing the colony
-
         [Test]
         public void Step_WithEmptyStorage_EveryoneStarvesAndTheColonyIsLost()
         {
@@ -273,8 +265,6 @@ namespace Colony.Tests.Population
             Assert.That(_population.ColonistCount, Is.EqualTo(3));
             Assert.That(_population.IsLost, Is.False);
         }
-
-        // Saving
 
         [Test]
         public void CaptureState_AfterStarvation_HoldsCountAndLostFlag()

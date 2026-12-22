@@ -60,8 +60,6 @@ namespace Colony.Tests.Building
             _tracker.DestroyAll();
         }
 
-        // Constructor
-
         [Test]
         public void Constructor_WithoutAGrid_Throws()
         {
@@ -95,8 +93,6 @@ namespace Colony.Tests.Building
             Assert.Throws<ArgumentNullException>(
                 () => new BuildingRegistry(new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), _storage, _power, _production, null));
         }
-
-        // TryPlace
 
         [Test]
         public void TryPlace_OnFreeCells_AddsTheBuildingWithItsFootprint()
@@ -211,8 +207,6 @@ namespace Colony.Tests.Building
                 () => _registry.TryPlace(null, new GridCell(0, 0)));
         }
 
-        // CheckPlacement
-
         [Test]
         public void CheckPlacement_OnFreeCells_ReturnsAllowedWithoutPlacingOrCharging()
         {
@@ -270,8 +264,6 @@ namespace Colony.Tests.Building
                 () => _registry.CheckPlacement(null, new GridCell(0, 0)));
         }
 
-        // TryGetBuildingAt
-
         [Test]
         public void TryGetBuildingAt_AnyCellOfABuilding_ReturnsThatBuilding()
         {
@@ -304,8 +296,6 @@ namespace Colony.Tests.Building
         {
             Assert.That(_registry.TryGetBuildingAt(new GridCell(-1, GRID_SIZE_CELLS), out _), Is.False);
         }
-
-        // Remove
 
         [Test]
         public void Remove_APlacedBuilding_ForgetsItAndFreesItsCells()
@@ -386,8 +376,6 @@ namespace Colony.Tests.Building
         {
             Assert.Throws<ArgumentNullException>(() => _registry.Remove(null));
         }
-
-        // CaptureState and Restore
 
         [Test]
         public void CaptureState_ListsEachBuildingWithItsOrigin()
@@ -532,8 +520,6 @@ namespace Colony.Tests.Building
             Assert.That(state.PlacedBuildings.Count, Is.EqualTo(1));
         }
 
-        // Item capacity bonus
-
         [Test]
         public void TryPlace_ABuildingWithAnItemCapacityBonus_RaisesItemCapacity()
         {
@@ -619,8 +605,6 @@ namespace Colony.Tests.Building
             Assert.That(_storage.GetCapacity(_iron), Is.EqualTo(IRON_CAPACITY + SILO_BONUS));
         }
 
-        // Power balance
-
         [Test]
         public void TryPlace_BuildingUsingAndProducingEnergy_AddsBothToThePowerBalance()
         {
@@ -683,8 +667,6 @@ namespace Colony.Tests.Building
             Assert.That(loadedPower.UsePerSecond, Is.EqualTo(GENERATOR_USE_PER_SECOND));
             Assert.That(loadedPower.ProductionPerSecond, Is.EqualTo(GENERATOR_PRODUCTION_PER_SECOND));
         }
-
-        // Helpers
 
         private BuildingDefinition CreateEnergyBuilding()
         {

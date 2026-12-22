@@ -11,9 +11,7 @@ namespace Colony.Tests.Economy
     /// </summary>
     public sealed class MiningSystemTests
     {
-        private const int TICKS_UNTIL_POWER_IS_CUT = 10;
         private const int IRON_PER_BIG_CYCLE = 3;
-        private const float BIG_CYCLE_SECONDS = 5f;
 
         private MiningTestColony _colony;
 
@@ -30,8 +28,6 @@ namespace Colony.Tests.Economy
         }
 
         private int StoredIron => _colony.Storage.GetAmount(_colony.Iron);
-
-        // Constructor and cycles
 
         [Test]
         public void Constructor_WithoutStorage_Throws()
@@ -50,6 +46,7 @@ namespace Colony.Tests.Economy
         [TestCase(0.0)]
         [TestCase(-0.1)]
         [TestCase(double.NaN)]
+        [TestCase(double.PositiveInfinity)]
         public void Constructor_WithATickThatIsNotPositive_Throws(double tickSeconds)
         {
             Assert.Throws<ArgumentOutOfRangeException>(
@@ -76,7 +73,7 @@ namespace Colony.Tests.Economy
         public void CreateCycle_DepositWithoutAResource_Throws()
         {
             DepositDefinition emptyDeposit = _colony.CreateDeposit(
-                "empty-deposit", null, MiningTestColony.IRON_PER_CYCLE, BIG_CYCLE_SECONDS);
+                "empty-deposit", null, MiningTestColony.IRON_PER_CYCLE, MiningTestColony.CYCLE_SECONDS);
 
             Assert.Throws<ArgumentException>(() => _colony.Mining.CreateCycle(emptyDeposit));
         }
@@ -86,7 +83,7 @@ namespace Colony.Tests.Economy
         {
             ResourceDefinition copper = _colony.CreateResource("copper");
             DepositDefinition copperDeposit = _colony.CreateDeposit(
-                "copper-deposit", copper, MiningTestColony.IRON_PER_CYCLE, BIG_CYCLE_SECONDS);
+                "copper-deposit", copper, MiningTestColony.IRON_PER_CYCLE, MiningTestColony.CYCLE_SECONDS);
 
             Assert.Throws<ArgumentException>(() => _colony.Mining.CreateCycle(copperDeposit));
         }
@@ -96,7 +93,7 @@ namespace Colony.Tests.Economy
         public void CreateCycle_AmountPerCycleBelowOne_Throws(int amountPerCycle)
         {
             DepositDefinition deposit = _colony.CreateDeposit(
-                "broken-deposit", _colony.Iron, amountPerCycle, BIG_CYCLE_SECONDS);
+                "broken-deposit", _colony.Iron, amountPerCycle, MiningTestColony.CYCLE_SECONDS);
 
             Assert.Throws<ArgumentException>(() => _colony.Mining.CreateCycle(deposit));
         }
@@ -149,7 +146,7 @@ namespace Colony.Tests.Economy
         }
 
         [Test]
-        public void RemoveCycle_StopsItsMining()
+        public void RemoveCycle_RunningCycle_StopsItsMining()
         {
             MiningCycle cycle = _colony.AddCycle();
             _colony.Simulation.Step(1);
@@ -167,8 +164,6 @@ namespace Colony.Tests.Economy
 
             Assert.Throws<ArgumentException>(() => _colony.Mining.RemoveCycle(cycle));
         }
-
-        // Extraction
 
         [Test]
         public void Tick_BeforeTheCycleEnds_AddsNothing()
@@ -188,6 +183,25 @@ namespace Colony.Tests.Economy
             _colony.Simulation.Step(MiningTestColony.CYCLE_TICKS);
 
             Assert.That(StoredIron, Is.EqualTo(MiningTestColony.IRON_PER_CYCLE));
+        }
+
+        [Test]
+        public void CreateCycle_CycleBetweenTicks_RoundsToTheNearestTick()
+        {
+            const float CYCLE_OF_TWO_AND_A_BIT_TICKS_SECONDS = 0.24f;
+            const int NEAREST_WHOLE_TICKS = 2;
+            DepositDefinition deposit = _colony.CreateDeposit(
+                "uneven-deposit", _colony.Iron, MiningTestColony.IRON_PER_CYCLE, CYCLE_OF_TWO_AND_A_BIT_TICKS_SECONDS);
+
+            MiningCycle cycle = _colony.Mining.CreateCycle(deposit);
+
+            Assert.That(cycle.TicksNeeded, Is.EqualTo(NEAREST_WHOLE_TICKS));
+        }
+
+        [Test]
+        public void RemoveCycle_WithoutACycle_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => _colony.Mining.RemoveCycle(null));
         }
 
         [Test]
@@ -220,8 +234,6 @@ namespace Colony.Tests.Economy
 
             Assert.That(StoredIron, Is.EqualTo(2 * MiningTestColony.IRON_PER_CYCLE));
         }
-
-        // Full storage
 
         [Test]
         public void Tick_StorageFull_WaitsWithTheFinishedCycle()
@@ -290,8 +302,6 @@ namespace Colony.Tests.Economy
             Assert.That(newerCycle.TicksDone, Is.EqualTo(newerCycle.TicksNeeded));
         }
 
-        // Power
-
         [Test]
         public void IsPaused_WhileTheColonyHasPower_IsFalse()
         {
@@ -303,7 +313,7 @@ namespace Colony.Tests.Economy
         {
             MiningCycle cycle = _colony.AddCycle();
             _colony.AddEnergyUserWithNoReserve();
-            _colony.Simulation.Step(TICKS_UNTIL_POWER_IS_CUT);
+            _colony.Simulation.Step(PoweredTestColony.TICKS_UNTIL_POWER_IS_CUT);
             int ticksDoneWhenPowerWasCut = cycle.TicksDone;
 
             _colony.Simulation.Step(2 * MiningTestColony.CYCLE_TICKS);
@@ -319,7 +329,7 @@ namespace Colony.Tests.Economy
         {
             MiningCycle cycle = _colony.AddCycle();
             BuildingDefinition energyUser = _colony.AddEnergyUserWithNoReserve();
-            _colony.Simulation.Step(TICKS_UNTIL_POWER_IS_CUT);
+            _colony.Simulation.Step(PoweredTestColony.TICKS_UNTIL_POWER_IS_CUT);
             int ticksDoneWhenPowerWasCut = cycle.TicksDone;
 
             _colony.Power.RemoveBuilding(energyUser);
@@ -328,8 +338,6 @@ namespace Colony.Tests.Economy
             Assert.That(_colony.Mining.IsPaused, Is.False);
             Assert.That(cycle.TicksDone, Is.EqualTo(ticksDoneWhenPowerWasCut + 1));
         }
-
-        // Saved progress
 
         [Test]
         public void CaptureState_MidCycle_HoldsTheTicks()
@@ -392,8 +400,8 @@ namespace Colony.Tests.Economy
             Assert.Throws<ArgumentNullException>(() => cycle.Restore(null));
         }
 
-        [TestCase(-1, 50)]
-        [TestCase(51, 50)]
+        [TestCase(-1, MiningTestColony.CYCLE_TICKS)]
+        [TestCase(MiningTestColony.CYCLE_TICKS + 1, MiningTestColony.CYCLE_TICKS)]
         [TestCase(0, 0)]
         [TestCase(0, -5)]
         public void Restore_TicksThatAreNotPossible_ThrowsAndChangesNothing(int ticksDone, int ticksNeeded)
@@ -409,7 +417,7 @@ namespace Colony.Tests.Economy
 
         private DepositDefinition CreateBigDeposit()
         {
-            return _colony.CreateDeposit("big-iron-deposit", _colony.Iron, IRON_PER_BIG_CYCLE, BIG_CYCLE_SECONDS);
+            return _colony.CreateDeposit("big-iron-deposit", _colony.Iron, IRON_PER_BIG_CYCLE, MiningTestColony.CYCLE_SECONDS);
         }
     }
 }

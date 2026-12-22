@@ -84,8 +84,6 @@ namespace Colony.Tests.Building
 
         private int StoredIron => _storage.GetAmount(_iron);
 
-        // Placing and removing
-
         [Test]
         public void TryPlace_Drill_GivesItAMiningCycleAtItsStart()
         {
@@ -139,8 +137,6 @@ namespace Colony.Tests.Building
 
             Assert.That(StoredIron, Is.EqualTo(ironBeforeRemoving));
         }
-
-        // Saving
 
         [Test]
         public void CaptureState_Drill_SavesItsProgress()
@@ -230,8 +226,6 @@ namespace Colony.Tests.Building
             Assert.That(exception.Message, Does.Contain("Saved building 1 ('mining-drill')"));
             AssertOnlyTheHouseStands();
         }
-
-        // A placed building on its own
 
         [Test]
         public void PlacedBuilding_DrillWithoutAMiningCycle_Throws()

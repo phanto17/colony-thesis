@@ -37,10 +37,8 @@ namespace Colony.Tests.Economy
 
         private ProductionSlot FirstSlot => _queue.Slots[0];
 
-        // Adding orders
-
         [Test]
-        public void AddOrder_TakesNothingFromStorageYet()
+        public void AddOrder_ValidOrder_TakesNothingFromStorageYet()
         {
             _queue.AddOrder(_colony.SteelRecipe, 3);
 
@@ -70,8 +68,6 @@ namespace Colony.Tests.Economy
 
             Assert.Throws<ArgumentException>(() => _queue.AddOrder(brokenRecipe, 1));
         }
-
-        // Making items
 
         [Test]
         public void Tick_FirstTickAfterAnOrder_TakesTheInputsOfOneItem()
@@ -136,7 +132,7 @@ namespace Colony.Tests.Economy
         [Test]
         public void Tick_OrdersOfTwoRecipes_AreMadeInTheOrderAdded()
         {
-            RecipeDefinition cheapSteel = _colony.CreateRecipe("cheap-steel", ironNeeded: 1, durationSeconds: 10f);
+            RecipeDefinition cheapSteel = _colony.CreateRecipe("cheap-steel", ironNeeded: 1, durationSeconds: ProductionTestColony.STEEL_SECONDS);
             _queue.AddOrder(_colony.SteelRecipe, 1);
             _queue.AddOrder(cheapSteel, 1);
 
@@ -145,8 +141,6 @@ namespace Colony.Tests.Economy
             Assert.That(FirstSlot.Recipe, Is.SameAs(_colony.SteelRecipe));
             Assert.That(_queue.Orders[0].Recipe, Is.SameAs(cheapSteel));
         }
-
-        // Item length in ticks
 
         [Test]
         public void Tick_RecipeShorterThanOneTick_TakesOneTick()
@@ -171,12 +165,10 @@ namespace Colony.Tests.Economy
             Assert.That(StoredSteel, Is.EqualTo(1));
         }
 
-        // Missing materials
-
         [Test]
         public void Tick_InputsMissing_TakesNothingAndWaitsForMaterials()
         {
-            RecipeDefinition expensiveSteel = _colony.CreateRecipe("expensive", STARTING_IRON + 1, 10f);
+            RecipeDefinition expensiveSteel = CreateRecipeNeedingMoreIronThanStored();
             _queue.AddOrder(expensiveSteel, 1);
 
             _colony.Simulation.Step(1);
@@ -189,7 +181,7 @@ namespace Colony.Tests.Economy
         [Test]
         public void Tick_FirstOrderShortOfInputs_LaterOrderDoesNotJumpAhead()
         {
-            RecipeDefinition expensiveSteel = _colony.CreateRecipe("expensive", STARTING_IRON + 1, 10f);
+            RecipeDefinition expensiveSteel = CreateRecipeNeedingMoreIronThanStored();
             _queue.AddOrder(expensiveSteel, 1);
             _queue.AddOrder(_colony.SteelRecipe, 1);
 
@@ -202,7 +194,7 @@ namespace Colony.Tests.Economy
         [Test]
         public void Tick_InputsArriveLater_StartsTheItem()
         {
-            RecipeDefinition expensiveSteel = _colony.CreateRecipe("expensive", STARTING_IRON + 1, 10f);
+            RecipeDefinition expensiveSteel = CreateRecipeNeedingMoreIronThanStored();
             _queue.AddOrder(expensiveSteel, 1);
             _colony.Simulation.Step(1);
 
@@ -221,8 +213,6 @@ namespace Colony.Tests.Economy
 
             Assert.That(_queue.IsWaitingForMaterials, Is.False);
         }
-
-        // Full storage
 
         [Test]
         public void Tick_OutputDoesNotFit_KeepsTheItemWaitingForSpace()
@@ -252,18 +242,26 @@ namespace Colony.Tests.Economy
             Assert.That(StoredIron, Is.EqualTo(STARTING_IRON - (2 * ProductionTestColony.IRON_PER_STEEL)));
         }
 
-        // Cancelling
-
         [Test]
-        public void CancelOrder_RemovesItsUnstartedItemsButTheStartedOneFinishes()
+        public void CancelOrder_OrderWithAStartedItem_RemovesTheOrder()
         {
             _queue.AddOrder(_colony.SteelRecipe, 3);
             _colony.Simulation.Step(1);
 
             _queue.CancelOrder(_queue.Orders[0]);
-            _colony.Simulation.Step(2 * ProductionTestColony.STEEL_TICKS);
 
             Assert.That(_queue.Orders, Is.Empty);
+        }
+
+        [Test]
+        public void Tick_AfterAnOrderWithAStartedItemWasCancelled_FinishesOnlyThatItem()
+        {
+            _queue.AddOrder(_colony.SteelRecipe, 3);
+            _colony.Simulation.Step(1);
+            _queue.CancelOrder(_queue.Orders[0]);
+
+            _colony.Simulation.Step(2 * ProductionTestColony.STEEL_TICKS);
+
             Assert.That(StoredSteel, Is.EqualTo(1));
             Assert.That(StoredIron, Is.EqualTo(STARTING_IRON - ProductionTestColony.IRON_PER_STEEL));
         }
@@ -282,8 +280,6 @@ namespace Colony.Tests.Economy
         {
             Assert.Throws<ArgumentNullException>(() => _queue.CancelOrder(null));
         }
-
-        // Saving
 
         [Test]
         public void Restore_FromACapturedState_ContinuesExactlyWhereItStopped()
@@ -335,8 +331,8 @@ namespace Colony.Tests.Economy
             Assert.Throws<ArgumentException>(() => _queue.Restore(state));
         }
 
-        [TestCase(101, 100)]
-        [TestCase(-1, 100)]
+        [TestCase(ProductionTestColony.STEEL_TICKS + 1, ProductionTestColony.STEEL_TICKS)]
+        [TestCase(-1, ProductionTestColony.STEEL_TICKS)]
         [TestCase(0, 0)]
         public void Restore_WithImpossibleTicksInAWorkingSlot_Throws(int ticksDone, int ticksNeeded)
         {
@@ -350,7 +346,7 @@ namespace Colony.Tests.Economy
         [Test]
         public void Restore_WithTicksInAnIdleSlot_Throws()
         {
-            ProductionQueueState state = CreateOneSlotState(null, new ProductionSlotState(null, 5, 100));
+            ProductionQueueState state = CreateOneSlotState(null, new ProductionSlotState(null, ticksDone: 5, ticksNeeded: ProductionTestColony.STEEL_TICKS));
 
             Assert.Throws<ArgumentException>(() => _queue.Restore(state));
         }
@@ -367,12 +363,40 @@ namespace Colony.Tests.Economy
             Assert.That(FirstSlot.Status, Is.EqualTo(ProductionSlotStatus.WaitingForSpace));
         }
 
+        [Test]
+        public void Restore_WithoutAState_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => _queue.Restore(null));
+        }
+
+        [Test]
+        public void StateConstructor_WithoutOrders_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(
+                () => new ProductionQueueState(null, Array.Empty<ProductionSlotState>()));
+        }
+
+        [Test]
+        public void StateConstructor_WithoutSlots_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(
+                () => new ProductionQueueState(Array.Empty<ProductionOrderState>(), null));
+        }
+
         private static ProductionQueueState CreateOneSlotState(ProductionOrderState? order, ProductionSlotState slot)
         {
             ProductionOrderState[] orderArray = order.HasValue
                 ? new[] { order.Value }
                 : Array.Empty<ProductionOrderState>();
             return new ProductionQueueState(orderArray, new[] { slot });
+        }
+
+        private RecipeDefinition CreateRecipeNeedingMoreIronThanStored()
+        {
+            return _colony.CreateRecipe(
+                "expensive",
+                ironNeeded: STARTING_IRON + 1,
+                durationSeconds: ProductionTestColony.STEEL_SECONDS);
         }
     }
 }

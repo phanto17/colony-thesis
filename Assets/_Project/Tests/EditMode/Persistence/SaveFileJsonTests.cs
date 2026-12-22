@@ -36,8 +36,6 @@ namespace Colony.Tests.Persistence
             _definitions.DestroyAll();
         }
 
-        // Through the text
-
         [Test]
         public void FromJson_TextFromToJson_KeepsTickCountPowerAndColonists()
         {
@@ -106,8 +104,6 @@ namespace Colony.Tests.Persistence
             ProductionSlotState idleSlot = restored.Buildings.PlacedBuildings[0].Production.Slots[1];
             Assert.That(idleSlot.Recipe, Is.Null);
         }
-
-        // Text that is not a save file of this version
 
         [TestCase(null)]
         [TestCase("")]

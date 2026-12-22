@@ -63,8 +63,6 @@ namespace Colony.Tests.Persistence
             _definitions.DestroyAll();
         }
 
-        // A good snapshot
-
         [Test]
         public void Apply_SavedColony_RestoresTickCountAndDay()
         {
@@ -204,8 +202,6 @@ namespace Colony.Tests.Persistence
             Assert.That(_target.Population.IsLost, Is.True);
             Assert.That(_target.Population.ColonistCount, Is.EqualTo(0));
         }
-
-        // A refused snapshot
 
         [Test]
         public void Apply_OverlappingBuildings_ThrowsSaveFileExceptionAndKeepsColony()

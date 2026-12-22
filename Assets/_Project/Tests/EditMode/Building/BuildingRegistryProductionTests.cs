@@ -86,8 +86,6 @@ namespace Colony.Tests.Building
 
         private int StoredSteel => _storage.GetAmount(_steel);
 
-        // Placing and removing
-
         [Test]
         public void TryPlace_Factory_GivesItLevelOneAndAnEmptyQueueWithOneSlot()
         {
@@ -131,8 +129,6 @@ namespace Colony.Tests.Building
             Assert.That(StoredSteel, Is.Zero);
             Assert.That(_storage.GetAmount(_iron), Is.EqualTo(STARTING_IRON - IRON_PER_STEEL));
         }
-
-        // Saving
 
         [Test]
         public void CaptureState_Factory_SavesItsLevelAndQueue()
@@ -246,8 +242,6 @@ namespace Colony.Tests.Building
             Assert.That(exception.Message, Does.Contain("Saved building 1 ('factory')"));
             AssertOnlyTheHouseStands();
         }
-
-        // A placed building on its own
 
         [Test]
         public void PlacedBuilding_FactoryWithoutAQueue_Throws()

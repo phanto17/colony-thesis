@@ -31,8 +31,6 @@ namespace Colony.Tests.Persistence
             _definitions.DestroyAll();
         }
 
-        // Round trip
-
         [Test]
         public void ToSnapshot_SavedSnapshot_KeepsTickCount()
         {
@@ -130,8 +128,6 @@ namespace Colony.Tests.Persistence
             Assert.That(restored.Population.IsLost, Is.False);
         }
 
-        // Unknown ids
-
         [Test]
         public void ToSnapshot_UnknownResource_ThrowsSaveFileExceptionNamingIt()
         {
@@ -174,8 +170,6 @@ namespace Colony.Tests.Persistence
             Assert.That(exception.Message, Does.Contain("removed-recipe").And.Contain("slot 1"));
         }
 
-        // Damaged files
-
         [Test]
         public void ToSnapshot_NegativeTickCount_ThrowsSaveFileException()
         {
@@ -207,8 +201,6 @@ namespace Colony.Tests.Persistence
 
             Assert.Throws<SaveFileException>(() => _converter.ToSnapshot(file));
         }
-
-        // Arguments
 
         [Test]
         public void Constructor_NullDatabase_ThrowsArgumentNullException()

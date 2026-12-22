@@ -31,11 +31,7 @@ namespace Colony.Economy
         /// </param>
         public ProductionSystem(GlobalStorage storage, PowerSystem power, double tickSeconds)
         {
-            if (!(tickSeconds > 0.0) || double.IsInfinity(tickSeconds))
-            {
-                throw new ArgumentOutOfRangeException(nameof(tickSeconds), tickSeconds, "A tick must last a positive time.");
-            }
-
+            TickDuration.RequireValidTickLength(tickSeconds, nameof(tickSeconds));
             _storage = storage ?? throw new ArgumentNullException(nameof(storage));
             _power = power ?? throw new ArgumentNullException(nameof(power));
             _tickSeconds = tickSeconds;

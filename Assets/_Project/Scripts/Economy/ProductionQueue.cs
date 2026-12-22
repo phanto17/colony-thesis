@@ -23,7 +23,7 @@ namespace Colony.Economy
         public const int MIN_ORDER_ITEMS = 1;
 
         /// <summary>Fewest ticks one item takes, however short its recipe.</summary>
-        public const int MIN_ITEM_TICKS = 1;
+        public const int MIN_ITEM_TICKS = TickDuration.MIN_TICKS;
 
         private readonly List<ProductionOrder> _orderList = new List<ProductionOrder>();
         private readonly ProductionSlot[] _slotArray;
@@ -195,7 +195,7 @@ namespace Colony.Economy
         {
             if (slot.Status == ProductionSlotStatus.Idle)
             {
-                TryStartNextItem(slot, storage);
+                StartNextItemIfPossible(slot, storage);
             }
 
             if (slot.Status == ProductionSlotStatus.Working)
@@ -207,11 +207,11 @@ namespace Colony.Economy
             // between items.
             if (slot.Status == ProductionSlotStatus.WaitingForSpace && TryDeliver(slot, storage))
             {
-                TryStartNextItem(slot, storage);
+                StartNextItemIfPossible(slot, storage);
             }
         }
 
-        private void TryStartNextItem(ProductionSlot slot, GlobalStorage storage)
+        private void StartNextItemIfPossible(ProductionSlot slot, GlobalStorage storage)
         {
             if (_orderList.Count == 0)
             {
@@ -225,20 +225,13 @@ namespace Colony.Economy
                 return;
             }
 
-            slot.Start(firstOrder.Recipe, GetItemTicks(firstOrder.Recipe));
+            int itemTicks = TickDuration.FromSeconds(firstOrder.Recipe.DurationSeconds, _tickSeconds);
+            slot.Start(firstOrder.Recipe, itemTicks);
             firstOrder.TakeOneItem();
             if (firstOrder.ItemsLeftToStart == 0)
             {
                 _orderList.RemoveAt(0);
             }
-        }
-
-        // The recipe's duration in whole ticks, rounded to the nearest tick: 10 s is 100 ticks
-        // of 0.1 s. A very short recipe still takes one tick.
-        private int GetItemTicks(RecipeDefinition recipe)
-        {
-            double ticks = Math.Round(recipe.DurationSeconds / _tickSeconds, MidpointRounding.AwayFromZero);
-            return Math.Max(MIN_ITEM_TICKS, (int)ticks);
         }
 
         private static bool IsPossibleSlotState(ProductionSlotState slot)

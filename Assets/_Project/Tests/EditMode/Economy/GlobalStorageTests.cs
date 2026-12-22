@@ -7,15 +7,21 @@ using NUnit.Framework;
 
 namespace Colony.Tests.Economy
 {
+    /// <summary>
+    /// Checks global storage: reading amounts and capacities, adding with overflow, all-or-nothing
+    /// removal, the starting stock, the save state, the item capacity bonus and the messages
+    /// published on every change.
+    /// </summary>
     public sealed class GlobalStorageTests
     {
         private const int IRON_CAPACITY = 100;
         private const int STEEL_CAPACITY = 60;
         private const int WATER_CAPACITY = 40;
         private const int SILO_BONUS = 200;
+        private const string RESOURCE_MISSING_FROM_STORAGE_ID = "copper";
 
         private readonly TestObjectTracker _tracker = new TestObjectTracker();
-        private readonly List<StoredAmountChanged> _messageList = new List<StoredAmountChanged>();
+        private readonly List<StoredAmountChanged> _amountMessageList = new List<StoredAmountChanged>();
         private readonly List<StorageCapacityChanged> _capacityMessageList = new List<StorageCapacityChanged>();
 
         private ResourceDefinition _iron;
@@ -32,7 +38,7 @@ namespace Colony.Tests.Economy
             _water = CreateResource("water", ResourceCategory.Water);
             _resourceArray = new[] { _iron, _steel, _water };
             _eventBus = new EventBus();
-            _eventBus.Subscribe<StoredAmountChanged>(_messageList.Add);
+            _eventBus.Subscribe<StoredAmountChanged>(_amountMessageList.Add);
             _eventBus.Subscribe<StorageCapacityChanged>(_capacityMessageList.Add);
         }
 
@@ -40,11 +46,9 @@ namespace Colony.Tests.Economy
         public void DestroyCreatedObjects()
         {
             _tracker.DestroyAll();
-            _messageList.Clear();
+            _amountMessageList.Clear();
             _capacityMessageList.Clear();
         }
-
-        // Constructor
 
         [Test]
         public void Constructor_NewStorage_HoldsNothing()
@@ -56,13 +60,41 @@ namespace Colony.Tests.Economy
         }
 
         [Test]
-        public void Constructor_NullArguments_Throw()
+        public void Constructor_WithoutResources_Throws()
         {
-            StorageSettings settings = CreateSettings();
+            Assert.Throws<ArgumentNullException>(() => new GlobalStorage(null, CreateSettings(), _eventBus));
+        }
 
-            Assert.Throws<ArgumentNullException>(() => new GlobalStorage(null, settings, _eventBus));
+        [Test]
+        public void Constructor_WithoutSettings_Throws()
+        {
             Assert.Throws<ArgumentNullException>(() => new GlobalStorage(_resourceArray, null, _eventBus));
-            Assert.Throws<ArgumentNullException>(() => new GlobalStorage(_resourceArray, settings, null));
+        }
+
+        [Test]
+        public void Constructor_WithoutAnEventBus_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => new GlobalStorage(_resourceArray, CreateSettings(), null));
+        }
+
+        [Test]
+        public void Holds_ResourceStorageWasCreatedWith_ReturnsTrue()
+        {
+            Assert.That(CreateStorage().Holds(_iron), Is.True);
+        }
+
+        [Test]
+        public void Holds_ResourceNotInStorage_ReturnsFalse()
+        {
+            GlobalStorage storage = CreateStorage();
+
+            Assert.That(storage.Holds(CreateResourceMissingFromStorage()), Is.False);
+        }
+
+        [Test]
+        public void Holds_NullResource_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => CreateStorage().Holds(null));
         }
 
         [Test]
@@ -82,19 +114,17 @@ namespace Colony.Tests.Economy
         [Test]
         public void Constructor_ResourceWithoutCapacity_Throws()
         {
-            ResourceDefinition copper = CreateResource("copper", ResourceCategory.Item);
+            ResourceDefinition copper = CreateResourceMissingFromStorage();
 
             Assert.Throws<ArgumentException>(
                 () => new GlobalStorage(new[] { _iron, copper }, CreateSettings(), _eventBus));
         }
 
-        // Reading
-
         [Test]
         public void GetAmount_ResourceNotInStorage_Throws()
         {
             GlobalStorage storage = CreateStorage();
-            ResourceDefinition copper = CreateResource("copper", ResourceCategory.Item);
+            ResourceDefinition copper = CreateResourceMissingFromStorage();
 
             Assert.Throws<ArgumentException>(() => storage.GetAmount(copper));
         }
@@ -123,8 +153,6 @@ namespace Colony.Tests.Economy
 
             Assert.That(storage.GetFreeSpace(_steel), Is.EqualTo(STEEL_CAPACITY - 25));
         }
-
-        // Add
 
         [Test]
         public void Add_WithFreeSpace_StoresAllAndReturnsNoOverflow()
@@ -184,7 +212,7 @@ namespace Colony.Tests.Economy
         public void Add_ResourceNotInStorage_Throws()
         {
             GlobalStorage storage = CreateStorage();
-            ResourceDefinition copper = CreateResource("copper", ResourceCategory.Item);
+            ResourceDefinition copper = CreateResourceMissingFromStorage();
 
             Assert.Throws<ArgumentException>(() => storage.Add(copper, 1));
         }
@@ -192,14 +220,16 @@ namespace Colony.Tests.Economy
         [Test]
         public void Add_StoresSomething_PublishesTheNewAmount()
         {
+            const int FIRST_AMOUNT = 10;
+            const int SECOND_AMOUNT = 5;
             GlobalStorage storage = CreateStorage();
-            storage.Add(_iron, 10);
+            storage.Add(_iron, FIRST_AMOUNT);
 
-            storage.Add(_iron, 5);
+            storage.Add(_iron, SECOND_AMOUNT);
 
-            Assert.That(_messageList, Has.Count.EqualTo(2));
-            Assert.That(_messageList[1].Resource, Is.SameAs(_iron));
-            Assert.That(_messageList[1].Amount, Is.EqualTo(15));
+            Assert.That(_amountMessageList, Has.Count.EqualTo(2));
+            Assert.That(_amountMessageList[1].Resource, Is.SameAs(_iron));
+            Assert.That(_amountMessageList[1].Amount, Is.EqualTo(FIRST_AMOUNT + SECOND_AMOUNT));
         }
 
         [Test]
@@ -209,22 +239,20 @@ namespace Colony.Tests.Economy
 
             storage.Add(_iron, 0);
 
-            Assert.That(_messageList, Is.Empty);
+            Assert.That(_amountMessageList, Is.Empty);
         }
 
         [Test]
-        public void Add_CategoryFull_PublishesNothing()
+        public void Add_ResourceFull_PublishesNothing()
         {
             GlobalStorage storage = CreateStorage();
             storage.Add(_water, WATER_CAPACITY);
-            _messageList.Clear();
+            _amountMessageList.Clear();
 
             storage.Add(_water, 1);
 
-            Assert.That(_messageList, Is.Empty);
+            Assert.That(_amountMessageList, Is.Empty);
         }
-
-        // CanAfford
 
         [Test]
         public void CanAfford_EnoughOfEverything_ReturnsTrue()
@@ -289,8 +317,6 @@ namespace Colony.Tests.Economy
             Assert.Throws<ArgumentOutOfRangeException>(() => storage.CanAfford(Cost(Amount(_iron, -1))));
         }
 
-        // TryRemove
-
         [Test]
         public void TryRemove_EnoughOfEverything_RemovesEachAmount()
         {
@@ -322,14 +348,14 @@ namespace Colony.Tests.Economy
             GlobalStorage storage = CreateStorage();
             storage.Add(_iron, 30);
             storage.Add(_steel, 4);
-            _messageList.Clear();
+            _amountMessageList.Clear();
 
             bool isRemoved = storage.TryRemove(Cost(Amount(_iron, 20), Amount(_steel, 5)));
 
             Assert.That(isRemoved, Is.False);
             Assert.That(storage.GetAmount(_iron), Is.EqualTo(30));
             Assert.That(storage.GetAmount(_steel), Is.EqualTo(4));
-            Assert.That(_messageList, Is.Empty);
+            Assert.That(_amountMessageList, Is.Empty);
         }
 
         [Test]
@@ -338,13 +364,13 @@ namespace Colony.Tests.Economy
             GlobalStorage storage = CreateStorage();
             storage.Add(_iron, 30);
             storage.Add(_steel, 10);
-            _messageList.Clear();
+            _amountMessageList.Clear();
 
             storage.TryRemove(Cost(Amount(_iron, 20), Amount(_steel, 5)));
 
-            Assert.That(_messageList, Has.Count.EqualTo(2));
-            Assert.That(_messageList[0].Amount, Is.EqualTo(10));
-            Assert.That(_messageList[1].Amount, Is.EqualTo(5));
+            Assert.That(_amountMessageList, Has.Count.EqualTo(2));
+            Assert.That(_amountMessageList[0].Amount, Is.EqualTo(10));
+            Assert.That(_amountMessageList[1].Amount, Is.EqualTo(5));
         }
 
         [Test]
@@ -362,12 +388,10 @@ namespace Colony.Tests.Economy
         public void TryRemove_ResourceNotInStorage_Throws()
         {
             GlobalStorage storage = CreateStorage();
-            ResourceDefinition copper = CreateResource("copper", ResourceCategory.Item);
+            ResourceDefinition copper = CreateResourceMissingFromStorage();
 
             Assert.Throws<ArgumentException>(() => storage.TryRemove(Cost(Amount(copper, 1))));
         }
-
-        // Remove (one resource)
 
         [Test]
         public void Remove_LessThanStored_LeavesTheRest()
@@ -385,13 +409,13 @@ namespace Colony.Tests.Economy
         {
             GlobalStorage storage = CreateStorage();
             storage.Add(_water, 10);
-            _messageList.Clear();
+            _amountMessageList.Clear();
 
             storage.Remove(_water, 10);
 
             Assert.That(storage.GetAmount(_water), Is.Zero);
-            Assert.That(_messageList, Has.Count.EqualTo(1));
-            Assert.That(_messageList[0].Amount, Is.Zero);
+            Assert.That(_amountMessageList, Has.Count.EqualTo(1));
+            Assert.That(_amountMessageList[0].Amount, Is.Zero);
         }
 
         [Test]
@@ -399,11 +423,11 @@ namespace Colony.Tests.Economy
         {
             GlobalStorage storage = CreateStorage();
             storage.Add(_water, 10);
-            _messageList.Clear();
+            _amountMessageList.Clear();
 
             storage.Remove(_water, 0);
 
-            Assert.That(_messageList, Is.Empty);
+            Assert.That(_amountMessageList, Is.Empty);
         }
 
         [Test]
@@ -428,12 +452,10 @@ namespace Colony.Tests.Economy
         public void Remove_ResourceNotInStorage_Throws()
         {
             GlobalStorage storage = CreateStorage();
-            ResourceDefinition copper = CreateResource("copper", ResourceCategory.Item);
+            ResourceDefinition copper = CreateResourceMissingFromStorage();
 
             Assert.Throws<ArgumentException>(() => storage.Remove(copper, 1));
         }
-
-        // Starting stock
 
         [Test]
         public void AddStartingStock_FromSettings_StoresEachEntry()
@@ -456,8 +478,6 @@ namespace Colony.Tests.Economy
 
             Assert.Throws<InvalidOperationException>(() => storage.AddStartingStock());
         }
-
-        // Save state
 
         [Test]
         public void CaptureState_ThenRestoreIntoNewStorage_HoldsTheSameAmounts()
@@ -512,18 +532,18 @@ namespace Colony.Tests.Economy
         }
 
         [Test]
-        public void Restore_PublishesOnlyChangedResources()
+        public void Restore_SomeAmountsUnchanged_PublishesOnlyTheChangedResources()
         {
             GlobalStorage storage = CreateStorage();
             storage.Add(_iron, 30);
             storage.Add(_steel, 10);
-            _messageList.Clear();
+            _amountMessageList.Clear();
 
             storage.Restore(State(Amount(_iron, 30), Amount(_steel, 4)));
 
-            Assert.That(_messageList, Has.Count.EqualTo(1));
-            Assert.That(_messageList[0].Resource, Is.SameAs(_steel));
-            Assert.That(_messageList[0].Amount, Is.EqualTo(4));
+            Assert.That(_amountMessageList, Has.Count.EqualTo(1));
+            Assert.That(_amountMessageList[0].Resource, Is.SameAs(_steel));
+            Assert.That(_amountMessageList[0].Amount, Is.EqualTo(4));
         }
 
         [Test]
@@ -543,7 +563,7 @@ namespace Colony.Tests.Economy
         {
             GlobalStorage storage = CreateStorage();
             storage.Add(_iron, 30);
-            ResourceDefinition copper = CreateResource("copper", ResourceCategory.Item);
+            ResourceDefinition copper = CreateResourceMissingFromStorage();
 
             Assert.Throws<ArgumentException>(() => storage.Restore(State(Amount(_iron, 5), Amount(copper, 1))));
             Assert.That(storage.GetAmount(_iron), Is.EqualTo(30));
@@ -564,8 +584,6 @@ namespace Colony.Tests.Economy
 
             Assert.Throws<ArgumentNullException>(() => storage.Restore(null));
         }
-
-        // Item capacity bonus
 
         [Test]
         public void AddItemCapacityBonus_Amount_RaisesTheCapacityOfEveryItem()
@@ -676,7 +694,7 @@ namespace Colony.Tests.Economy
             GlobalStorage storage = CreateStorage();
             storage.AddItemCapacityBonus(SILO_BONUS);
             storage.Add(_iron, IRON_CAPACITY + SILO_BONUS);
-            _messageList.Clear();
+            _amountMessageList.Clear();
 
             storage.RemoveItemCapacityBonus(SILO_BONUS);
             int overflow = storage.Add(_iron, 5);
@@ -684,7 +702,7 @@ namespace Colony.Tests.Economy
             Assert.That(storage.GetAmount(_iron), Is.EqualTo(IRON_CAPACITY + SILO_BONUS));
             Assert.That(storage.GetFreeSpace(_iron), Is.Zero);
             Assert.That(overflow, Is.EqualTo(5));
-            Assert.That(_messageList, Is.Empty);
+            Assert.That(_amountMessageList, Is.Empty);
         }
 
         [Test]
@@ -705,8 +723,6 @@ namespace Colony.Tests.Economy
             Assert.Throws<ArgumentOutOfRangeException>(() => storage.RemoveItemCapacityBonus(-1));
         }
 
-        // Helpers
-
         private static ResourceAmount Amount(ResourceDefinition resource, int amount)
         {
             return new ResourceAmount(resource, amount);
@@ -717,9 +733,20 @@ namespace Colony.Tests.Economy
             return amountArray;
         }
 
+        [Test]
+        public void StateConstructor_WithoutStoredAmounts_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => new GlobalStorageState(null));
+        }
+
         private static GlobalStorageState State(params ResourceAmount[] amountArray)
         {
             return new GlobalStorageState(amountArray);
+        }
+
+        private ResourceDefinition CreateResourceMissingFromStorage()
+        {
+            return CreateResource(RESOURCE_MISSING_FROM_STORAGE_ID, ResourceCategory.Item);
         }
 
         private ResourceDefinition CreateResource(string id, ResourceCategory category)
