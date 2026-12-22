@@ -102,6 +102,24 @@ namespace Colony.Data
             }
         }
 
+        private static void ValidateDepositExtraction(DepositDefinition deposit, List<string> problemList)
+        {
+            if (deposit.AmountPerCycle < DepositDefinition.MIN_AMOUNT_PER_CYCLE)
+            {
+                problemList.Add(
+                    $"{DEPOSIT_LABEL} '{deposit.name}': the amount per cycle is {deposit.AmountPerCycle}; " +
+                    $"it must be at least {DepositDefinition.MIN_AMOUNT_PER_CYCLE}.");
+            }
+
+            bool isCycleValid = float.IsFinite(deposit.CycleSeconds) && deposit.CycleSeconds > 0f;
+            if (!isCycleValid)
+            {
+                problemList.Add(
+                    $"{DEPOSIT_LABEL} '{deposit.name}': a cycle lasts {deposit.CycleSeconds} seconds; " +
+                    "it must be a number above 0.");
+            }
+        }
+
         private static void ValidateRecipeContent(
             RecipeDefinition recipe,
             HashSet<ResourceDefinition> knownResourceSet,
@@ -174,6 +192,7 @@ namespace Colony.Data
                 ValidateIdentity(
                     DEPOSIT_LABEL, deposit.name, deposit.Id, deposit.DisplayName, seenIdSet, problemList);
                 ValidateDepositResource(deposit, knownResourceSet, problemList);
+                ValidateDepositExtraction(deposit, problemList);
             }
         }
 

@@ -22,6 +22,15 @@ namespace Colony.Tests.Data
             return Track(DepositDefinition.CreateForTests(id, resource));
         }
 
+        public DepositDefinition CreateDeposit(
+            string id,
+            ResourceDefinition resource,
+            int amountPerCycle,
+            float cycleSeconds)
+        {
+            return Track(DepositDefinition.CreateForTests(id, resource, amountPerCycle, cycleSeconds));
+        }
+
         public RecipeDefinition CreateRecipe(
             string id,
             ResourceAmount[] inputArray,
