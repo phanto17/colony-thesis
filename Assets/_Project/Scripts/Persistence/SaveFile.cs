@@ -14,13 +14,14 @@ namespace Colony.Persistence
     /// Renaming one makes older files unreadable: change <see cref="CURRENT_FORMAT_VERSION"/>
     /// together with it. The version also changes when the same keys start to mean something
     /// else: version 2 came with the grid fitted to the map, where a building's column and
-    /// row name a different place than in version 1.
+    /// row name a different place than in version 1. Version 3 came with mining: a drill in the
+    /// file carries its mining cycle, which older files do not have.
     /// </remarks>
     [Serializable]
     internal sealed class SaveFile
     {
         /// <summary>The version this game writes and the only one it reads.</summary>
-        public const int CURRENT_FORMAT_VERSION = 2;
+        public const int CURRENT_FORMAT_VERSION = 3;
 
         [SerializeField] private int _formatVersion;
         [SerializeField] private long _tickCount;

@@ -75,7 +75,11 @@ namespace Colony.Game
                 _simulation.Clock.TickSeconds);
             _simulation.AddSystem(power);
 
-            // After the power balance, so a tick that cuts the power stops production at once.
+            // After the power balance, so a tick that cuts the power stops mining and production
+            // at once. Mining comes first, so a factory can use what was mined in the same tick.
+            MiningSystem mining = new MiningSystem(storage, power, _simulation.Clock.TickSeconds);
+            _simulation.AddSystem(mining);
+
             ProductionSystem production = new ProductionSystem(storage, power, _simulation.Clock.TickSeconds);
             _simulation.AddSystem(production);
 
@@ -96,7 +100,7 @@ namespace Colony.Game
                 _buildGridSettings.ColumnCount,
                 _buildGridSettings.RowCount);
             BuildGrid grid = new BuildGrid(ground);
-            BuildingRegistry registry = new BuildingRegistry(grid, storage, power, production);
+            BuildingRegistry registry = new BuildingRegistry(grid, storage, power, production, mining);
             BuildSite site = new BuildSite(_camera, geometry, _buildGridSettings.BuildLevelHeightMetres);
 
             _saver = new ColonySaver(_simulation, registry, storage, power, _population);

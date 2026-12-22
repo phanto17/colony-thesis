@@ -38,7 +38,7 @@ Each module lives in `Assets/_Project/Scripts/<Module>/` with its own assembly d
 | --- | --- | --- |
 | `Colony.Core` | Clock, calendar, event bus, system interface. No UnityEngine. | none |
 | `Colony.Data` | ScriptableObject definitions: buildings and grid sizes, resources, recipes, research, weather. | Core |
-| `Colony.Economy` | Global storage (items, food, water, energy), silo capacity, production queue, power balance, Tools and building condition. | Core, Data |
+| `Colony.Economy` | Global storage (items, food, water, energy), silo capacity, production queue, mining, power balance, Tools and building condition. | Core, Data |
 | `Colony.Population` | Colonist count, job assignment, daily food budget and starvation, morale, summoning. | Core, Data, Economy |
 | `Colony.Building` | Grid, placement, footprints, deposit checks, upgrades to level 2. | Core, Data, Economy |
 | `Colony.World` | Dome radius and segments, deposits, weather, day/night. | Core, Data |

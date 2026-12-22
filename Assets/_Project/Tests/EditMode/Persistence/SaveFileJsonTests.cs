@@ -17,6 +17,9 @@ namespace Colony.Tests.Persistence
         // Files of this version count building cells on the old 100 x 100 grid.
         private const int FORMAT_VERSION_BEFORE_MAP_GRID = 1;
 
+        // Files of this version hold drills without a mining cycle.
+        private const int FORMAT_VERSION_BEFORE_MINING = 2;
+
         private SaveTestDefinitions _definitions;
         private SaveFileConverter _converter;
 
@@ -78,6 +81,24 @@ namespace Colony.Tests.Persistence
         }
 
         [Test]
+        public void FromJson_TextFromToJson_KeepsMiningProgress()
+        {
+            ColonySnapshot restored = ThroughText(SaveTestSnapshots.Create(_definitions));
+
+            MiningCycleState drillCycle = restored.Buildings.PlacedBuildings[2].Mining;
+            Assert.That(drillCycle.TicksDone, Is.EqualTo(SaveTestSnapshots.MINING_TICKS_DONE));
+            Assert.That(drillCycle.TicksNeeded, Is.EqualTo(SaveTestDefinitions.MINING_CYCLE_TICKS));
+        }
+
+        [Test]
+        public void FromJson_BuildingOnNoDeposit_HasNoMiningCycle()
+        {
+            ColonySnapshot restored = ThroughText(SaveTestSnapshots.Create(_definitions));
+
+            Assert.That(restored.Buildings.PlacedBuildings[1].Mining, Is.Null);
+        }
+
+        [Test]
         public void FromJson_IdleSlot_StaysIdle()
         {
             ColonySnapshot restored = ThroughText(SaveTestSnapshots.Create(_definitions));
@@ -124,6 +145,14 @@ namespace Colony.Tests.Persistence
         public void FromJson_FormatVersionFromBeforeTheMapGrid_ThrowsSaveFileException()
         {
             string json = CreateEmptyColonyJson(FORMAT_VERSION_BEFORE_MAP_GRID);
+
+            Assert.Throws<SaveFileException>(() => _converter.FromJson(json));
+        }
+
+        [Test]
+        public void FromJson_FormatVersionFromBeforeMining_ThrowsSaveFileException()
+        {
+            string json = CreateEmptyColonyJson(FORMAT_VERSION_BEFORE_MINING);
 
             Assert.Throws<SaveFileException>(() => _converter.FromJson(json));
         }

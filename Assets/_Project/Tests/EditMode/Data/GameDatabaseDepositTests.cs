@@ -8,6 +8,7 @@ namespace Colony.Tests.Data
     {
         private const string IRON_ID = "iron";
         private const string IRON_DEPOSIT_ID = "iron-deposit";
+        private const float VALID_CYCLE_SECONDS = 5f;
 
         private readonly DataTestObjects _objects = new DataTestObjects();
 
@@ -100,6 +101,43 @@ namespace Colony.Tests.Data
                 _objects.CreateDeposit("rich-iron-deposit", _iron));
 
             Assert.That(database.Validate(), Is.Empty);
+        }
+
+        [Test]
+        public void Validate_WithSmallestAmountAndShortCycle_ReturnsNoProblems()
+        {
+            GameDatabase database = CreateDatabaseWith(_objects.CreateDeposit(
+                IRON_DEPOSIT_ID, _iron, DepositDefinition.MIN_AMOUNT_PER_CYCLE, cycleSeconds: 0.1f));
+
+            Assert.That(database.Validate(), Is.Empty);
+        }
+
+        [TestCase(0)]
+        [TestCase(-3)]
+        public void Validate_WithAmountPerCycleBelowOne_ReportsIt(int amountPerCycle)
+        {
+            GameDatabase database = CreateDatabaseWith(_objects.CreateDeposit(
+                IRON_DEPOSIT_ID, _iron, amountPerCycle, VALID_CYCLE_SECONDS));
+
+            IReadOnlyList<string> problemList = database.Validate();
+
+            Assert.That(problemList, Has.Count.EqualTo(1));
+            Assert.That(problemList[0], Does.Contain($"the amount per cycle is {amountPerCycle}"));
+        }
+
+        [TestCase(0f)]
+        [TestCase(-5f)]
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        public void Validate_WithCycleThatIsNotAboveZero_ReportsIt(float cycleSeconds)
+        {
+            GameDatabase database = CreateDatabaseWith(_objects.CreateDeposit(
+                IRON_DEPOSIT_ID, _iron, DepositDefinition.MIN_AMOUNT_PER_CYCLE, cycleSeconds));
+
+            IReadOnlyList<string> problemList = database.Validate();
+
+            Assert.That(problemList, Has.Count.EqualTo(1));
+            Assert.That(problemList[0], Does.Contain("it must be a number above 0"));
         }
 
         private GameDatabase CreateDatabaseWith(params DepositDefinition[] depositArray)

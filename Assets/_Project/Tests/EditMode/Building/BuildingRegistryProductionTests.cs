@@ -75,7 +75,9 @@ namespace Colony.Tests.Building
             _production = new ProductionSystem(_storage, power, Simulation.DEFAULT_TICK_SECONDS);
             _simulation.AddSystem(power);
             _simulation.AddSystem(_production);
-            _registry = new BuildingRegistry(new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), _storage, power, _production);
+            MiningSystem mining = new MiningSystem(_storage, power, Simulation.DEFAULT_TICK_SECONDS);
+            _registry = new BuildingRegistry(
+                new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), _storage, power, _production, mining);
         }
 
         [TearDown]

@@ -26,6 +26,7 @@ namespace Colony.Tests.Building
         private const float SUNSET_HOUR = 18f;
         private const int NO_WIND_PERCENT = 0;
         private const int RESTART_ENERGY_AMOUNT = 1;
+        private const int SAVED_CYCLE_TICKS = 10;
 
         // Ground used by every test (all buildings here cover 2 × 2 cells):
         // iron deposit on columns 2–4, rows 2–4; copper deposit on columns 7–8, rows 7–8;
@@ -193,7 +194,7 @@ namespace Colony.Tests.Building
         [Test]
         public void Restore_ADrillOnItsDeposit_PutsItBack()
         {
-            _registry.Restore(CreateState(new PlacedBuildingState(_drill, IRON_DEPOSIT_ORIGIN)));
+            _registry.Restore(CreateState(CreateSavedDrill(IRON_DEPOSIT_ORIGIN)));
 
             Assert.That(_registry.PlacedBuildings, Has.Count.EqualTo(1));
         }
@@ -202,7 +203,7 @@ namespace Colony.Tests.Building
         public void Restore_ADrillOffItsDeposit_ThrowsAndChangesNothing()
         {
             _registry.TryPlace(_ordinaryBuilding, PLAIN_GROUND);
-            BuildingRegistryState state = CreateState(new PlacedBuildingState(_drill, HALF_ON_IRON_DEPOSIT));
+            BuildingRegistryState state = CreateState(CreateSavedDrill(HALF_ON_IRON_DEPOSIT));
 
             Assert.Throws<ArgumentException>(() => _registry.Restore(state));
             AssertOnlyTheBuildingOnPlainGroundStands();
@@ -223,6 +224,17 @@ namespace Colony.Tests.Building
         private static BuildingRegistryState CreateState(params PlacedBuildingState[] entryArray)
         {
             return new BuildingRegistryState(entryArray);
+        }
+
+        // A drill is always saved with its mining cycle; here one that has just started.
+        private PlacedBuildingState CreateSavedDrill(GridCell origin)
+        {
+            return new PlacedBuildingState(
+                _drill,
+                origin,
+                BuildingDefinition.MIN_LEVEL,
+                production: null,
+                new MiningCycleState(ticksDone: 0, SAVED_CYCLE_TICKS));
         }
 
         private void AssertOnlyTheBuildingOnPlainGroundStands()
@@ -256,7 +268,8 @@ namespace Colony.Tests.Building
                 _energy, SUNRISE_HOUR, SUNSET_HOUR, NO_WIND_PERCENT, RESTART_ENERGY_AMOUNT));
             PowerSystem power = new PowerSystem(storage, energySettings, new EventBus(), Simulation.DEFAULT_TICK_SECONDS);
             ProductionSystem production = new ProductionSystem(storage, power, Simulation.DEFAULT_TICK_SECONDS);
-            return new BuildingRegistry(new BuildGrid(_ground), storage, power, production);
+            MiningSystem mining = new MiningSystem(storage, power, Simulation.DEFAULT_TICK_SECONDS);
+            return new BuildingRegistry(new BuildGrid(_ground), storage, power, production, mining);
         }
 
         private T Track<T>(T createdObject) where T : Object

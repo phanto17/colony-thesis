@@ -9,8 +9,8 @@ namespace Colony.Tests.Persistence
     /// <summary>
     /// Colony snapshots built by hand for the save file tests. The standard one holds 7 Iron and
     /// 2 Steel, a level 2 factory at (2, 3) with one order of 3 Steel, one slot 10 ticks into a
-    /// Steel and one idle slot, a house at (0, 0), power on with 42 pieces pending, and 5 living
-    /// colonists, at tick 12345.
+    /// Steel and one idle slot, a house at (0, 0), a mining drill at (3, 0) 20 ticks into its
+    /// cycle, power on with 42 pieces pending, and 5 living colonists, at tick 12345.
     /// </summary>
     internal static class SaveTestSnapshots
     {
@@ -19,11 +19,13 @@ namespace Colony.Tests.Persistence
         public const int STEEL_AMOUNT = 2;
         public const int ORDER_ITEMS = 3;
         public const int SLOT_TICKS_DONE = 10;
+        public const int MINING_TICKS_DONE = 20;
         public const long PENDING_ENERGY_PIECES = 42;
         public const int COLONIST_COUNT = 5;
 
         public static readonly GridCell FACTORY_CELL = new GridCell(2, 3);
         public static readonly GridCell HOUSE_CELL = new GridCell(0, 0);
+        public static readonly GridCell DRILL_CELL = new GridCell(3, 0);
 
         public static ColonySnapshot Create(SaveTestDefinitions definitions)
         {
@@ -74,6 +76,12 @@ namespace Colony.Tests.Persistence
             {
                 new PlacedBuildingState(definitions.Factory, FACTORY_CELL, BuildingDefinition.MAX_LEVEL, factoryQueue),
                 new PlacedBuildingState(plainBuilding, HOUSE_CELL),
+                new PlacedBuildingState(
+                    definitions.Drill,
+                    DRILL_CELL,
+                    BuildingDefinition.MIN_LEVEL,
+                    production: null,
+                    new MiningCycleState(MINING_TICKS_DONE, SaveTestDefinitions.MINING_CYCLE_TICKS)),
             });
         }
     }

@@ -6,7 +6,7 @@
 
 ## Po co nam to
 
-Fabryka to serce gospodarki (GDD, rozdział 9): wiertnice wydobywają surowce, a fabryka zamienia je na materiały budowlane, części i Tools. Bez niej gracz miałby tylko to, co wykopie, i nie mógłby zbudować droższych budynków (np. turbiny wiatrowej, która potrzebuje stali).
+Fabryka to serce gospodarki (GDD, rozdział 9): wiertnice wydobywają surowce (zob. 15), a fabryka zamienia je na materiały budowlane, części i Tools. Bez niej gracz miałby tylko to, co wykopie, i nie mógłby zbudować droższych budynków (np. turbiny wiatrowej, która potrzebuje stali).
 
 GDD opisuje, jak to ma wyglądać dla gracza: wybiera przepis, ustala liczbę sztuk i dodaje zlecenie do kolejki. Każdy przedmiot potrzebuje surowców i czasu. Fabryka na poziomie 1 robi jeden przedmiot naraz, na poziomie 2 dwa. Potrzebujemy więc reguły, która:
 
@@ -27,7 +27,7 @@ GDD opisuje, jak to ma wyglądać dla gracza: wybiera przepis, ustala liczbę sz
 5. **Czas w tickach.** Przepis ma czas w sekundach (np. 10 s). Kolejka zamienia go na ticki, gdy przedmiot się zaczyna: 10 s przy ticku 0,1 s to 100 ticków. Czas jest zaokrąglany do najbliższego ticka, a bardzo krótki przepis trwa co najmniej 1 tick. Przykład: zlecenie dodane między tickami; w pierwszym ticku przedmiot się zaczyna (żelazo maleje o 2), a w setnym ticku stal trafia do magazynu.
 6. **Brak surowców.** Gdy magazyn nie ma wejść pierwszego zlecenia, miejsce zostaje wolne i nic nie jest pobierane. Kolejka zapamiętuje wtedy, że **czeka na materiały**, a panel fabryki to pokazuje. Późniejsze zlecenia nie przeskakują pierwszego: kolejka idzie ściśle po kolei. Gdy surowce się pojawią, przedmiot zaczyna się w następnym ticku.
 7. **Pełny magazyn.** Gdy gotowe wyjścia nie mieszczą się w magazynie, przedmiot czeka w swoim miejscu (stan „storage full”) i nic nie przepada. Miejsce jest w tym czasie zajęte. Gdy w magazynie zwolni się miejsce, przedmiot trafia do niego, a miejsce zaczyna następny. To odpowiedź na otwarte pytanie z magazynu „co robi produkcja z nadmiarem” (decyzja z 3 grudnia 2026).
-8. **Brak zasilania.** System produkcji w każdym ticku pyta bilans energii (zob. 09), czy kolonia ma zasilanie. Jeśli nie, żadna kolejka nie rusza: postęp się nie zmienia, nic się nie zaczyna i nic nie jest oddawane. Postęp nie przepada; gdy zasilanie wraca, przedmiot jest robiony dalej. System produkcji jest dodany do symulacji po bilansie energii, więc tick, w którym zabraknie energii, już zatrzymuje produkcję.
+8. **Brak zasilania.** System produkcji w każdym ticku pyta bilans energii (zob. 09), czy kolonia ma zasilanie. Jeśli nie, żadna kolejka nie rusza: postęp się nie zmienia, nic się nie zaczyna i nic nie jest oddawane. Postęp nie przepada; gdy zasilanie wraca, przedmiot jest robiony dalej. System produkcji jest dodany do symulacji po bilansie energii i po wydobyciu (zob. 15), więc tick, w którym zabraknie energii, już zatrzymuje produkcję.
 9. **Kilka fabryk.** Kolejki działają w kolejności, w jakiej postawiono fabryki. Gdy surowców wystarczy tylko na jeden przedmiot, dostaje je fabryka postawiona najwcześniej.
 10. **Anulowanie zlecenia.** Gracz może anulować zlecenie z kolejki. Znikają sztuki, których jeszcze nie zaczęto. Przedmiot, który już jest w miejscu produkcji, zostaje dokończony. Nie ma czego zwracać, bo niezaczęte sztuki nic nie pobrały.
 11. **Usunięcie fabryki.** Gdy gracz usuwa fabrykę, znika ona razem z kolejką. Surowce w przedmiotach, które były w trakcie robienia, przepadają, zgodnie z zasadą „przy usuwaniu nic nie wraca” (zob. 05).
@@ -88,7 +88,7 @@ Panel tylko woła publiczne metody kolejki (`AddOrder`, `CancelOrder`) i czyta j
 - `Assets/_Project/Scripts/Data/BuildingDefinition.cs`, `BuildingDefinitionCheck.cs`: liczba miejsc produkcji na każdym poziomie i jej sprawdzanie.
 - `Assets/_Project/Scripts/Building/`: `PlacedBuilding` (poziom i kolejka), `PlacedBuildingState`, `BuildingRegistry`.
 - `Assets/_Project/Scripts/UI/FactoryPanelView.cs`, `FactoryPanelText.cs`; `Assets/_Project/UI/FactoryPanel.uxml`, `FactoryPanel.uss`: panel fabryki.
-- `Assets/_Project/Scripts/Game/BuildingPlacementController.cs`: kliknięcie fabryki; `GameBootstrap.cs`: tworzy system produkcji po bilansie energii.
+- `Assets/_Project/Scripts/Game/BuildingPlacementController.cs`: kliknięcie fabryki; `GameBootstrap.cs`: tworzy system produkcji po bilansie energii i po systemie wydobycia.
 - `Assets/_Project/Data/Buildings/Factory.asset`: liczba miejsc produkcji fabryki.
 - `Main.unity`: obiekt `Factory Panel` (UI Document i `FactoryPanelView`), przypisany do `Game Bootstrap`.
 - `Assets/_Project/Tests/EditMode/Economy/ProductionQueueTests.cs`, `ProductionSystemTests.cs`, `ProductionTestColony.cs`; `Assets/_Project/Tests/EditMode/Building/BuildingRegistryProductionTests.cs`; `Assets/_Project/Tests/EditMode/Data/GameDatabaseBuildingRulesTests.cs`; `Assets/_Project/Tests/EditMode/UI/FactoryPanelTextTests.cs`: testy.
