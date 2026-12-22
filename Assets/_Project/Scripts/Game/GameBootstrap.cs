@@ -192,14 +192,20 @@ namespace Colony.Game
         }
 
         /// <summary>
-        /// Replaces the colony with the quick save. If the save cannot be used, the game that
-        /// was running goes on unchanged and the HUD says why.
+        /// Replaces the colony with the quick save. If there is no save yet or the save cannot
+        /// be used, the game that was running goes on unchanged and the HUD says why.
         /// </summary>
         private void QuickLoad()
         {
             try
             {
-                _saver.Apply(_saveFileConverter.FromJson(_saveFileStore.Read()));
+                if (!_saveFileStore.TryRead(out string saveText))
+                {
+                    _hud.ShowMessage(HudText.NO_SAVED_GAME_MESSAGE);
+                    return;
+                }
+
+                _saver.Apply(_saveFileConverter.FromJson(saveText));
             }
             catch (SaveFileException exception)
             {

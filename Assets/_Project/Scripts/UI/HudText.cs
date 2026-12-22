@@ -14,6 +14,7 @@ namespace Colony.UI
         public const int MINUTES_PER_DAY = HOURS_PER_DAY * MINUTES_PER_HOUR;
         public const string GAME_SAVED_MESSAGE = "Game saved";
         public const string GAME_LOADED_MESSAGE = "Game loaded";
+        public const string NO_SAVED_GAME_MESSAGE = "No saved game yet";
         public const string PAUSE_BUTTON_TEXT = "Pause";
 
         private const string DAY_FORMAT = "Day {0}";
