@@ -25,7 +25,8 @@ namespace Colony.Tests.Persistence
 
         public static readonly GridCell FACTORY_CELL = new GridCell(2, 3);
         public static readonly GridCell HOUSE_CELL = new GridCell(0, 0);
-        public static readonly GridCell DRILL_CELL = new GridCell(3, 0);
+
+        private static readonly GridCell DRILL_CELL = new GridCell(3, 0);
 
         public static ColonySnapshot Create(SaveTestDefinitions definitions)
         {
