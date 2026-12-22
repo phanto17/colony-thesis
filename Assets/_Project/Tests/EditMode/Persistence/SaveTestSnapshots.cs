@@ -81,7 +81,7 @@ namespace Colony.Tests.Persistence
                     definitions.Drill,
                     DRILL_CELL,
                     BuildingDefinition.MIN_LEVEL,
-                    production: null,
+                    productionQueue: null,
                     new MiningCycleState(MINING_TICKS_DONE, SaveTestDefinitions.MINING_CYCLE_TICKS)),
             });
         }

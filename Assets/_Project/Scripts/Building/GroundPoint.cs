@@ -6,16 +6,16 @@ namespace Colony.Building
     /// </summary>
     public readonly struct GroundPoint
     {
-        public GroundPoint(float x, float z)
+        public GroundPoint(float xMetres, float zMetres)
         {
-            X = x;
-            Z = z;
+            XMetres = xMetres;
+            ZMetres = zMetres;
         }
 
         /// <summary>Metres along the X axis (the direction of grid columns).</summary>
-        public float X { get; }
+        public float XMetres { get; }
 
         /// <summary>Metres along the Z axis (the direction of grid rows).</summary>
-        public float Z { get; }
+        public float ZMetres { get; }
     }
 }

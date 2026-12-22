@@ -163,7 +163,7 @@ namespace Colony.Building
             }
         }
 
-        private static void RequireValidSavedLevelAndQueue(PlacedBuildingState entry, int entryNumber, string parameterName)
+        private static void RequireValidSavedLevel(PlacedBuildingState entry, int entryNumber, string parameterName)
         {
             BuildingDefinition definition = entry.Definition;
             if (entry.Level < BuildingDefinition.MIN_LEVEL || entry.Level > definition.MaxLevel)
@@ -173,8 +173,12 @@ namespace Colony.Building
                     $"levels {BuildingDefinition.MIN_LEVEL} to {definition.MaxLevel}.",
                     parameterName);
             }
+        }
 
-            bool hasSavedQueue = entry.Production != null;
+        private static void RequireMatchingSavedQueue(PlacedBuildingState entry, int entryNumber, string parameterName)
+        {
+            BuildingDefinition definition = entry.Definition;
+            bool hasSavedQueue = entry.ProductionQueue != null;
             if (hasSavedQueue != definition.HasProductionQueue)
             {
                 string problem = hasSavedQueue
@@ -187,7 +191,7 @@ namespace Colony.Building
         private static void RequireMatchingSavedMiningCycle(PlacedBuildingState entry, int entryNumber, string parameterName)
         {
             BuildingDefinition definition = entry.Definition;
-            bool hasSavedCycle = entry.Mining != null;
+            bool hasSavedCycle = entry.MiningCycle != null;
             bool extractsDeposit = definition.RequiredDeposit != null;
             if (hasSavedCycle != extractsDeposit)
             {
@@ -235,34 +239,47 @@ namespace Colony.Building
             List<PlacedBuilding> checkedBuildingList = new List<PlacedBuilding>(state.PlacedBuildings.Count);
             for (int i = 0; i < state.PlacedBuildings.Count; i++)
             {
-                PlacedBuildingState entry = state.PlacedBuildings[i];
-                if (entry.Definition == null)
-                {
-                    throw new ArgumentException($"Saved building {i + 1} has no definition.", nameof(state));
-                }
-
-                RequireValidSavedLevelAndQueue(entry, i + 1, nameof(state));
-                RequireMatchingSavedMiningCycle(entry, i + 1, nameof(state));
-                PlacedBuilding building = CreateBuilding(
-                    entry.Definition,
-                    GetFootprintArea(entry.Definition, entry.Origin),
-                    entry.Level);
-                RestoreQueue(building, entry.Production, i + 1, nameof(state));
-                RestoreMiningCycle(building, entry.Mining, i + 1, nameof(state));
-                PlacementResult result = CheckCells(checkGrid, entry.Definition, building.Area);
-                if (result != PlacementResult.Allowed)
-                {
-                    throw new ArgumentException(
-                        $"Saved building {i + 1} ('{entry.Definition.name}', {building.Area}) " +
-                        $"cannot stand there: {result}.",
-                        nameof(state));
-                }
-
+                int entryNumber = i + 1;
+                PlacedBuilding building = CreateCheckedBuilding(
+                    state.PlacedBuildings[i], entryNumber, checkGrid, nameof(state));
                 checkGrid.Occupy(building);
                 checkedBuildingList.Add(building);
             }
 
             return checkedBuildingList;
+        }
+
+        private PlacedBuilding CreateCheckedBuilding(
+            PlacedBuildingState entry,
+            int entryNumber,
+            BuildGrid checkGrid,
+            string parameterName)
+        {
+            if (entry.Definition == null)
+            {
+                throw new ArgumentException($"Saved building {entryNumber} has no definition.", parameterName);
+            }
+
+            RequireValidSavedLevel(entry, entryNumber, parameterName);
+            RequireMatchingSavedQueue(entry, entryNumber, parameterName);
+            RequireMatchingSavedMiningCycle(entry, entryNumber, parameterName);
+            PlacedBuilding building = CreateBuilding(
+                entry.Definition,
+                GetFootprintArea(entry.Definition, entry.Origin),
+                entry.Level);
+            RestoreQueue(building, entry.ProductionQueue, entryNumber, parameterName);
+            RestoreMiningCycle(building, entry.MiningCycle, entryNumber, parameterName);
+
+            PlacementResult result = CheckCells(checkGrid, entry.Definition, building.Area);
+            if (result != PlacementResult.Allowed)
+            {
+                throw new ArgumentException(
+                    $"Saved building {entryNumber} ('{entry.Definition.name}', {building.Area}) " +
+                    $"cannot stand there: {result}.",
+                    parameterName);
+            }
+
+            return building;
         }
 
         // A restored queue is filled before its building is added, so a broken queue stops the
@@ -321,12 +338,18 @@ namespace Colony.Building
         // its start; they start running only when the building is added.
         private PlacedBuilding CreateBuilding(BuildingDefinition definition, GridArea area, int level)
         {
-            ProductionQueue productionQueue = definition.HasProductionQueue
-                ? _production.CreateQueue(definition.GetProductionSlots(level))
-                : null;
-            MiningCycle miningCycle = definition.RequiredDeposit != null
-                ? _mining.CreateCycle(definition.RequiredDeposit)
-                : null;
+            ProductionQueue productionQueue = null;
+            if (definition.HasProductionQueue)
+            {
+                productionQueue = _production.CreateQueue(definition.GetProductionSlots(level));
+            }
+
+            MiningCycle miningCycle = null;
+            if (definition.RequiredDeposit != null)
+            {
+                miningCycle = _mining.CreateCycle(definition.RequiredDeposit);
+            }
+
             return new PlacedBuilding(definition, area, level, productionQueue, miningCycle);
         }
 

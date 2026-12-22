@@ -4,6 +4,10 @@ using NUnit.Framework;
 
 namespace Colony.Tests.Building
 {
+    /// <summary>
+    /// Checks the conversion between positions in metres and grid cells: which footprint a point
+    /// snaps to, which cell a point lies in, and where the centre of an area is.
+    /// </summary>
     public sealed class BuildGridGeometryTests
     {
         private const float CELL_SIZE_METRES = 10f;
@@ -128,19 +132,30 @@ namespace Colony.Tests.Building
 
             GridArea area = _geometry.GetAreaCenteredAt(point, columnCount: 1, rowCount: 1);
 
-            Assert.That(area.Origin, Is.EqualTo(new GridCell(-1, 100)));
+            Assert.That(area.Origin, Is.EqualTo(new GridCell(-1, ROW_COUNT)));
         }
 
         [Test]
-        public void GetAreaCenteredAt_KeepsTheRequestedFootprintSize()
+        public void GetAreaCenteredAt_ThreeByTwoFootprint_KeepsItsSize()
         {
+            const int FOOTPRINT_COLUMNS = 3;
+            const int FOOTPRINT_ROWS = 2;
+
             GridArea area = _geometry.GetAreaCenteredAt(
                 new GroundPoint(0f, 0f),
-                columnCount: 3,
-                rowCount: 2);
+                FOOTPRINT_COLUMNS,
+                FOOTPRINT_ROWS);
 
-            Assert.That(area.ColumnCount, Is.EqualTo(3));
-            Assert.That(area.RowCount, Is.EqualTo(2));
+            Assert.That(area.ColumnCount, Is.EqualTo(FOOTPRINT_COLUMNS));
+            Assert.That(area.RowCount, Is.EqualTo(FOOTPRINT_ROWS));
+        }
+
+        [TestCase(0, 1)]
+        [TestCase(1, 0)]
+        public void GetAreaCenteredAt_FootprintWithoutCells_Throws(int columnCount, int rowCount)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => _geometry.GetAreaCenteredAt(new GroundPoint(0f, 0f), columnCount, rowCount));
         }
 
         [Test]
@@ -150,8 +165,8 @@ namespace Colony.Tests.Building
 
             GroundPoint center = _geometry.GetCenter(area);
 
-            Assert.That(center.X, Is.EqualTo(-495f).Within(TOLERANCE_METRES));
-            Assert.That(center.Z, Is.EqualTo(-495f).Within(TOLERANCE_METRES));
+            Assert.That(center.XMetres, Is.EqualTo(-495f).Within(TOLERANCE_METRES));
+            Assert.That(center.ZMetres, Is.EqualTo(-495f).Within(TOLERANCE_METRES));
         }
 
         [Test]
@@ -161,8 +176,8 @@ namespace Colony.Tests.Building
 
             GroundPoint center = _geometry.GetCenter(area);
 
-            Assert.That(center.X, Is.EqualTo(0f).Within(TOLERANCE_METRES));
-            Assert.That(center.Z, Is.EqualTo(0f).Within(TOLERANCE_METRES));
+            Assert.That(center.XMetres, Is.EqualTo(0f).Within(TOLERANCE_METRES));
+            Assert.That(center.ZMetres, Is.EqualTo(0f).Within(TOLERANCE_METRES));
         }
 
         [Test]
@@ -174,8 +189,8 @@ namespace Colony.Tests.Building
             GroundPoint center = _geometry.GetCenter(area);
 
             float halfCellMetres = CELL_SIZE_METRES / 2f;
-            Assert.That(Math.Abs(center.X - point.X), Is.LessThanOrEqualTo(halfCellMetres));
-            Assert.That(Math.Abs(center.Z - point.Z), Is.LessThanOrEqualTo(halfCellMetres));
+            Assert.That(Math.Abs(center.XMetres - point.XMetres), Is.LessThanOrEqualTo(halfCellMetres));
+            Assert.That(Math.Abs(center.ZMetres - point.ZMetres), Is.LessThanOrEqualTo(halfCellMetres));
         }
     }
 }

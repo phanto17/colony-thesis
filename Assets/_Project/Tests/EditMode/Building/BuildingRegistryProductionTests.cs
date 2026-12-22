@@ -14,18 +14,13 @@ namespace Colony.Tests.Building
     /// </summary>
     public sealed class BuildingRegistryProductionTests
     {
-        private const int GRID_SIZE_CELLS = 10;
         private const int STORAGE_CAPACITY = 100;
         private const int STARTING_IRON = 50;
         private const int IRON_PER_STEEL = 2;
-        private const float STEEL_SECONDS = 10f;
         private const int STEEL_TICKS = 100;
-        private const double DAY_LENGTH_SECONDS = 240.0;
-        private const float SUNRISE_HOUR = 6f;
-        private const float SUNSET_HOUR = 18f;
-        private const int NO_WIND_PERCENT = 0;
-        private const int RESTART_ENERGY_AMOUNT = 1;
+        private const float STEEL_SECONDS = (float)(STEEL_TICKS * Simulation.DEFAULT_TICK_SECONDS);
         private const int UPGRADE_IRON = 10;
+        private const string FACTORY_ID = "factory";
 
         private static readonly GridCell FACTORY_CELL = new GridCell(0, 0);
         private static readonly GridCell OTHER_CELL = new GridCell(5, 5);
@@ -53,30 +48,24 @@ namespace Colony.Tests.Building
                 new[] { new ResourceAmount(_iron, IRON_PER_STEEL) },
                 new[] { new ResourceAmount(_steel, 1) },
                 STEEL_SECONDS));
-            _factory = _tracker.Track(BuildingDefinition.CreateForTests("factory", footprintColumns: 2, footprintRows: 2));
+            _factory = _tracker.Track(BuildingDefinition.CreateForTests(FACTORY_ID, footprintColumns: 2, footprintRows: 2));
             _factory.SetUpgradeForTests(BuildingDefinition.MAX_LEVEL, new[] { new ResourceAmount(_iron, UPGRADE_IRON) });
             _factory.SetProductionSlotsForTests(slotsAtLevelOne: 1, slotsAtLevelTwo: 2);
             _house = _tracker.Track(BuildingDefinition.CreateForTests("house", footprintColumns: 1, footprintRows: 1));
 
-            _simulation = new Simulation(Simulation.DEFAULT_TICK_SECONDS, DAY_LENGTH_SECONDS);
-            StorageSettings storageSettings = _tracker.Track(StorageSettings.CreateForTests(new[]
+            ResourceAmount[] capacityArray =
             {
                 new ResourceAmount(_iron, STORAGE_CAPACITY),
                 new ResourceAmount(_steel, STORAGE_CAPACITY),
                 new ResourceAmount(energy, STORAGE_CAPACITY),
-            }));
-            _storage = new GlobalStorage(new[] { _iron, _steel, energy }, storageSettings, _simulation.EventBus);
+            };
+            BuildingTestColony colony = new BuildingTestColony(
+                _tracker, capacityArray, energy, BuildingTestColony.CreatePlainGround());
+            _simulation = colony.Simulation;
+            _storage = colony.Storage;
             _storage.Add(_iron, STARTING_IRON);
-            EnergySettings energySettings = _tracker.Track(EnergySettings.CreateForTests(
-                energy, SUNRISE_HOUR, SUNSET_HOUR, NO_WIND_PERCENT, RESTART_ENERGY_AMOUNT));
-            PowerSystem power = new PowerSystem(
-                _storage, energySettings, _simulation.EventBus, _simulation.Calendar, Simulation.DEFAULT_TICK_SECONDS);
-            _production = new ProductionSystem(_storage, power, Simulation.DEFAULT_TICK_SECONDS);
-            _simulation.AddSystem(power);
-            _simulation.AddSystem(_production);
-            MiningSystem mining = new MiningSystem(_storage, power, Simulation.DEFAULT_TICK_SECONDS);
-            _registry = new BuildingRegistry(
-                new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), _storage, power, _production, mining);
+            _production = colony.Production;
+            _registry = colony.Registry;
         }
 
         [TearDown]
@@ -141,8 +130,8 @@ namespace Colony.Tests.Building
             PlacedBuildingState savedFactory = _registry.CaptureState().PlacedBuildings[0];
 
             Assert.That(savedFactory.Level, Is.EqualTo(BuildingDefinition.MIN_LEVEL));
-            Assert.That(savedFactory.Production.Orders[0].ItemsLeftToStart, Is.EqualTo(2));
-            Assert.That(savedFactory.Production.Slots[0].TicksDone, Is.EqualTo(1));
+            Assert.That(savedFactory.ProductionQueue.Orders[0].ItemsLeftToStart, Is.EqualTo(2));
+            Assert.That(savedFactory.ProductionQueue.Slots[0].TicksDone, Is.EqualTo(1));
         }
 
         [Test]
@@ -150,7 +139,7 @@ namespace Colony.Tests.Building
         {
             _registry.TryPlace(_house, OTHER_CELL);
 
-            Assert.That(_registry.CaptureState().PlacedBuildings[0].Production, Is.Null);
+            Assert.That(_registry.CaptureState().PlacedBuildings[0].ProductionQueue, Is.Null);
         }
 
         [Test]
@@ -186,18 +175,18 @@ namespace Colony.Tests.Building
         {
             ProductionQueueState twoIdleSlots = CreateIdleQueueState(slotCount: 2);
 
-            _registry.Restore(CreateState(new PlacedBuildingState(_factory, FACTORY_CELL, BuildingDefinition.MAX_LEVEL, twoIdleSlots)));
+            _registry.Restore(BuildingTestColony.CreateState(new PlacedBuildingState(_factory, FACTORY_CELL, BuildingDefinition.MAX_LEVEL, twoIdleSlots)));
 
             Assert.That(_registry.PlacedBuildings[0].Level, Is.EqualTo(BuildingDefinition.MAX_LEVEL));
             Assert.That(_registry.PlacedBuildings[0].ProductionQueue.Slots.Count, Is.EqualTo(2));
         }
 
-        [TestCase(0)]
-        [TestCase(3)]
+        [TestCase(BuildingDefinition.MIN_LEVEL - 1)]
+        [TestCase(BuildingDefinition.MAX_LEVEL + 1)]
         public void Restore_FactoryAtALevelItDoesNotHave_ThrowsAndChangesNothing(int level)
         {
             _registry.TryPlace(_house, OTHER_CELL);
-            BuildingRegistryState state = CreateState(
+            BuildingRegistryState state = BuildingTestColony.CreateState(
                 new PlacedBuildingState(_factory, FACTORY_CELL, level, CreateIdleQueueState(slotCount: 1)));
 
             Assert.Throws<ArgumentException>(() => _registry.Restore(state));
@@ -207,7 +196,7 @@ namespace Colony.Tests.Building
         [Test]
         public void Restore_BuildingWithoutUpgradesAtLevelTwo_Throws()
         {
-            BuildingRegistryState state = CreateState(
+            BuildingRegistryState state = BuildingTestColony.CreateState(
                 new PlacedBuildingState(_house, OTHER_CELL, BuildingDefinition.MAX_LEVEL));
 
             Assert.Throws<ArgumentException>(() => _registry.Restore(state));
@@ -217,7 +206,7 @@ namespace Colony.Tests.Building
         public void Restore_FactoryWithoutASavedQueue_ThrowsAndChangesNothing()
         {
             _registry.TryPlace(_house, OTHER_CELL);
-            BuildingRegistryState state = CreateState(new PlacedBuildingState(_factory, FACTORY_CELL));
+            BuildingRegistryState state = BuildingTestColony.CreateState(new PlacedBuildingState(_factory, FACTORY_CELL));
 
             Assert.Throws<ArgumentException>(() => _registry.Restore(state));
             AssertOnlyTheHouseStands();
@@ -226,7 +215,7 @@ namespace Colony.Tests.Building
         [Test]
         public void Restore_BuildingThatMakesNothingWithASavedQueue_Throws()
         {
-            BuildingRegistryState state = CreateState(new PlacedBuildingState(
+            BuildingRegistryState state = BuildingTestColony.CreateState(new PlacedBuildingState(
                 _house, OTHER_CELL, BuildingDefinition.MIN_LEVEL, CreateIdleQueueState(slotCount: 1)));
 
             Assert.Throws<ArgumentException>(() => _registry.Restore(state));
@@ -236,23 +225,23 @@ namespace Colony.Tests.Building
         public void Restore_FactoryWithABrokenQueue_ThrowsAndChangesNothing()
         {
             _registry.TryPlace(_house, OTHER_CELL);
-            BuildingRegistryState state = CreateState(new PlacedBuildingState(
+            BuildingRegistryState state = BuildingTestColony.CreateState(new PlacedBuildingState(
                 _factory, FACTORY_CELL, BuildingDefinition.MIN_LEVEL, CreateIdleQueueState(slotCount: 2)));
 
             ArgumentException exception = Assert.Throws<ArgumentException>(() => _registry.Restore(state));
-            Assert.That(exception.Message, Does.Contain("Saved building 1 ('factory')"));
+            Assert.That(exception.Message, Does.Contain($"Saved building 1 ('{FACTORY_ID}')"));
             AssertOnlyTheHouseStands();
         }
 
         [Test]
-        public void PlacedBuilding_FactoryWithoutAQueue_Throws()
+        public void PlacedBuildingConstructor_FactoryWithoutAQueue_Throws()
         {
             Assert.Throws<ArgumentNullException>(
                 () => new PlacedBuilding(_factory, new GridArea(FACTORY_CELL, 2, 2)));
         }
 
         [Test]
-        public void PlacedBuilding_QueueWithTheWrongNumberOfSlots_Throws()
+        public void PlacedBuildingConstructor_QueueWithTheWrongNumberOfSlots_Throws()
         {
             ProductionQueue twoSlotQueue = CreateQueue(slotCount: 2);
 
@@ -261,7 +250,7 @@ namespace Colony.Tests.Building
         }
 
         [Test]
-        public void PlacedBuilding_BuildingThatMakesNothingWithAQueue_Throws()
+        public void PlacedBuildingConstructor_BuildingThatMakesNothingWithAQueue_Throws()
         {
             ProductionQueue queue = CreateQueue(slotCount: 1);
 
@@ -270,15 +259,10 @@ namespace Colony.Tests.Building
         }
 
         [Test]
-        public void PlacedBuilding_AtALevelAboveItsMaximum_Throws()
+        public void PlacedBuildingConstructor_AtALevelAboveItsMaximum_Throws()
         {
             Assert.Throws<ArgumentOutOfRangeException>(
                 () => new PlacedBuilding(_house, new GridArea(OTHER_CELL, 1, 1), BuildingDefinition.MAX_LEVEL));
-        }
-
-        private static BuildingRegistryState CreateState(params PlacedBuildingState[] entryArray)
-        {
-            return new BuildingRegistryState(entryArray);
         }
 
         private static ProductionQueueState CreateIdleQueueState(int slotCount)

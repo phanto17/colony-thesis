@@ -71,7 +71,7 @@ namespace Colony.Tests.Persistence
         {
             ColonySnapshot restored = RoundTrip(SaveTestSnapshots.Create(_definitions));
 
-            Assert.That(restored.Buildings.PlacedBuildings[1].Production, Is.Null);
+            Assert.That(restored.Buildings.PlacedBuildings[1].ProductionQueue, Is.Null);
         }
 
         [Test]
@@ -79,7 +79,7 @@ namespace Colony.Tests.Persistence
         {
             ColonySnapshot restored = RoundTrip(SaveTestSnapshots.Create(_definitions));
 
-            ProductionQueueState queue = restored.Buildings.PlacedBuildings[0].Production;
+            ProductionQueueState queue = restored.Buildings.PlacedBuildings[0].ProductionQueue;
             Assert.That(queue.Orders.Count, Is.EqualTo(1));
             Assert.That(queue.Orders[0].Recipe, Is.SameAs(_definitions.SteelRecipe));
             Assert.That(queue.Orders[0].ItemsLeftToStart, Is.EqualTo(SaveTestSnapshots.ORDER_ITEMS));
@@ -90,7 +90,7 @@ namespace Colony.Tests.Persistence
         {
             ColonySnapshot restored = RoundTrip(SaveTestSnapshots.Create(_definitions));
 
-            ProductionQueueState queue = restored.Buildings.PlacedBuildings[0].Production;
+            ProductionQueueState queue = restored.Buildings.PlacedBuildings[0].ProductionQueue;
             Assert.That(queue.Slots.Count, Is.EqualTo(2));
             Assert.That(queue.Slots[0].Recipe, Is.SameAs(_definitions.SteelRecipe));
             Assert.That(queue.Slots[0].TicksDone, Is.EqualTo(SaveTestSnapshots.SLOT_TICKS_DONE));
@@ -105,8 +105,8 @@ namespace Colony.Tests.Persistence
 
             PlacedBuildingState drill = restored.Buildings.PlacedBuildings[2];
             Assert.That(drill.Definition, Is.SameAs(_definitions.Drill));
-            Assert.That(drill.Mining.TicksDone, Is.EqualTo(SaveTestSnapshots.MINING_TICKS_DONE));
-            Assert.That(drill.Mining.TicksNeeded, Is.EqualTo(SaveTestDefinitions.MINING_CYCLE_TICKS));
+            Assert.That(drill.MiningCycle.TicksDone, Is.EqualTo(SaveTestSnapshots.MINING_TICKS_DONE));
+            Assert.That(drill.MiningCycle.TicksNeeded, Is.EqualTo(SaveTestDefinitions.MINING_CYCLE_TICKS));
         }
 
         [Test]
@@ -114,7 +114,7 @@ namespace Colony.Tests.Persistence
         {
             ColonySnapshot restored = RoundTrip(SaveTestSnapshots.Create(_definitions));
 
-            Assert.That(restored.Buildings.PlacedBuildings[1].Mining, Is.Null);
+            Assert.That(restored.Buildings.PlacedBuildings[1].MiningCycle, Is.Null);
         }
 
         [Test]

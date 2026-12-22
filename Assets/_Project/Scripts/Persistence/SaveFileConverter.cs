@@ -142,12 +142,12 @@ namespace Colony.Persistence
             {
                 PlacedBuildingState building = buildingList[i];
                 RequireDefinition(building.Definition, $"building {i + 1}");
-                SavedProductionQueue savedQueue = building.Production == null
+                SavedProductionQueue savedQueue = building.ProductionQueue == null
                     ? null
-                    : ToSavedQueue(building.Production, $"building {i + 1}");
-                SavedMiningCycle savedCycle = building.Mining == null
+                    : ToSavedQueue(building.ProductionQueue, $"building {i + 1}");
+                SavedMiningCycle savedCycle = building.MiningCycle == null
                     ? null
-                    : new SavedMiningCycle(building.Mining.TicksDone, building.Mining.TicksNeeded);
+                    : new SavedMiningCycle(building.MiningCycle.TicksDone, building.MiningCycle.TicksNeeded);
                 savedBuildingArray[i] = new SavedBuilding(
                     building.Definition.Id,
                     building.Origin.Column,

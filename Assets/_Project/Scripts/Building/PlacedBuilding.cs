@@ -45,7 +45,7 @@ namespace Colony.Building
 
         public GridArea Area { get; }
 
-        /// <summary>1, or 2 after an upgrade. Upgrading does not exist yet, so it is always 1 for now.</summary>
+        /// <summary>1, or 2 after an upgrade. Placing gives level 1; only a loaded game can hold level 2 until upgrading exists.</summary>
         public int Level { get; }
 
         /// <summary>The factory's queue of orders, or null for a building that makes nothing.</summary>

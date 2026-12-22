@@ -69,7 +69,7 @@ namespace Colony.Game
         public Vector3 GetWorldCenter(GridArea area)
         {
             GroundPoint center = _geometry.GetCenter(area);
-            return new Vector3(center.X, _buildLevelHeightMetres, center.Z);
+            return new Vector3(center.XMetres, _buildLevelHeightMetres, center.ZMetres);
         }
 
         /// <summary>Width (X) and depth (Y of the result, Z in the world) of the area in metres.</summary>

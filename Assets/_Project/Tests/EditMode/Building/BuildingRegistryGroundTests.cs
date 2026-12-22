@@ -14,24 +14,19 @@ namespace Colony.Tests.Building
     /// </summary>
     public sealed class BuildingRegistryGroundTests
     {
-        private const int GRID_SIZE_CELLS = 10;
         private const int IRON_CAPACITY = 500;
         private const int STARTING_IRON = 100;
         private const int BUILD_COST_IRON = 30;
         private const int TOO_LITTLE_IRON = BUILD_COST_IRON - 1;
         private const int ENERGY_CAPACITY = 100;
-        private const float SUNRISE_HOUR = 6f;
-        private const float SUNSET_HOUR = 18f;
-        private const int NO_WIND_PERCENT = 0;
-        private const int RESTART_ENERGY_AMOUNT = 1;
         private const int SAVED_CYCLE_TICKS = 10;
 
         // Ground used by every test (all buildings here cover 2 × 2 cells):
-        // iron deposit on columns 2–4, rows 2–4; copper deposit on columns 7–8, rows 7–8;
+        // iron deposit on columns 2–4, rows 2–4; a deposit of another kind on columns 7–8, rows 7–8;
         // one obstacle cell at column 6, row 2.
         private static readonly GridCell IRON_DEPOSIT_ORIGIN = new GridCell(2, 2);
         private static readonly GridCell HALF_ON_IRON_DEPOSIT = new GridCell(4, 3);
-        private static readonly GridCell COPPER_DEPOSIT_ORIGIN = new GridCell(7, 7);
+        private static readonly GridCell OTHER_DEPOSIT_ORIGIN = new GridCell(7, 7);
         private static readonly GridCell PLAIN_GROUND = new GridCell(0, 7);
         private static readonly GridCell OBSTACLE_CELL = new GridCell(6, 2);
         private static readonly GridCell OVER_THE_OBSTACLE = new GridCell(5, 1);
@@ -53,19 +48,20 @@ namespace Colony.Tests.Building
             _iron = _tracker.Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
             _energy = _tracker.Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
             _ironDeposit = _tracker.Track(DepositDefinition.CreateForTests("iron-deposit", _iron));
-            DepositDefinition copperDeposit = _tracker.Track(DepositDefinition.CreateForTests("copper-deposit", _iron));
+            DepositDefinition otherDeposit = _tracker.Track(DepositDefinition.CreateForTests("other-deposit", _iron));
 
             _drill = CreateBuilding("mining-drill");
             _drill.SetRequiredDepositForTests(_ironDeposit);
             _ordinaryBuilding = CreateBuilding("ordinary-building");
 
-            _ground = new GroundMap(GRID_SIZE_CELLS, GRID_SIZE_CELLS);
+            _ground = BuildingTestColony.CreatePlainGround();
             _ground.AddDeposit(new GridArea(IRON_DEPOSIT_ORIGIN, columnCount: 3, rowCount: 3), _ironDeposit);
-            _ground.AddDeposit(new GridArea(COPPER_DEPOSIT_ORIGIN, columnCount: 2, rowCount: 2), copperDeposit);
+            _ground.AddDeposit(new GridArea(OTHER_DEPOSIT_ORIGIN, columnCount: 2, rowCount: 2), otherDeposit);
             _ground.AddObstacle(new GridArea(OBSTACLE_CELL, columnCount: 1, rowCount: 1));
 
-            _storage = CreateStorage(STARTING_IRON);
-            _registry = CreateRegistry(_storage);
+            BuildingTestColony colony = CreateColony(STARTING_IRON);
+            _storage = colony.Storage;
+            _registry = colony.Registry;
         }
 
         [TearDown]
@@ -111,7 +107,7 @@ namespace Colony.Tests.Building
         [Test]
         public void CheckPlacement_DrillOnAnotherKindOfDeposit_ReturnsNotOnRequiredDeposit()
         {
-            PlacementResult result = _registry.CheckPlacement(_drill, COPPER_DEPOSIT_ORIGIN);
+            PlacementResult result = _registry.CheckPlacement(_drill, OTHER_DEPOSIT_ORIGIN);
 
             Assert.That(result, Is.EqualTo(PlacementResult.NotOnRequiredDeposit));
         }
@@ -135,7 +131,7 @@ namespace Colony.Tests.Building
         [Test]
         public void CheckPlacement_DrillOnItsDepositWithStorageShort_ReturnsNotEnoughResources()
         {
-            BuildingRegistry registry = CreateRegistry(CreateStorage(TOO_LITTLE_IRON));
+            BuildingRegistry registry = CreateColony(TOO_LITTLE_IRON).Registry;
 
             PlacementResult result = registry.CheckPlacement(_drill, IRON_DEPOSIT_ORIGIN);
 
@@ -145,7 +141,7 @@ namespace Colony.Tests.Building
         [Test]
         public void CheckPlacement_DrillOffItsDepositWithStorageShort_ReportsTheDepositFirst()
         {
-            BuildingRegistry registry = CreateRegistry(CreateStorage(TOO_LITTLE_IRON));
+            BuildingRegistry registry = CreateColony(TOO_LITTLE_IRON).Registry;
 
             PlacementResult result = registry.CheckPlacement(_drill, PLAIN_GROUND);
 
@@ -181,7 +177,7 @@ namespace Colony.Tests.Building
         [Test]
         public void Restore_ADrillOnItsDeposit_PutsItBack()
         {
-            _registry.Restore(CreateState(CreateSavedDrill(IRON_DEPOSIT_ORIGIN)));
+            _registry.Restore(BuildingTestColony.CreateState(CreateSavedDrill(IRON_DEPOSIT_ORIGIN)));
 
             Assert.That(_registry.PlacedBuildings, Has.Count.EqualTo(1));
         }
@@ -190,7 +186,7 @@ namespace Colony.Tests.Building
         public void Restore_ADrillOffItsDeposit_ThrowsAndChangesNothing()
         {
             _registry.TryPlace(_ordinaryBuilding, PLAIN_GROUND);
-            BuildingRegistryState state = CreateState(CreateSavedDrill(HALF_ON_IRON_DEPOSIT));
+            BuildingRegistryState state = BuildingTestColony.CreateState(CreateSavedDrill(HALF_ON_IRON_DEPOSIT));
 
             Assert.Throws<ArgumentException>(() => _registry.Restore(state));
             AssertOnlyTheBuildingOnPlainGroundStands();
@@ -200,15 +196,10 @@ namespace Colony.Tests.Building
         public void Restore_ABuildingOverAnObstacle_ThrowsAndChangesNothing()
         {
             _registry.TryPlace(_ordinaryBuilding, PLAIN_GROUND);
-            BuildingRegistryState state = CreateState(new PlacedBuildingState(_ordinaryBuilding, OVER_THE_OBSTACLE));
+            BuildingRegistryState state = BuildingTestColony.CreateState(new PlacedBuildingState(_ordinaryBuilding, OVER_THE_OBSTACLE));
 
             Assert.Throws<ArgumentException>(() => _registry.Restore(state));
             AssertOnlyTheBuildingOnPlainGroundStands();
-        }
-
-        private static BuildingRegistryState CreateState(params PlacedBuildingState[] entryArray)
-        {
-            return new BuildingRegistryState(entryArray);
         }
 
         // A drill is always saved with its mining cycle; here one that has just started.
@@ -218,7 +209,7 @@ namespace Colony.Tests.Building
                 _drill,
                 origin,
                 BuildingDefinition.MIN_LEVEL,
-                production: null,
+                productionQueue: null,
                 new MiningCycleState(ticksDone: 0, SAVED_CYCLE_TICKS));
         }
 
@@ -237,26 +228,17 @@ namespace Colony.Tests.Building
                 new[] { new ResourceAmount(_iron, BUILD_COST_IRON) }));
         }
 
-        private GlobalStorage CreateStorage(int startingIron)
+        // Every colony here stands on the same ground: it does not change once it is filled.
+        private BuildingTestColony CreateColony(int startingIron)
         {
-            StorageSettings settings = _tracker.Track(StorageSettings.CreateForTests(
-                new[] { new ResourceAmount(_iron, IRON_CAPACITY), new ResourceAmount(_energy, ENERGY_CAPACITY) },
-                new[] { new ResourceAmount(_iron, startingIron) }));
-            GlobalStorage storage = new GlobalStorage(new[] { _iron, _energy }, settings, new EventBus());
-            storage.AddStartingStock();
-            return storage;
-        }
-
-        private BuildingRegistry CreateRegistry(GlobalStorage storage)
-        {
-            EnergySettings energySettings = _tracker.Track(EnergySettings.CreateForTests(
-                _energy, SUNRISE_HOUR, SUNSET_HOUR, NO_WIND_PERCENT, RESTART_ENERGY_AMOUNT));
-            Simulation simulation = new Simulation();
-            PowerSystem power = new PowerSystem(
-                storage, energySettings, simulation.EventBus, simulation.Calendar, Simulation.DEFAULT_TICK_SECONDS);
-            ProductionSystem production = new ProductionSystem(storage, power, Simulation.DEFAULT_TICK_SECONDS);
-            MiningSystem mining = new MiningSystem(storage, power, Simulation.DEFAULT_TICK_SECONDS);
-            return new BuildingRegistry(new BuildGrid(_ground), storage, power, production, mining);
+            ResourceAmount[] capacityArray =
+            {
+                new ResourceAmount(_iron, IRON_CAPACITY),
+                new ResourceAmount(_energy, ENERGY_CAPACITY),
+            };
+            BuildingTestColony colony = new BuildingTestColony(_tracker, capacityArray, _energy, _ground);
+            colony.Storage.Add(_iron, startingIron);
+            return colony;
         }
     }
 }

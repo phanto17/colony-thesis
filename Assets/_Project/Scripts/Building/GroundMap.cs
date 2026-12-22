@@ -12,8 +12,6 @@ namespace Colony.Building
     /// </summary>
     public sealed class GroundMap
     {
-        private const int MIN_CELL_COUNT = 1;
-
         private readonly bool[,] _isObstacleByCell;
 
         // Null means the cell has no deposit.
@@ -21,22 +19,7 @@ namespace Colony.Building
 
         public GroundMap(int columnCount, int rowCount)
         {
-            if (columnCount < MIN_CELL_COUNT)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(columnCount),
-                    columnCount,
-                    "The grid must have at least one column.");
-            }
-
-            if (rowCount < MIN_CELL_COUNT)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(rowCount),
-                    rowCount,
-                    "The grid must have at least one row.");
-            }
-
+            GridSizeCheck.RequireAtLeastOneCellEachWay(columnCount, rowCount);
             ColumnCount = columnCount;
             RowCount = rowCount;
             _isObstacleByCell = new bool[columnCount, rowCount];
@@ -79,9 +62,9 @@ namespace Colony.Building
         /// Marks every cell of the area as an obstacle. The area must lie inside the grid on
         /// cells with nothing on them yet.
         /// </summary>
-        public void AddObstacle(GridArea area)
+        internal void AddObstacle(GridArea area)
         {
-            CheckAreaIsFreeGround(area);
+            RequireAreaIsFreeGround(area);
             for (int column = area.Origin.Column; column < area.EndColumn; column++)
             {
                 for (int row = area.Origin.Row; row < area.EndRow; row++)
@@ -95,14 +78,14 @@ namespace Colony.Building
         /// Puts the deposit on every cell of the area. The area must lie inside the grid on
         /// cells with nothing on them yet.
         /// </summary>
-        public void AddDeposit(GridArea area, DepositDefinition deposit)
+        internal void AddDeposit(GridArea area, DepositDefinition deposit)
         {
             if (deposit == null)
             {
                 throw new ArgumentNullException(nameof(deposit));
             }
 
-            CheckAreaIsFreeGround(area);
+            RequireAreaIsFreeGround(area);
             for (int column = area.Origin.Column; column < area.EndColumn; column++)
             {
                 for (int row = area.Origin.Row; row < area.EndRow; row++)
@@ -128,9 +111,9 @@ namespace Colony.Building
                 && area.EndRow <= RowCount;
         }
 
-        public bool IsObstacle(GridCell cell)
+        internal bool IsObstacle(GridCell cell)
         {
-            CheckCellIsInside(cell);
+            RequireCellIsInside(cell);
             return _isObstacleByCell[cell.Column, cell.Row];
         }
 
@@ -138,7 +121,7 @@ namespace Colony.Building
         /// Finds the deposit on the cell. Returns false when the cell has none or lies outside
         /// the grid.
         /// </summary>
-        public bool TryGetDepositAt(GridCell cell, out DepositDefinition deposit)
+        internal bool TryGetDepositAt(GridCell cell, out DepositDefinition deposit)
         {
             deposit = Contains(cell) ? _depositByCell[cell.Column, cell.Row] : null;
             return deposit != null;
@@ -147,7 +130,7 @@ namespace Colony.Building
         /// <summary>Answers whether at least one cell of the area is an obstacle.</summary>
         public bool HasObstacleIn(GridArea area)
         {
-            CheckAreaIsInside(area);
+            RequireAreaIsInside(area);
             for (int column = area.Origin.Column; column < area.EndColumn; column++)
             {
                 for (int row = area.Origin.Row; row < area.EndRow; row++)
@@ -192,7 +175,7 @@ namespace Colony.Building
             return true;
         }
 
-        private void CheckCellIsInside(GridCell cell)
+        private void RequireCellIsInside(GridCell cell)
         {
             if (!Contains(cell))
             {
@@ -203,7 +186,7 @@ namespace Colony.Building
             }
         }
 
-        private void CheckAreaIsInside(GridArea area)
+        private void RequireAreaIsInside(GridArea area)
         {
             if (!Contains(area))
             {
@@ -214,9 +197,9 @@ namespace Colony.Building
             }
         }
 
-        private void CheckAreaIsFreeGround(GridArea area)
+        private void RequireAreaIsFreeGround(GridArea area)
         {
-            CheckAreaIsInside(area);
+            RequireAreaIsInside(area);
             for (int column = area.Origin.Column; column < area.EndColumn; column++)
             {
                 for (int row = area.Origin.Row; row < area.EndRow; row++)

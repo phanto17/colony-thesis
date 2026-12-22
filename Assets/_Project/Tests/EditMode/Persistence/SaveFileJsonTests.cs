@@ -66,8 +66,8 @@ namespace Colony.Tests.Persistence
             Assert.That(factory.Definition, Is.SameAs(_definitions.Factory));
             Assert.That(factory.Origin, Is.EqualTo(SaveTestSnapshots.FACTORY_CELL));
             Assert.That(factory.Level, Is.EqualTo(BuildingDefinition.MAX_LEVEL));
-            Assert.That(factory.Production.Orders[0].ItemsLeftToStart, Is.EqualTo(SaveTestSnapshots.ORDER_ITEMS));
-            Assert.That(factory.Production.Slots[0].TicksDone, Is.EqualTo(SaveTestSnapshots.SLOT_TICKS_DONE));
+            Assert.That(factory.ProductionQueue.Orders[0].ItemsLeftToStart, Is.EqualTo(SaveTestSnapshots.ORDER_ITEMS));
+            Assert.That(factory.ProductionQueue.Slots[0].TicksDone, Is.EqualTo(SaveTestSnapshots.SLOT_TICKS_DONE));
         }
 
         [Test]
@@ -75,7 +75,7 @@ namespace Colony.Tests.Persistence
         {
             ColonySnapshot restored = ThroughText(SaveTestSnapshots.Create(_definitions));
 
-            Assert.That(restored.Buildings.PlacedBuildings[1].Production, Is.Null);
+            Assert.That(restored.Buildings.PlacedBuildings[1].ProductionQueue, Is.Null);
         }
 
         [Test]
@@ -83,7 +83,7 @@ namespace Colony.Tests.Persistence
         {
             ColonySnapshot restored = ThroughText(SaveTestSnapshots.Create(_definitions));
 
-            MiningCycleState drillCycle = restored.Buildings.PlacedBuildings[2].Mining;
+            MiningCycleState drillCycle = restored.Buildings.PlacedBuildings[2].MiningCycle;
             Assert.That(drillCycle.TicksDone, Is.EqualTo(SaveTestSnapshots.MINING_TICKS_DONE));
             Assert.That(drillCycle.TicksNeeded, Is.EqualTo(SaveTestDefinitions.MINING_CYCLE_TICKS));
         }
@@ -93,7 +93,7 @@ namespace Colony.Tests.Persistence
         {
             ColonySnapshot restored = ThroughText(SaveTestSnapshots.Create(_definitions));
 
-            Assert.That(restored.Buildings.PlacedBuildings[1].Mining, Is.Null);
+            Assert.That(restored.Buildings.PlacedBuildings[1].MiningCycle, Is.Null);
         }
 
         [Test]
@@ -101,7 +101,7 @@ namespace Colony.Tests.Persistence
         {
             ColonySnapshot restored = ThroughText(SaveTestSnapshots.Create(_definitions));
 
-            ProductionSlotState idleSlot = restored.Buildings.PlacedBuildings[0].Production.Slots[1];
+            ProductionSlotState idleSlot = restored.Buildings.PlacedBuildings[0].ProductionQueue.Slots[1];
             Assert.That(idleSlot.Recipe, Is.Null);
         }
 

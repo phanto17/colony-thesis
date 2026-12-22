@@ -14,14 +14,14 @@ namespace Colony.Building
             BuildingDefinition definition,
             GridCell origin,
             int level = BuildingDefinition.MIN_LEVEL,
-            ProductionQueueState production = null,
-            MiningCycleState mining = null)
+            ProductionQueueState productionQueue = null,
+            MiningCycleState miningCycle = null)
         {
             Definition = definition;
             Origin = origin;
             Level = level;
-            Production = production;
-            Mining = mining;
+            ProductionQueue = productionQueue;
+            MiningCycle = miningCycle;
         }
 
         /// <summary>May be null in a damaged save; <see cref="BuildingRegistry.Restore"/> rejects it.</summary>
@@ -32,9 +32,9 @@ namespace Colony.Building
         public int Level { get; }
 
         /// <summary>The factory's queue; null for a building that makes nothing.</summary>
-        public ProductionQueueState Production { get; }
+        public ProductionQueueState ProductionQueue { get; }
 
         /// <summary>The drill's mining cycle; null for a building that stands on no deposit.</summary>
-        public MiningCycleState Mining { get; }
+        public MiningCycleState MiningCycle { get; }
     }
 }

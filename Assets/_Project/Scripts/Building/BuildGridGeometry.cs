@@ -8,12 +8,11 @@ namespace Colony.Building
     /// </summary>
     public sealed class BuildGridGeometry
     {
-        private const int MIN_CELL_COUNT = 1;
         private const float HALF = 0.5f;
         private const int SINGLE_CELL = 1;
 
-        private readonly int _columnCount;
-        private readonly int _rowCount;
+        private readonly int _gridColumnCount;
+        private readonly int _gridRowCount;
 
         public BuildGridGeometry(float cellSizeMetres, int columnCount, int rowCount)
         {
@@ -25,25 +24,10 @@ namespace Colony.Building
                     "The cell size must be a positive number of metres.");
             }
 
-            if (columnCount < MIN_CELL_COUNT)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(columnCount),
-                    columnCount,
-                    "The grid must have at least one column.");
-            }
-
-            if (rowCount < MIN_CELL_COUNT)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(rowCount),
-                    rowCount,
-                    "The grid must have at least one row.");
-            }
-
+            GridSizeCheck.RequireAtLeastOneCellEachWay(columnCount, rowCount);
             CellSizeMetres = cellSizeMetres;
-            _columnCount = columnCount;
-            _rowCount = rowCount;
+            _gridColumnCount = columnCount;
+            _gridRowCount = rowCount;
         }
 
         public float CellSizeMetres { get; }
@@ -55,8 +39,8 @@ namespace Colony.Building
         /// </summary>
         public GridArea GetAreaCenteredAt(GroundPoint point, int columnCount, int rowCount)
         {
-            int originColumn = GetNearestOriginIndex(point.X, columnCount, _columnCount);
-            int originRow = GetNearestOriginIndex(point.Z, rowCount, _rowCount);
+            int originColumn = GetNearestOriginIndex(point.XMetres, columnCount, _gridColumnCount);
+            int originRow = GetNearestOriginIndex(point.ZMetres, rowCount, _gridRowCount);
             return new GridArea(new GridCell(originColumn, originRow), columnCount, rowCount);
         }
 
@@ -72,9 +56,9 @@ namespace Colony.Building
         /// <summary>Returns the centre of the area in metres.</summary>
         public GroundPoint GetCenter(GridArea area)
         {
-            float x = GetCenterMetres(area.Origin.Column, area.ColumnCount, _columnCount);
-            float z = GetCenterMetres(area.Origin.Row, area.RowCount, _rowCount);
-            return new GroundPoint(x, z);
+            float centerXMetres = GetCenterMetres(area.Origin.Column, area.ColumnCount, _gridColumnCount);
+            float centerZMetres = GetCenterMetres(area.Origin.Row, area.RowCount, _gridRowCount);
+            return new GroundPoint(centerXMetres, centerZMetres);
         }
 
         private static bool IsPositiveFiniteNumber(float value)

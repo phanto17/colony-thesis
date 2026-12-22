@@ -11,8 +11,8 @@ namespace Colony.Building
         // Null means the cell is free.
         private readonly PlacedBuilding[,] _buildingByCell;
 
-        /// <summary>A grid with plain ground: no obstacles and no deposits.</summary>
-        public BuildGrid(int columnCount, int rowCount)
+        /// <summary>A grid with plain ground: no obstacles and no deposits. For tests.</summary>
+        internal BuildGrid(int columnCount, int rowCount)
             : this(new GroundMap(columnCount, rowCount))
         {
         }
@@ -25,11 +25,11 @@ namespace Colony.Building
         }
 
         /// <summary>The obstacles and deposits under the grid.</summary>
-        public GroundMap Ground { get; }
+        internal GroundMap Ground { get; }
 
-        public int ColumnCount => Ground.ColumnCount;
+        internal int ColumnCount => Ground.ColumnCount;
 
-        public int RowCount => Ground.RowCount;
+        internal int RowCount => Ground.RowCount;
 
         public PlacementResult CheckPlacement(GridArea area)
         {
@@ -93,7 +93,7 @@ namespace Colony.Building
             SetBuildingOnArea(building.Area, null);
         }
 
-        public bool IsOccupied(GridCell cell)
+        internal bool IsOccupied(GridCell cell)
         {
             if (!Ground.Contains(cell))
             {
