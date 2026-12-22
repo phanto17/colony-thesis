@@ -33,9 +33,12 @@ namespace Colony.Persistence
                 throw new ArgumentNullException(nameof(database));
             }
 
-            _resourceById = CreateLookup(database.Resources, resource => resource.Id, RESOURCE_LABEL);
-            _buildingById = CreateLookup(database.Buildings, building => building.Id, BUILDING_LABEL);
-            _recipeById = CreateLookup(database.Recipes, recipe => recipe.Id, RECIPE_LABEL);
+            _resourceById = CreateLookup(
+                database.Resources, resource => resource.Id, RESOURCE_LABEL, nameof(database));
+            _buildingById = CreateLookup(
+                database.Buildings, building => building.Id, BUILDING_LABEL, nameof(database));
+            _recipeById = CreateLookup(
+                database.Recipes, recipe => recipe.Id, RECIPE_LABEL, nameof(database));
         }
 
         public string ToJson(ColonySnapshot snapshot)
@@ -62,8 +65,8 @@ namespace Colony.Persistence
             return new SaveFile(
                 SaveFile.CURRENT_FORMAT_VERSION,
                 snapshot.TickCount,
-                ToSavedAmounts(snapshot.Storage.StoredAmounts),
-                ToSavedBuildings(snapshot.Buildings.PlacedBuildings),
+                ToSavedAmounts(snapshot.Storage.StoredAmounts, nameof(snapshot)),
+                ToSavedBuildings(snapshot.Buildings.PlacedBuildings, nameof(snapshot)),
                 new SavedPower(snapshot.Power.IsPowered, snapshot.Power.PendingEnergyPieces),
                 new SavedPopulation(snapshot.Population.ColonistCount, snapshot.Population.IsLost));
         }
@@ -100,20 +103,26 @@ namespace Colony.Persistence
         private static Dictionary<string, T> CreateLookup<T>(
             IReadOnlyList<T> definitionList,
             Func<T, string> getId,
-            string label)
+            string label,
+            string parameterName)
             where T : ScriptableObject
         {
             Dictionary<string, T> definitionById = new Dictionary<string, T>(definitionList.Count);
             for (int i = 0; i < definitionList.Count; i++)
             {
                 T definition = definitionList[i];
-                string id = definition == null ? null : getId(definition);
+                string id = null;
+                if (definition != null)
+                {
+                    id = getId(definition);
+                }
+
                 if (string.IsNullOrEmpty(id) || definitionById.ContainsKey(id))
                 {
                     throw new ArgumentException(
                         $"The game database's {label} {i + 1} is empty, has no id or repeats an id; " +
                         $"check the database with {nameof(GameDatabase.Validate)}.",
-                        "database");
+                        parameterName);
                 }
 
                 definitionById.Add(id, definition);
@@ -122,51 +131,59 @@ namespace Colony.Persistence
             return definitionById;
         }
 
-        private static SavedResourceAmount[] ToSavedAmounts(IReadOnlyList<ResourceAmount> amountList)
+        private static SavedResourceAmount[] ToSavedAmounts(
+            IReadOnlyList<ResourceAmount> amountList,
+            string parameterName)
         {
             SavedResourceAmount[] savedAmountArray = new SavedResourceAmount[amountList.Count];
             for (int i = 0; i < amountList.Count; i++)
             {
                 ResourceAmount amount = amountList[i];
-                RequireDefinition(amount.Resource, $"stored amount {i + 1}");
+                RequireDefinition(amount.Resource, $"stored amount {i + 1}", parameterName);
                 savedAmountArray[i] = new SavedResourceAmount(amount.Resource.Id, amount.Amount);
             }
 
             return savedAmountArray;
         }
 
-        private static SavedBuilding[] ToSavedBuildings(IReadOnlyList<PlacedBuildingState> buildingList)
+        private static SavedBuilding[] ToSavedBuildings(
+            IReadOnlyList<PlacedBuildingState> buildingList,
+            string parameterName)
         {
             SavedBuilding[] savedBuildingArray = new SavedBuilding[buildingList.Count];
             for (int i = 0; i < buildingList.Count; i++)
             {
                 PlacedBuildingState building = buildingList[i];
-                RequireDefinition(building.Definition, $"building {i + 1}");
-                SavedProductionQueue savedQueue = building.ProductionQueue == null
-                    ? null
-                    : ToSavedQueue(building.ProductionQueue, $"building {i + 1}");
-                SavedMiningCycle savedCycle = building.MiningCycle == null
-                    ? null
-                    : new SavedMiningCycle(building.MiningCycle.TicksDone, building.MiningCycle.TicksNeeded);
+                string buildingDescription = $"building {i + 1}";
+                RequireDefinition(building.Definition, buildingDescription, parameterName);
                 savedBuildingArray[i] = new SavedBuilding(
                     building.Definition.Id,
                     building.Origin.Column,
                     building.Origin.Row,
                     building.Level,
-                    savedQueue,
-                    savedCycle);
+                    ToSavedQueue(building.ProductionQueue, buildingDescription, parameterName),
+                    ToSavedCycle(building.MiningCycle));
             }
 
             return savedBuildingArray;
         }
 
-        private static SavedProductionQueue ToSavedQueue(ProductionQueueState queue, string buildingDescription)
+        // A building that makes nothing has no queue; it stays null on its way into the file.
+        private static SavedProductionQueue ToSavedQueue(
+            ProductionQueueState queue,
+            string buildingDescription,
+            string parameterName)
         {
+            if (queue == null)
+            {
+                return null;
+            }
+
             SavedProductionOrder[] savedOrderArray = new SavedProductionOrder[queue.Orders.Count];
             for (int i = 0; i < queue.Orders.Count; i++)
             {
                 ProductionOrderState order = queue.Orders[i];
-                RequireDefinition(order.Recipe, $"{buildingDescription}, order {i + 1}");
+                RequireDefinition(order.Recipe, $"{buildingDescription}, order {i + 1}", parameterName);
                 savedOrderArray[i] = new SavedProductionOrder(order.Recipe.Id, order.ItemsLeftToStart);
             }
 
@@ -180,13 +197,34 @@ namespace Colony.Persistence
             return new SavedProductionQueue(savedOrderArray, savedSlotArray);
         }
 
+        // A building on no deposit has no mining cycle; it stays null on its way into the file.
+        private static SavedMiningCycle ToSavedCycle(MiningCycleState cycle)
+        {
+            if (cycle == null)
+            {
+                return null;
+            }
+
+            return new SavedMiningCycle(cycle.TicksDone, cycle.TicksNeeded);
+        }
+
+        private static MiningCycleState ToCycleState(SavedMiningCycle savedCycle)
+        {
+            if (savedCycle == null)
+            {
+                return null;
+            }
+
+            return new MiningCycleState(savedCycle.TicksDone, savedCycle.TicksNeeded);
+        }
+
         // A snapshot comes from the game's own modules, so a missing definition is a bug, not
         // a damaged file.
-        private static void RequireDefinition(ScriptableObject definition, string description)
+        private static void RequireDefinition(ScriptableObject definition, string description, string parameterName)
         {
             if (definition == null)
             {
-                throw new ArgumentException($"The colony snapshot's {description} has no definition.", "snapshot");
+                throw new ArgumentException($"The colony snapshot's {description} has no definition.", parameterName);
             }
         }
 
@@ -198,14 +236,18 @@ namespace Colony.Persistence
             }
         }
 
-        private static T FindDefinition<T>(Dictionary<string, T> definitionById, string id, string label, string place)
+        private static T FindDefinition<T>(
+            Dictionary<string, T> definitionById,
+            string id,
+            string label,
+            string entryDescription)
         {
             if (id != null && definitionById.TryGetValue(id, out T definition))
             {
                 return definition;
             }
 
-            throw new SaveFileException($"{place}: unknown {label} '{id}'.");
+            throw new SaveFileException($"Saved {entryDescription}: unknown {label} '{id}'.");
         }
 
         private GlobalStorageState ToStorageState(IReadOnlyList<SavedResourceAmount> savedAmountList)
@@ -214,12 +256,10 @@ namespace Colony.Persistence
             for (int i = 0; i < savedAmountList.Count; i++)
             {
                 SavedResourceAmount savedAmount = savedAmountList[i];
-                RequirePresent(savedAmount, $"stored amount {i + 1}");
+                string entryDescription = $"stored amount {i + 1}";
+                RequirePresent(savedAmount, entryDescription);
                 ResourceDefinition resource = FindDefinition(
-                    _resourceById,
-                    savedAmount.ResourceId,
-                    RESOURCE_LABEL,
-                    $"Saved stored amount {i + 1}");
+                    _resourceById, savedAmount.ResourceId, RESOURCE_LABEL, entryDescription);
                 amountArray[i] = new ResourceAmount(resource, savedAmount.Amount);
             }
 
@@ -232,32 +272,29 @@ namespace Colony.Persistence
             for (int i = 0; i < savedBuildingList.Count; i++)
             {
                 SavedBuilding savedBuilding = savedBuildingList[i];
-                RequirePresent(savedBuilding, $"building {i + 1}");
+                string entryDescription = $"building {i + 1}";
+                RequirePresent(savedBuilding, entryDescription);
                 BuildingDefinition definition = FindDefinition(
-                    _buildingById,
-                    savedBuilding.BuildingId,
-                    BUILDING_LABEL,
-                    $"Saved building {i + 1}");
-                ProductionQueueState queue = savedBuilding.Production == null
-                    ? null
-                    : ToQueueState(savedBuilding.Production, $"building {i + 1} ('{definition.Id}')");
-                SavedMiningCycle savedCycle = savedBuilding.Mining;
-                MiningCycleState cycle = savedCycle == null
-                    ? null
-                    : new MiningCycleState(savedCycle.TicksDone, savedCycle.TicksNeeded);
+                    _buildingById, savedBuilding.BuildingId, BUILDING_LABEL, entryDescription);
                 buildingArray[i] = new PlacedBuildingState(
                     definition,
                     new GridCell(savedBuilding.Column, savedBuilding.Row),
                     savedBuilding.Level,
-                    queue,
-                    cycle);
+                    ToQueueState(savedBuilding.Production, $"{entryDescription} ('{definition.Id}')"),
+                    ToCycleState(savedBuilding.Mining));
             }
 
             return new BuildingRegistryState(buildingArray);
         }
 
+        // A building saved without a queue makes nothing; it stays null on its way into the game.
         private ProductionQueueState ToQueueState(SavedProductionQueue savedQueue, string buildingDescription)
         {
+            if (savedQueue == null)
+            {
+                return null;
+            }
+
             RequirePresent(savedQueue.Orders, $"the orders of {buildingDescription}");
             RequirePresent(savedQueue.Slots, $"the slots of {buildingDescription}");
 
@@ -268,10 +305,7 @@ namespace Colony.Persistence
                 string entryDescription = $"{buildingDescription}, order {i + 1}";
                 RequirePresent(savedOrder, entryDescription);
                 RecipeDefinition recipe = FindDefinition(
-                    _recipeById,
-                    savedOrder.RecipeId,
-                    RECIPE_LABEL,
-                    $"Saved {entryDescription}");
+                    _recipeById, savedOrder.RecipeId, RECIPE_LABEL, entryDescription);
                 orderArray[i] = new ProductionOrderState(recipe, savedOrder.ItemsLeftToStart);
             }
 
@@ -281,13 +315,22 @@ namespace Colony.Persistence
                 SavedProductionSlot savedSlot = savedQueue.Slots[i];
                 string entryDescription = $"{buildingDescription}, slot {i + 1}";
                 RequirePresent(savedSlot, entryDescription);
-                RecipeDefinition recipe = savedSlot.IsIdle
-                    ? null
-                    : FindDefinition(_recipeById, savedSlot.RecipeId, RECIPE_LABEL, $"Saved {entryDescription}");
-                slotArray[i] = new ProductionSlotState(recipe, savedSlot.TicksDone, savedSlot.TicksNeeded);
+                slotArray[i] = new ProductionSlotState(
+                    FindSlotRecipe(savedSlot, entryDescription), savedSlot.TicksDone, savedSlot.TicksNeeded);
             }
 
             return new ProductionQueueState(orderArray, slotArray);
+        }
+
+        // An idle slot makes nothing, so it has no recipe to look up.
+        private RecipeDefinition FindSlotRecipe(SavedProductionSlot savedSlot, string entryDescription)
+        {
+            if (savedSlot.IsIdle)
+            {
+                return null;
+            }
+
+            return FindDefinition(_recipeById, savedSlot.RecipeId, RECIPE_LABEL, entryDescription);
         }
     }
 }

@@ -14,14 +14,18 @@ namespace Colony.Tests.Persistence
         public const int STORAGE_CAPACITY = 100;
         public const int SILO_CAPACITY_BONUS = 50;
         public const int STARTING_COLONISTS = 3;
+        public const double TICK_SECONDS = 0.1;
         public const int STEEL_TICKS = 100;
         public const int MINING_CYCLE_TICKS = 50;
+        public const string UNKNOWN_BUILDING_ID = "removed-building";
+        public const string UNKNOWN_RESOURCE_ID = "removed-resource";
+        public const string UNKNOWN_RECIPE_ID = "removed-recipe";
 
         private const int IRON_PER_STEEL = 2;
-        private const float STEEL_SECONDS = 10f;
+        private const float STEEL_SECONDS = (float)(STEEL_TICKS * TICK_SECONDS);
         private const int UPGRADE_IRON = 10;
         private const int IRON_PER_MINING_CYCLE = 1;
-        private const float MINING_CYCLE_SECONDS = 5f;
+        private const float MINING_CYCLE_SECONDS = (float)(MINING_CYCLE_TICKS * TICK_SECONDS);
         private const int FOOD_PER_COLONIST = 1;
         private const int WATER_PER_COLONIST = 1;
         private const int LOST_AT_COLONISTS = 0;
@@ -110,20 +114,20 @@ namespace Colony.Tests.Persistence
         /// <summary>A building that is not in <see cref="Database"/>, as if a save named a removed asset.</summary>
         public BuildingDefinition CreateUnknownBuilding()
         {
-            return _tracker.Track(BuildingDefinition.CreateForTests("removed-building", footprintColumns: 1, footprintRows: 1));
+            return _tracker.Track(BuildingDefinition.CreateForTests(UNKNOWN_BUILDING_ID, footprintColumns: 1, footprintRows: 1));
         }
 
         /// <summary>A resource that is not in <see cref="Database"/>.</summary>
         public ResourceDefinition CreateUnknownResource()
         {
-            return _tracker.Track(ResourceDefinition.CreateForTests("removed-resource", ResourceCategory.Item));
+            return _tracker.Track(ResourceDefinition.CreateForTests(UNKNOWN_RESOURCE_ID, ResourceCategory.Item));
         }
 
         /// <summary>A recipe that is not in <see cref="Database"/>.</summary>
         public RecipeDefinition CreateUnknownRecipe()
         {
             return _tracker.Track(RecipeDefinition.CreateForTests(
-                "removed-recipe",
+                UNKNOWN_RECIPE_ID,
                 new[] { new ResourceAmount(Iron, 1) },
                 new[] { new ResourceAmount(Steel, 1) },
                 STEEL_SECONDS));

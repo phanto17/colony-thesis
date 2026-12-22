@@ -23,6 +23,14 @@ namespace Colony.Tests.Persistence
         public const long PENDING_ENERGY_PIECES = 42;
         public const int COLONIST_COUNT = 5;
 
+        // Where each building stands in the list of placed buildings, and each slot in the
+        // factory's queue.
+        public const int FACTORY_INDEX = 0;
+        public const int HOUSE_INDEX = 1;
+        public const int DRILL_INDEX = 2;
+        public const int BUSY_SLOT_INDEX = 0;
+        public const int IDLE_SLOT_INDEX = 1;
+
         public static readonly GridCell FACTORY_CELL = new GridCell(2, 3);
         public static readonly GridCell HOUSE_CELL = new GridCell(0, 0);
 
@@ -71,7 +79,7 @@ namespace Colony.Tests.Persistence
                 new[]
                 {
                     new ProductionSlotState(slotRecipe, SLOT_TICKS_DONE, SaveTestDefinitions.STEEL_TICKS),
-                    new ProductionSlotState(null, 0, 0),
+                    new ProductionSlotState(recipe: null, ticksDone: 0, ticksNeeded: 0),
                 });
             return new BuildingRegistryState(new[]
             {

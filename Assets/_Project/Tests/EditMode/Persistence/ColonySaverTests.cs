@@ -32,29 +32,29 @@ namespace Colony.Tests.Persistence
         private static readonly GridCell TARGET_HOUSE_CELL = new GridCell(1, 8);
 
         private SaveTestDefinitions _definitions;
-        private SaveTestColony _saved;
-        private SaveTestColony _target;
+        private SaveTestColony _savedColony;
+        private SaveTestColony _targetColony;
 
         [SetUp]
         public void CreateColonies()
         {
             _definitions = new SaveTestDefinitions();
 
-            _saved = new SaveTestColony(_definitions);
-            _saved.Storage.Add(_definitions.Iron, STARTING_IRON);
-            _saved.Storage.Add(_definitions.Food, STARTING_FOOD);
-            _saved.Storage.Add(_definitions.Water, STARTING_WATER);
-            PlaceOrFail(_saved, _definitions.Factory, FACTORY_CELL);
-            PlaceOrFail(_saved, _definitions.Silo, SILO_CELL);
-            PlaceOrFail(_saved, _definitions.House, HOUSE_CELL);
-            GetFactoryQueue(_saved).AddOrder(_definitions.SteelRecipe, STEEL_ORDER_ITEMS);
-            _saved.Simulation.Step(SaveTestColony.TICKS_PER_DAY + TICKS_PAST_FIRST_DAY);
+            _savedColony = new SaveTestColony(_definitions);
+            _savedColony.Storage.Add(_definitions.Iron, STARTING_IRON);
+            _savedColony.Storage.Add(_definitions.Food, STARTING_FOOD);
+            _savedColony.Storage.Add(_definitions.Water, STARTING_WATER);
+            PlaceOrFail(_savedColony, _definitions.Factory, FACTORY_CELL);
+            PlaceOrFail(_savedColony, _definitions.Silo, SILO_CELL);
+            PlaceOrFail(_savedColony, _definitions.House, HOUSE_CELL);
+            GetFactoryQueue(_savedColony).AddOrder(_definitions.SteelRecipe, STEEL_ORDER_ITEMS);
+            _savedColony.Simulation.Step(SaveTestColony.TICKS_PER_DAY + TICKS_PAST_FIRST_DAY);
 
             // A colony with a game of its own, so a failed load has something to keep.
-            _target = new SaveTestColony(_definitions);
-            _target.Storage.Add(_definitions.Iron, TARGET_IRON);
-            PlaceOrFail(_target, _definitions.House, TARGET_HOUSE_CELL);
-            _target.Simulation.Step(TICKS_PAST_FIRST_DAY);
+            _targetColony = new SaveTestColony(_definitions);
+            _targetColony.Storage.Add(_definitions.Iron, TARGET_IRON);
+            PlaceOrFail(_targetColony, _definitions.House, TARGET_HOUSE_CELL);
+            _targetColony.Simulation.Step(TICKS_PAST_FIRST_DAY);
         }
 
         [TearDown]
@@ -66,49 +66,49 @@ namespace Colony.Tests.Persistence
         [Test]
         public void Apply_SavedColony_RestoresTickCountAndDay()
         {
-            _target.Saver.Apply(_saved.Saver.Capture());
+            _targetColony.Saver.Apply(_savedColony.Saver.Capture());
 
-            Assert.That(_target.Simulation.Clock.TickCount, Is.EqualTo(_saved.Simulation.Clock.TickCount));
-            Assert.That(_target.Simulation.Calendar.DayIndex, Is.EqualTo(1));
+            Assert.That(_targetColony.Simulation.Clock.TickCount, Is.EqualTo(_savedColony.Simulation.Clock.TickCount));
+            Assert.That(_targetColony.Simulation.Calendar.DayIndex, Is.EqualTo(1));
         }
 
         [Test]
         public void Apply_SavedColony_RestoresStoredAmounts()
         {
-            _target.Saver.Apply(_saved.Saver.Capture());
+            _targetColony.Saver.Apply(_savedColony.Saver.Capture());
 
-            AssertSameStorage(_saved.Storage, _target.Storage);
+            AssertSameStorage(_savedColony.Storage, _targetColony.Storage);
         }
 
         [Test]
         public void Apply_SavedColony_RestoresBuildingsInPlaceOfOwnBuildings()
         {
-            _target.Saver.Apply(_saved.Saver.Capture());
+            _targetColony.Saver.Apply(_savedColony.Saver.Capture());
 
-            Assert.That(_target.Registry.TryGetBuildingAt(FACTORY_CELL, out PlacedBuilding factory), Is.True);
+            Assert.That(_targetColony.Registry.TryGetBuildingAt(FACTORY_CELL, out PlacedBuilding factory), Is.True);
             Assert.That(factory.Definition, Is.SameAs(_definitions.Factory));
-            Assert.That(_target.Registry.TryGetBuildingAt(SILO_CELL, out _), Is.True);
-            Assert.That(_target.Registry.TryGetBuildingAt(HOUSE_CELL, out _), Is.True);
-            Assert.That(_target.Registry.TryGetBuildingAt(TARGET_HOUSE_CELL, out _), Is.False);
+            Assert.That(_targetColony.Registry.TryGetBuildingAt(SILO_CELL, out _), Is.True);
+            Assert.That(_targetColony.Registry.TryGetBuildingAt(HOUSE_CELL, out _), Is.True);
+            Assert.That(_targetColony.Registry.TryGetBuildingAt(TARGET_HOUSE_CELL, out _), Is.False);
         }
 
         [Test]
         public void Apply_SavedColony_RestoresSiloCapacityBonus()
         {
-            _target.Saver.Apply(_saved.Saver.Capture());
+            _targetColony.Saver.Apply(_savedColony.Saver.Capture());
 
             Assert.That(
-                _target.Storage.GetCapacity(_definitions.Iron),
+                _targetColony.Storage.GetCapacity(_definitions.Iron),
                 Is.EqualTo(SaveTestDefinitions.STORAGE_CAPACITY + SaveTestDefinitions.SILO_CAPACITY_BONUS));
         }
 
         [Test]
         public void Apply_SavedColony_RestoresFactoryQueue()
         {
-            _target.Saver.Apply(_saved.Saver.Capture());
+            _targetColony.Saver.Apply(_savedColony.Saver.Capture());
 
-            ProductionQueue savedQueue = GetFactoryQueue(_saved);
-            ProductionQueue restoredQueue = GetFactoryQueue(_target);
+            ProductionQueue savedQueue = GetFactoryQueue(_savedColony);
+            ProductionQueue restoredQueue = GetFactoryQueue(_targetColony);
             Assert.That(restoredQueue.Orders.Count, Is.EqualTo(savedQueue.Orders.Count));
             Assert.That(restoredQueue.Orders[0].ItemsLeftToStart, Is.EqualTo(savedQueue.Orders[0].ItemsLeftToStart));
             Assert.That(restoredQueue.Slots[0].Recipe, Is.SameAs(savedQueue.Slots[0].Recipe));
@@ -118,10 +118,10 @@ namespace Colony.Tests.Persistence
         [Test]
         public void Apply_SavedColony_RestoresPowerState()
         {
-            _target.Saver.Apply(_saved.Saver.Capture());
+            _targetColony.Saver.Apply(_savedColony.Saver.Capture());
 
-            PowerSystemState savedPower = _saved.Power.CaptureState();
-            PowerSystemState restoredPower = _target.Power.CaptureState();
+            PowerSystemState savedPower = _savedColony.Power.CaptureState();
+            PowerSystemState restoredPower = _targetColony.Power.CaptureState();
             Assert.That(restoredPower.IsPowered, Is.EqualTo(savedPower.IsPowered));
             Assert.That(restoredPower.PendingEnergyPieces, Is.EqualTo(savedPower.PendingEnergyPieces));
         }
@@ -129,48 +129,48 @@ namespace Colony.Tests.Persistence
         [Test]
         public void Apply_SavedColony_RestoresColonists()
         {
-            _target.Saver.Apply(_saved.Saver.Capture());
+            _targetColony.Saver.Apply(_savedColony.Saver.Capture());
 
-            Assert.That(_target.Population.ColonistCount, Is.EqualTo(_saved.Population.ColonistCount));
-            Assert.That(_target.Population.IsLost, Is.False);
+            Assert.That(_targetColony.Population.ColonistCount, Is.EqualTo(_savedColony.Population.ColonistCount));
+            Assert.That(_targetColony.Population.IsLost, Is.False);
         }
 
         [Test]
         public void Apply_SavedColony_GoesOnLikeTheSavedColony()
         {
-            _target.Saver.Apply(_saved.Saver.Capture());
+            _targetColony.Saver.Apply(_savedColony.Saver.Capture());
 
-            _saved.Simulation.Step(SaveTestColony.TICKS_PER_DAY);
-            _target.Simulation.Step(SaveTestColony.TICKS_PER_DAY);
+            _savedColony.Simulation.Step(SaveTestColony.TICKS_PER_DAY);
+            _targetColony.Simulation.Step(SaveTestColony.TICKS_PER_DAY);
 
-            AssertSameStorage(_saved.Storage, _target.Storage);
-            Assert.That(_target.Population.ColonistCount, Is.EqualTo(_saved.Population.ColonistCount));
+            AssertSameStorage(_savedColony.Storage, _targetColony.Storage);
+            Assert.That(_targetColony.Population.ColonistCount, Is.EqualTo(_savedColony.Population.ColonistCount));
         }
 
         [Test]
         public void Apply_SavedColonyWithADrill_RestoresItsMiningProgress()
         {
-            PlaceOrFail(_saved, _definitions.Drill, SaveTestColony.IRON_DEPOSIT_CELL);
-            _saved.Simulation.Step(TICKS_INTO_MINING_CYCLE);
+            PlaceOrFail(_savedColony, _definitions.Drill, SaveTestColony.IRON_DEPOSIT_CELL);
+            _savedColony.Simulation.Step(TICKS_INTO_MINING_CYCLE);
 
-            _target.Saver.Apply(_saved.Saver.Capture());
+            _targetColony.Saver.Apply(_savedColony.Saver.Capture());
 
-            Assert.That(_target.Registry.TryGetBuildingAt(SaveTestColony.IRON_DEPOSIT_CELL, out PlacedBuilding drill), Is.True);
+            Assert.That(_targetColony.Registry.TryGetBuildingAt(SaveTestColony.IRON_DEPOSIT_CELL, out PlacedBuilding drill), Is.True);
             Assert.That(drill.MiningCycle.TicksDone, Is.EqualTo(TICKS_INTO_MINING_CYCLE));
         }
 
         [Test]
         public void Apply_SavedColonyWithADrill_MinesOnLikeTheSavedColony()
         {
-            PlaceOrFail(_saved, _definitions.Drill, SaveTestColony.IRON_DEPOSIT_CELL);
-            _saved.Simulation.Step(TICKS_INTO_MINING_CYCLE);
-            _target.Saver.Apply(_saved.Saver.Capture());
+            PlaceOrFail(_savedColony, _definitions.Drill, SaveTestColony.IRON_DEPOSIT_CELL);
+            _savedColony.Simulation.Step(TICKS_INTO_MINING_CYCLE);
+            _targetColony.Saver.Apply(_savedColony.Saver.Capture());
 
             // Just to the end of the saved cycle: a drill that started again would deliver nothing yet.
-            _saved.Simulation.Step(TICKS_LEFT_IN_MINING_CYCLE);
-            _target.Simulation.Step(TICKS_LEFT_IN_MINING_CYCLE);
+            _savedColony.Simulation.Step(TICKS_LEFT_IN_MINING_CYCLE);
+            _targetColony.Simulation.Step(TICKS_LEFT_IN_MINING_CYCLE);
 
-            AssertSameStorage(_saved.Storage, _target.Storage);
+            AssertSameStorage(_savedColony.Storage, _targetColony.Storage);
         }
 
         [Test]
@@ -178,45 +178,49 @@ namespace Colony.Tests.Persistence
         {
             SaveFileConverter converter = new SaveFileConverter(_definitions.Database);
 
-            _target.Saver.Apply(converter.FromJson(converter.ToJson(_saved.Saver.Capture())));
+            _targetColony.Saver.Apply(converter.FromJson(converter.ToJson(_savedColony.Saver.Capture())));
 
-            AssertSameStorage(_saved.Storage, _target.Storage);
-            Assert.That(_target.Registry.TryGetBuildingAt(FACTORY_CELL, out _), Is.True);
-            Assert.That(GetFactoryQueue(_target).Slots[0].TicksDone, Is.EqualTo(GetFactoryQueue(_saved).Slots[0].TicksDone));
+            AssertSameStorage(_savedColony.Storage, _targetColony.Storage);
+            Assert.That(_targetColony.Registry.TryGetBuildingAt(FACTORY_CELL, out _), Is.True);
+            Assert.That(GetFactoryQueue(_targetColony).Slots[0].TicksDone, Is.EqualTo(GetFactoryQueue(_savedColony).Slots[0].TicksDone));
         }
 
         [Test]
         public void Apply_LostColony_StaysLost()
         {
-            ColonySnapshot saved = _saved.Saver.Capture();
-            ColonySnapshot lost = new ColonySnapshot(
-                saved.TickCount,
-                saved.Storage,
-                saved.Buildings,
-                saved.Power,
+            ColonySnapshot savedSnapshot = _savedColony.Saver.Capture();
+            ColonySnapshot lostSnapshot = new ColonySnapshot(
+                savedSnapshot.TickCount,
+                savedSnapshot.Storage,
+                savedSnapshot.Buildings,
+                savedSnapshot.Power,
                 new PopulationState(colonistCount: 0, isLost: true));
 
-            _target.Saver.Apply(lost);
-            _target.Simulation.Step(SaveTestColony.TICKS_PER_DAY);
+            _targetColony.Saver.Apply(lostSnapshot);
+            _targetColony.Simulation.Step(SaveTestColony.TICKS_PER_DAY);
 
-            Assert.That(_target.Population.IsLost, Is.True);
-            Assert.That(_target.Population.ColonistCount, Is.EqualTo(0));
+            Assert.That(_targetColony.Population.IsLost, Is.True);
+            Assert.That(_targetColony.Population.ColonistCount, Is.EqualTo(0));
         }
 
         [Test]
         public void Apply_OverlappingBuildings_ThrowsSaveFileExceptionAndKeepsColony()
         {
-            ColonySnapshot saved = _saved.Saver.Capture();
-            BuildingRegistryState overlapping = new BuildingRegistryState(new[]
+            ColonySnapshot savedSnapshot = _savedColony.Saver.Capture();
+            BuildingRegistryState overlappingBuildings = new BuildingRegistryState(new[]
             {
                 new PlacedBuildingState(_definitions.House, HOUSE_CELL),
                 new PlacedBuildingState(_definitions.House, HOUSE_CELL),
             });
-            ColonySnapshot broken = new ColonySnapshot(
-                saved.TickCount, saved.Storage, overlapping, saved.Power, saved.Population);
-            long tickCountBefore = _target.Simulation.Clock.TickCount;
+            ColonySnapshot brokenSnapshot = new ColonySnapshot(
+                savedSnapshot.TickCount,
+                savedSnapshot.Storage,
+                overlappingBuildings,
+                savedSnapshot.Power,
+                savedSnapshot.Population);
+            long tickCountBefore = _targetColony.Simulation.Clock.TickCount;
 
-            Assert.Throws<SaveFileException>(() => _target.Saver.Apply(broken));
+            Assert.Throws<SaveFileException>(() => _targetColony.Saver.Apply(brokenSnapshot));
 
             AssertTargetUnchanged(tickCountBefore);
         }
@@ -226,16 +230,16 @@ namespace Colony.Tests.Persistence
         {
             // Colonists are restored last, so time, buildings, storage and power were already
             // replaced when the count is refused.
-            ColonySnapshot saved = _saved.Saver.Capture();
-            ColonySnapshot broken = new ColonySnapshot(
-                saved.TickCount,
-                saved.Storage,
-                saved.Buildings,
-                saved.Power,
+            ColonySnapshot savedSnapshot = _savedColony.Saver.Capture();
+            ColonySnapshot brokenSnapshot = new ColonySnapshot(
+                savedSnapshot.TickCount,
+                savedSnapshot.Storage,
+                savedSnapshot.Buildings,
+                savedSnapshot.Power,
                 new PopulationState(colonistCount: -1, isLost: false));
-            long tickCountBefore = _target.Simulation.Clock.TickCount;
+            long tickCountBefore = _targetColony.Simulation.Clock.TickCount;
 
-            Assert.Throws<SaveFileException>(() => _target.Saver.Apply(broken));
+            Assert.Throws<SaveFileException>(() => _targetColony.Saver.Apply(brokenSnapshot));
 
             AssertTargetUnchanged(tickCountBefore);
         }
@@ -243,7 +247,7 @@ namespace Colony.Tests.Persistence
         [Test]
         public void Apply_NullSnapshot_ThrowsArgumentNullException()
         {
-            Assert.Throws<ArgumentNullException>(() => _target.Saver.Apply(null));
+            Assert.Throws<ArgumentNullException>(() => _targetColony.Saver.Apply(null));
         }
 
         [Test]
@@ -251,10 +255,10 @@ namespace Colony.Tests.Persistence
         {
             Assert.Throws<ArgumentNullException>(() => new ColonySaver(
                 null,
-                _target.Registry,
-                _target.Storage,
-                _target.Power,
-                _target.Population));
+                _targetColony.Registry,
+                _targetColony.Storage,
+                _targetColony.Power,
+                _targetColony.Population));
         }
 
         private static void PlaceOrFail(SaveTestColony colony, BuildingDefinition definition, GridCell origin)
@@ -279,12 +283,12 @@ namespace Colony.Tests.Persistence
 
         private void AssertTargetUnchanged(long tickCountBefore)
         {
-            Assert.That(_target.Simulation.Clock.TickCount, Is.EqualTo(tickCountBefore));
-            Assert.That(_target.Registry.TryGetBuildingAt(TARGET_HOUSE_CELL, out _), Is.True);
-            Assert.That(_target.Registry.TryGetBuildingAt(FACTORY_CELL, out _), Is.False);
-            Assert.That(_target.Storage.GetAmount(_definitions.Iron), Is.EqualTo(TARGET_IRON));
-            Assert.That(_target.Storage.GetCapacity(_definitions.Iron), Is.EqualTo(SaveTestDefinitions.STORAGE_CAPACITY));
-            Assert.That(_target.Population.ColonistCount, Is.EqualTo(SaveTestDefinitions.STARTING_COLONISTS));
+            Assert.That(_targetColony.Simulation.Clock.TickCount, Is.EqualTo(tickCountBefore));
+            Assert.That(_targetColony.Registry.TryGetBuildingAt(TARGET_HOUSE_CELL, out _), Is.True);
+            Assert.That(_targetColony.Registry.TryGetBuildingAt(FACTORY_CELL, out _), Is.False);
+            Assert.That(_targetColony.Storage.GetAmount(_definitions.Iron), Is.EqualTo(TARGET_IRON));
+            Assert.That(_targetColony.Storage.GetCapacity(_definitions.Iron), Is.EqualTo(SaveTestDefinitions.STORAGE_CAPACITY));
+            Assert.That(_targetColony.Population.ColonistCount, Is.EqualTo(SaveTestDefinitions.STARTING_COLONISTS));
         }
     }
 }

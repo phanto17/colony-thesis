@@ -48,12 +48,13 @@ namespace Colony.Population
             _eventBus = eventBus ?? throw new ArgumentNullException(nameof(eventBus));
             _settings = settings;
 
-            // Asking for the amounts checks early that storage holds food and water at all.
-            storage.GetAmount(settings.FoodResource);
-            storage.GetAmount(settings.WaterResource);
+            if (!storage.Holds(settings.FoodResource) || !storage.Holds(settings.WaterResource))
+            {
+                throw new ArgumentException("Global storage does not hold the food or the water resource.", nameof(storage));
+            }
 
             ColonistCount = settings.StartingColonistCount;
-            calendar.OnDayStarted += FeedColonists;
+            calendar.OnDayStarted += RunDailyUpkeep;
         }
 
         /// <summary>Colonists alive in the colony now.</summary>
@@ -94,19 +95,14 @@ namespace Colony.Population
             _eventBus.Publish(new ColonistCountChanged(ColonistCount));
         }
 
-        private void FeedColonists(int dayIndex)
+        private void RunDailyUpkeep(int dayIndex)
         {
             if (IsLost)
             {
                 return;
             }
 
-            int fedCount = Math.Min(
-                ColonistCount,
-                CountColonistsSupportedBy(_settings.FoodResource, _settings.FoodPerColonistPerDay));
-            fedCount = Math.Min(
-                fedCount,
-                CountColonistsSupportedBy(_settings.WaterResource, _settings.WaterPerColonistPerDay));
+            int fedCount = CountColonistsFedToday();
 
             // Cannot overflow or overdraw: fedCount × amount is at most what storage holds.
             _storage.Remove(_settings.FoodResource, fedCount * _settings.FoodPerColonistPerDay);
@@ -121,11 +117,30 @@ namespace Colony.Population
                 _eventBus.Publish(new ColonistCountChanged(ColonistCount));
             }
 
-            if (ColonistCount <= _settings.LostAtColonistCount)
+            LoseColonyIfTooFewAreLeft(dayIndex);
+        }
+
+        // The food budget: the smallest of the colonists alive, those the stored food feeds and
+        // those the stored water feeds.
+        private int CountColonistsFedToday()
+        {
+            int fedCount = Math.Min(
+                ColonistCount,
+                CountColonistsSupportedBy(_settings.FoodResource, _settings.FoodPerColonistPerDay));
+            return Math.Min(
+                fedCount,
+                CountColonistsSupportedBy(_settings.WaterResource, _settings.WaterPerColonistPerDay));
+        }
+
+        private void LoseColonyIfTooFewAreLeft(int dayIndex)
+        {
+            if (ColonistCount > _settings.LostAtColonistCount)
             {
-                IsLost = true;
-                _eventBus.Publish(new ColonyLost(dayIndex));
+                return;
             }
+
+            IsLost = true;
+            _eventBus.Publish(new ColonyLost(dayIndex));
         }
 
         /// <summary>How many colonists the stored amount of one resource can feed today.</summary>
