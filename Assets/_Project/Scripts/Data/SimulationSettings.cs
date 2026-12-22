@@ -23,7 +23,7 @@ namespace Colony.Data
 
         /// <summary>
         /// Length of one game day in seconds of play at normal speed. Must last at least
-        /// one tick; <see cref="Simulation"/> rejects anything shorter.
+        /// one tick.
         /// </summary>
         public double DayLengthSeconds => _dayLengthSeconds;
 
@@ -34,12 +34,13 @@ namespace Colony.Data
         public IReadOnlyList<double> GameSpeeds => _gameSpeedArray;
 
         /// <summary>
-        /// Checks the game speeds and describes every problem found, one sentence each.
-        /// An empty list means the settings are valid. Changes nothing.
+        /// Checks the day length and the game speeds and describes every problem found, one
+        /// sentence each. An empty list means the settings are valid. Changes nothing.
         /// </summary>
         public IReadOnlyList<string> Validate()
         {
             List<string> problemList = new List<string>();
+            ReportDayLength(problemList);
             if (_gameSpeedArray == null || _gameSpeedArray.Length == 0)
             {
                 problemList.Add(
@@ -54,12 +55,25 @@ namespace Colony.Data
             return problemList;
         }
 
-        internal static SimulationSettings CreateForTests(double[] gameSpeedArray)
+        internal static SimulationSettings CreateForTests(
+            double[] gameSpeedArray,
+            double dayLengthSeconds = Simulation.DEFAULT_DAY_LENGTH_SECONDS)
         {
             SimulationSettings settings = CreateInstance<SimulationSettings>();
             settings.name = nameof(SimulationSettings);
+            settings._dayLengthSeconds = dayLengthSeconds;
             settings._gameSpeedArray = gameSpeedArray;
             return settings;
+        }
+
+        private void ReportDayLength(List<string> problemList)
+        {
+            if (!Simulation.IsValidDayLength(_dayLengthSeconds))
+            {
+                problemList.Add(
+                    $"{LABEL} '{name}': the day length is {_dayLengthSeconds} seconds; a day must last at " +
+                    $"least one tick ({Simulation.DEFAULT_TICK_SECONDS} s).");
+            }
         }
 
         private void ReportInvalidSpeeds(List<string> problemList)

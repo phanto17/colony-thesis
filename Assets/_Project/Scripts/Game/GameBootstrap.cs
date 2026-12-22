@@ -249,6 +249,7 @@ namespace Colony.Game
             problemList.AddRange(_storageSettings.Validate(_gameDatabase.Resources));
             problemList.AddRange(_energySettings.Validate(_gameDatabase.Resources, _storageSettings));
             problemList.AddRange(_populationSettings.Validate(_gameDatabase.Resources));
+            problemList.AddRange(_buildGridSettings.Validate());
             problemList.AddRange(_mapLayout.Validate(_gameDatabase, _buildGridSettings));
             return problemList;
         }
