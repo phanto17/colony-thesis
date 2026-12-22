@@ -1,12 +1,10 @@
 using System;
-using System.Collections.Generic;
 using Colony.Core;
 using Colony.Data;
 using Colony.Economy;
 using Colony.Population;
 using Colony.UI;
 using NUnit.Framework;
-using Object = UnityEngine.Object;
 
 namespace Colony.Tests.UI
 {
@@ -29,7 +27,7 @@ namespace Colony.Tests.UI
 
         private static readonly double[] SPEED_ARRAY = { 1.0, 2.0, 3.0 };
 
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
 
         private Simulation _simulation;
         private PopulationSystem _population;
@@ -38,14 +36,14 @@ namespace Colony.Tests.UI
         [SetUp]
         public void CreateColony()
         {
-            ResourceDefinition food = Track(ResourceDefinition.CreateForTests("food", ResourceCategory.Food));
-            ResourceDefinition water = Track(ResourceDefinition.CreateForTests("water", ResourceCategory.Water));
+            ResourceDefinition food = _tracker.Track(ResourceDefinition.CreateForTests("food", ResourceCategory.Food));
+            ResourceDefinition water = _tracker.Track(ResourceDefinition.CreateForTests("water", ResourceCategory.Water));
             _simulation = new Simulation(TICK_SECONDS, DAY_LENGTH_SECONDS);
 
-            StorageSettings storageSettings = Track(StorageSettings.CreateForTests(
+            StorageSettings storageSettings = _tracker.Track(StorageSettings.CreateForTests(
                 new[] { new ResourceAmount(food, STORAGE_CAPACITY), new ResourceAmount(water, STORAGE_CAPACITY) }));
             GlobalStorage storage = new GlobalStorage(new[] { food, water }, storageSettings, _simulation.EventBus);
-            PopulationSettings populationSettings = Track(PopulationSettings.CreateForTests(
+            PopulationSettings populationSettings = _tracker.Track(PopulationSettings.CreateForTests(
                 food,
                 water,
                 STARTING_COLONISTS,
@@ -60,12 +58,7 @@ namespace Colony.Tests.UI
         [TearDown]
         public void DestroyCreatedObjects()
         {
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
+            _tracker.DestroyAll();
         }
 
         [Test]
@@ -190,12 +183,6 @@ namespace Colony.Tests.UI
         private void LoseColony()
         {
             _population.Restore(new PopulationState(0, isLost: true));
-        }
-
-        private T Track<T>(T createdObject) where T : Object
-        {
-            _createdObjectList.Add(createdObject);
-            return createdObject;
         }
     }
 }

@@ -4,7 +4,6 @@ using Colony.Core;
 using Colony.Data;
 using Colony.Economy;
 using NUnit.Framework;
-using Object = UnityEngine.Object;
 
 namespace Colony.Tests.Economy
 {
@@ -15,7 +14,7 @@ namespace Colony.Tests.Economy
         private const int WATER_CAPACITY = 40;
         private const int SILO_BONUS = 200;
 
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
         private readonly List<StoredAmountChanged> _messageList = new List<StoredAmountChanged>();
         private readonly List<StorageCapacityChanged> _capacityMessageList = new List<StorageCapacityChanged>();
 
@@ -40,12 +39,7 @@ namespace Colony.Tests.Economy
         [TearDown]
         public void DestroyCreatedObjects()
         {
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
+            _tracker.DestroyAll();
             _messageList.Clear();
             _capacityMessageList.Clear();
         }
@@ -731,7 +725,7 @@ namespace Colony.Tests.Economy
         private ResourceDefinition CreateResource(string id, ResourceCategory category)
         {
             ResourceDefinition resource = ResourceDefinition.CreateForTests(id, category);
-            _createdObjectList.Add(resource);
+            _tracker.Track(resource);
             return resource;
         }
 
@@ -744,7 +738,7 @@ namespace Colony.Tests.Economy
                 Amount(_water, WATER_CAPACITY)
             };
             StorageSettings settings = StorageSettings.CreateForTests(capacityArray, startingStockArray);
-            _createdObjectList.Add(settings);
+            _tracker.Track(settings);
             return settings;
         }
 

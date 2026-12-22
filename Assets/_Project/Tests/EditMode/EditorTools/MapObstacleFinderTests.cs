@@ -30,7 +30,7 @@ namespace Colony.Tests.EditorTools
         // lifts it from below the build level to above it.
         private static readonly Vector3 MOVE_TO_LAST_CELL_AND_UP = new Vector3(30f, 4f, 30f);
 
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
 
         private BuildGridSettings _gridSettings;
         private GameObject _mapRoot;
@@ -49,12 +49,7 @@ namespace Colony.Tests.EditorTools
         [TearDown]
         public void DestroyCreatedObjects()
         {
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
+            _tracker.DestroyAll();
         }
 
         [Test]
@@ -160,7 +155,7 @@ namespace Colony.Tests.EditorTools
         private TObject Track<TObject>(TObject createdObject)
             where TObject : Object
         {
-            _createdObjectList.Add(createdObject);
+            _tracker.Track(createdObject);
             return createdObject;
         }
     }

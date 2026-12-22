@@ -1,11 +1,9 @@
 using System;
-using System.Collections.Generic;
 using Colony.Building;
 using Colony.Core;
 using Colony.Data;
 using Colony.Economy;
 using NUnit.Framework;
-using Object = UnityEngine.Object;
 
 namespace Colony.Tests.Building
 {
@@ -36,7 +34,7 @@ namespace Colony.Tests.Building
         private static readonly GridCell DRILL_CELL = new GridCell(0, 0);
         private static readonly GridCell HOUSE_CELL = new GridCell(6, 6);
 
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
 
         private ResourceDefinition _iron;
         private DepositDefinition _ironDeposit;
@@ -50,21 +48,21 @@ namespace Colony.Tests.Building
         [SetUp]
         public void CreateColony()
         {
-            _iron = Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
-            ResourceDefinition energy = Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
-            _ironDeposit = Track(DepositDefinition.CreateForTests("iron-deposit", _iron, IRON_PER_CYCLE, CYCLE_SECONDS));
+            _iron = _tracker.Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
+            ResourceDefinition energy = _tracker.Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
+            _ironDeposit = _tracker.Track(DepositDefinition.CreateForTests("iron-deposit", _iron, IRON_PER_CYCLE, CYCLE_SECONDS));
             _drill = CreateDrill("mining-drill", DRILL_COST_IRON);
-            _house = Track(BuildingDefinition.CreateForTests("house", footprintColumns: 1, footprintRows: 1));
+            _house = _tracker.Track(BuildingDefinition.CreateForTests("house", footprintColumns: 1, footprintRows: 1));
 
             _simulation = new Simulation(Simulation.DEFAULT_TICK_SECONDS, DAY_LENGTH_SECONDS);
-            StorageSettings storageSettings = Track(StorageSettings.CreateForTests(new[]
+            StorageSettings storageSettings = _tracker.Track(StorageSettings.CreateForTests(new[]
             {
                 new ResourceAmount(_iron, STORAGE_CAPACITY),
                 new ResourceAmount(energy, STORAGE_CAPACITY),
             }));
             _storage = new GlobalStorage(new[] { _iron, energy }, storageSettings, _simulation.EventBus);
             _storage.Add(_iron, STARTING_IRON);
-            EnergySettings energySettings = Track(EnergySettings.CreateForTests(
+            EnergySettings energySettings = _tracker.Track(EnergySettings.CreateForTests(
                 energy, SUNRISE_HOUR, SUNSET_HOUR, NO_WIND_PERCENT, RESTART_ENERGY_AMOUNT));
             PowerSystem power = new PowerSystem(_storage, energySettings, _simulation.EventBus, Simulation.DEFAULT_TICK_SECONDS);
             _mining = new MiningSystem(_storage, power, Simulation.DEFAULT_TICK_SECONDS);
@@ -81,12 +79,7 @@ namespace Colony.Tests.Building
         [TearDown]
         public void DestroyCreatedObjects()
         {
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
+            _tracker.DestroyAll();
         }
 
         private int StoredIron => _storage.GetAmount(_iron);
@@ -249,7 +242,7 @@ namespace Colony.Tests.Building
         [Test]
         public void PlacedBuilding_DrillWithACycleForAnotherDeposit_Throws()
         {
-            DepositDefinition otherDeposit = Track(
+            DepositDefinition otherDeposit = _tracker.Track(
                 DepositDefinition.CreateForTests("other-deposit", _iron, IRON_PER_CYCLE, CYCLE_SECONDS));
             MiningCycle otherCycle = _mining.CreateCycle(otherDeposit);
 
@@ -278,7 +271,7 @@ namespace Colony.Tests.Building
 
         private BuildingDefinition CreateDrill(string id, int costIron)
         {
-            BuildingDefinition drill = Track(BuildingDefinition.CreateForTests(
+            BuildingDefinition drill = _tracker.Track(BuildingDefinition.CreateForTests(
                 id,
                 DRILL_SIZE_CELLS,
                 DRILL_SIZE_CELLS,
@@ -297,12 +290,6 @@ namespace Colony.Tests.Building
         {
             Assert.That(_registry.PlacedBuildings, Has.Count.EqualTo(1));
             Assert.That(_registry.PlacedBuildings[0].Definition, Is.SameAs(_house));
-        }
-
-        private T Track<T>(T createdObject) where T : Object
-        {
-            _createdObjectList.Add(createdObject);
-            return createdObject;
         }
     }
 }

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Colony.Data;
 using Colony.EditorTools;
 using Colony.Tests.Data;
@@ -16,7 +15,7 @@ namespace Colony.Tests.EditorTools
         private const string LIT_SHADER_NAME = "Universal Render Pipeline/Lit";
 
         private readonly DataTestObjects _objects = new DataTestObjects();
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
 
         private GameObject _mapModel;
         private Material _ice;
@@ -40,12 +39,7 @@ namespace Colony.Tests.EditorTools
         public void DestroyCreatedObjects()
         {
             _objects.DestroyAll();
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
+            _tracker.DestroyAll();
         }
 
         [Test]
@@ -98,7 +92,7 @@ namespace Colony.Tests.EditorTools
         private TObject Track<TObject>(TObject createdObject)
             where TObject : Object
         {
-            _createdObjectList.Add(createdObject);
+            _tracker.Track(createdObject);
             return createdObject;
         }
     }

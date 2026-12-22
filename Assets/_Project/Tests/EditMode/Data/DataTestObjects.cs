@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Colony.Data;
 using UnityEngine;
 
@@ -10,16 +9,16 @@ namespace Colony.Tests.Data
     /// </summary>
     internal sealed class DataTestObjects
     {
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
 
         public ResourceDefinition CreateResource(string id)
         {
-            return Track(ResourceDefinition.CreateForTests(id, ResourceCategory.Item));
+            return _tracker.Track(ResourceDefinition.CreateForTests(id, ResourceCategory.Item));
         }
 
         public DepositDefinition CreateDeposit(string id, ResourceDefinition resource)
         {
-            return Track(DepositDefinition.CreateForTests(id, resource));
+            return _tracker.Track(DepositDefinition.CreateForTests(id, resource));
         }
 
         public DepositDefinition CreateDeposit(
@@ -28,7 +27,7 @@ namespace Colony.Tests.Data
             int amountPerCycle,
             float cycleSeconds)
         {
-            return Track(DepositDefinition.CreateForTests(id, resource, amountPerCycle, cycleSeconds));
+            return _tracker.Track(DepositDefinition.CreateForTests(id, resource, amountPerCycle, cycleSeconds));
         }
 
         public RecipeDefinition CreateRecipe(
@@ -37,12 +36,12 @@ namespace Colony.Tests.Data
             ResourceAmount[] outputArray,
             float durationSeconds)
         {
-            return Track(RecipeDefinition.CreateForTests(id, inputArray, outputArray, durationSeconds));
+            return _tracker.Track(RecipeDefinition.CreateForTests(id, inputArray, outputArray, durationSeconds));
         }
 
         public BuildingDefinition CreateBuilding(string id)
         {
-            return Track(BuildingDefinition.CreateForTests(id, footprintColumns: 1, footprintRows: 1));
+            return _tracker.Track(BuildingDefinition.CreateForTests(id, footprintColumns: 1, footprintRows: 1));
         }
 
         public GameDatabase CreateDatabase(
@@ -51,33 +50,22 @@ namespace Colony.Tests.Data
             RecipeDefinition[] recipeArray = null,
             DepositDefinition[] depositArray = null)
         {
-            return Track(GameDatabase.CreateForTests(resourceArray, buildingArray, recipeArray, depositArray));
+            return _tracker.Track(GameDatabase.CreateForTests(resourceArray, buildingArray, recipeArray, depositArray));
         }
 
         public BuildGridSettings CreateGridSettings(int columnCount, int rowCount)
         {
-            return Track(BuildGridSettings.CreateForTests(columnCount, rowCount));
+            return _tracker.Track(BuildGridSettings.CreateForTests(columnCount, rowCount));
         }
 
         public MapLayout CreateMapLayout(RectInt[] obstacleAreaArray, DepositPlacement[] depositPlacementArray)
         {
-            return Track(MapLayout.CreateForTests(obstacleAreaArray, depositPlacementArray));
+            return _tracker.Track(MapLayout.CreateForTests(obstacleAreaArray, depositPlacementArray));
         }
 
         public void DestroyAll()
         {
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
-        }
-
-        private T Track<T>(T createdObject) where T : Object
-        {
-            _createdObjectList.Add(createdObject);
-            return createdObject;
+            _tracker.DestroyAll();
         }
     }
 }

@@ -1,11 +1,9 @@
 using System;
-using System.Collections.Generic;
 using Colony.Building;
 using Colony.Core;
 using Colony.Data;
 using Colony.Economy;
 using NUnit.Framework;
-using Object = UnityEngine.Object;
 
 namespace Colony.Tests.Building
 {
@@ -38,7 +36,7 @@ namespace Colony.Tests.Building
         private static readonly GridCell OBSTACLE_CELL = new GridCell(6, 2);
         private static readonly GridCell OVER_THE_OBSTACLE = new GridCell(5, 1);
 
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
 
         private ResourceDefinition _iron;
         private ResourceDefinition _energy;
@@ -52,10 +50,10 @@ namespace Colony.Tests.Building
         [SetUp]
         public void CreateRegistryOnGround()
         {
-            _iron = Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
-            _energy = Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
-            _ironDeposit = Track(DepositDefinition.CreateForTests("iron-deposit", _iron));
-            DepositDefinition copperDeposit = Track(DepositDefinition.CreateForTests("copper-deposit", _iron));
+            _iron = _tracker.Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
+            _energy = _tracker.Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
+            _ironDeposit = _tracker.Track(DepositDefinition.CreateForTests("iron-deposit", _iron));
+            DepositDefinition copperDeposit = _tracker.Track(DepositDefinition.CreateForTests("copper-deposit", _iron));
 
             _drill = CreateBuilding("mining-drill");
             _drill.SetRequiredDepositForTests(_ironDeposit);
@@ -73,12 +71,7 @@ namespace Colony.Tests.Building
         [TearDown]
         public void DestroyCreatedObjects()
         {
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
+            _tracker.DestroyAll();
         }
 
         // Mining drill
@@ -245,7 +238,7 @@ namespace Colony.Tests.Building
 
         private BuildingDefinition CreateBuilding(string id)
         {
-            return Track(BuildingDefinition.CreateForTests(
+            return _tracker.Track(BuildingDefinition.CreateForTests(
                 id,
                 footprintColumns: 2,
                 footprintRows: 2,
@@ -254,7 +247,7 @@ namespace Colony.Tests.Building
 
         private GlobalStorage CreateStorage(int startingIron)
         {
-            StorageSettings settings = Track(StorageSettings.CreateForTests(
+            StorageSettings settings = _tracker.Track(StorageSettings.CreateForTests(
                 new[] { new ResourceAmount(_iron, IRON_CAPACITY), new ResourceAmount(_energy, ENERGY_CAPACITY) },
                 new[] { new ResourceAmount(_iron, startingIron) }));
             GlobalStorage storage = new GlobalStorage(new[] { _iron, _energy }, settings, new EventBus());
@@ -264,18 +257,12 @@ namespace Colony.Tests.Building
 
         private BuildingRegistry CreateRegistry(GlobalStorage storage)
         {
-            EnergySettings energySettings = Track(EnergySettings.CreateForTests(
+            EnergySettings energySettings = _tracker.Track(EnergySettings.CreateForTests(
                 _energy, SUNRISE_HOUR, SUNSET_HOUR, NO_WIND_PERCENT, RESTART_ENERGY_AMOUNT));
             PowerSystem power = new PowerSystem(storage, energySettings, new EventBus(), Simulation.DEFAULT_TICK_SECONDS);
             ProductionSystem production = new ProductionSystem(storage, power, Simulation.DEFAULT_TICK_SECONDS);
             MiningSystem mining = new MiningSystem(storage, power, Simulation.DEFAULT_TICK_SECONDS);
             return new BuildingRegistry(new BuildGrid(_ground), storage, power, production, mining);
-        }
-
-        private T Track<T>(T createdObject) where T : Object
-        {
-            _createdObjectList.Add(createdObject);
-            return createdObject;
         }
     }
 }

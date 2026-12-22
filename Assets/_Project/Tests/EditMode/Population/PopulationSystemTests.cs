@@ -4,7 +4,6 @@ using Colony.Data;
 using Colony.Economy;
 using Colony.Population;
 using NUnit.Framework;
-using Object = UnityEngine.Object;
 
 namespace Colony.Tests.Population
 {
@@ -24,7 +23,7 @@ namespace Colony.Tests.Population
         private const int WATER_PER_COLONIST = 1;
         private const int LOST_AT_COLONISTS = 0;
 
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
         private readonly List<ColonistCountChanged> _countMessageList = new List<ColonistCountChanged>();
         private readonly List<DailyUpkeepDone> _upkeepMessageList = new List<DailyUpkeepDone>();
         private readonly List<ColonyLost> _lostMessageList = new List<ColonyLost>();
@@ -38,19 +37,14 @@ namespace Colony.Tests.Population
         [SetUp]
         public void CreateResources()
         {
-            _food = Track(ResourceDefinition.CreateForTests("food", ResourceCategory.Food));
-            _water = Track(ResourceDefinition.CreateForTests("water", ResourceCategory.Water));
+            _food = _tracker.Track(ResourceDefinition.CreateForTests("food", ResourceCategory.Food));
+            _water = _tracker.Track(ResourceDefinition.CreateForTests("water", ResourceCategory.Water));
         }
 
         [TearDown]
         public void DestroyCreatedObjects()
         {
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
+            _tracker.DestroyAll();
             _countMessageList.Clear();
             _upkeepMessageList.Clear();
             _lostMessageList.Clear();
@@ -73,7 +67,7 @@ namespace Colony.Tests.Population
             Simulation simulation = new Simulation(TICK_SECONDS, DAY_LENGTH_SECONDS);
             GlobalStorage storage = new GlobalStorage(
                 new[] { _food },
-                Track(StorageSettings.CreateForTests(new[] { new ResourceAmount(_food, STORAGE_CAPACITY) })),
+                _tracker.Track(StorageSettings.CreateForTests(new[] { new ResourceAmount(_food, STORAGE_CAPACITY) })),
                 simulation.EventBus);
 
             Assert.That(
@@ -350,7 +344,7 @@ namespace Colony.Tests.Population
             _simulation.EventBus.Subscribe<DailyUpkeepDone>(_upkeepMessageList.Add);
             _simulation.EventBus.Subscribe<ColonyLost>(_lostMessageList.Add);
 
-            StorageSettings storageSettings = Track(StorageSettings.CreateForTests(
+            StorageSettings storageSettings = _tracker.Track(StorageSettings.CreateForTests(
                 new[] { new ResourceAmount(_food, STORAGE_CAPACITY), new ResourceAmount(_water, STORAGE_CAPACITY) },
                 new[] { new ResourceAmount(_food, storedFood), new ResourceAmount(_water, storedWater) }));
             _storage = new GlobalStorage(new[] { _food, _water }, storageSettings, _simulation.EventBus);
@@ -368,19 +362,13 @@ namespace Colony.Tests.Population
             int waterPerColonist = WATER_PER_COLONIST,
             int lostAtColonists = LOST_AT_COLONISTS)
         {
-            return Track(PopulationSettings.CreateForTests(
+            return _tracker.Track(PopulationSettings.CreateForTests(
                 _food,
                 _water,
                 STARTING_COLONISTS,
                 foodPerColonist,
                 waterPerColonist,
                 lostAtColonists));
-        }
-
-        private T Track<T>(T createdObject) where T : Object
-        {
-            _createdObjectList.Add(createdObject);
-            return createdObject;
         }
     }
 }

@@ -1,11 +1,9 @@
 using System;
-using System.Collections.Generic;
 using Colony.Building;
 using Colony.Core;
 using Colony.Data;
 using Colony.Economy;
 using NUnit.Framework;
-using Object = UnityEngine.Object;
 
 namespace Colony.Tests.Building
 {
@@ -32,7 +30,7 @@ namespace Colony.Tests.Building
         private static readonly GridCell FACTORY_CELL = new GridCell(0, 0);
         private static readonly GridCell OTHER_CELL = new GridCell(5, 5);
 
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
 
         private ResourceDefinition _iron;
         private ResourceDefinition _steel;
@@ -47,21 +45,21 @@ namespace Colony.Tests.Building
         [SetUp]
         public void CreateColony()
         {
-            _iron = Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
-            _steel = Track(ResourceDefinition.CreateForTests("steel", ResourceCategory.Item));
-            ResourceDefinition energy = Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
-            _steelRecipe = Track(RecipeDefinition.CreateForTests(
+            _iron = _tracker.Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
+            _steel = _tracker.Track(ResourceDefinition.CreateForTests("steel", ResourceCategory.Item));
+            ResourceDefinition energy = _tracker.Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
+            _steelRecipe = _tracker.Track(RecipeDefinition.CreateForTests(
                 "steel",
                 new[] { new ResourceAmount(_iron, IRON_PER_STEEL) },
                 new[] { new ResourceAmount(_steel, 1) },
                 STEEL_SECONDS));
-            _factory = Track(BuildingDefinition.CreateForTests("factory", footprintColumns: 2, footprintRows: 2));
+            _factory = _tracker.Track(BuildingDefinition.CreateForTests("factory", footprintColumns: 2, footprintRows: 2));
             _factory.SetUpgradeForTests(BuildingDefinition.MAX_LEVEL, new[] { new ResourceAmount(_iron, UPGRADE_IRON) });
             _factory.SetProductionSlotsForTests(slotsAtLevelOne: 1, slotsAtLevelTwo: 2);
-            _house = Track(BuildingDefinition.CreateForTests("house", footprintColumns: 1, footprintRows: 1));
+            _house = _tracker.Track(BuildingDefinition.CreateForTests("house", footprintColumns: 1, footprintRows: 1));
 
             _simulation = new Simulation(Simulation.DEFAULT_TICK_SECONDS, DAY_LENGTH_SECONDS);
-            StorageSettings storageSettings = Track(StorageSettings.CreateForTests(new[]
+            StorageSettings storageSettings = _tracker.Track(StorageSettings.CreateForTests(new[]
             {
                 new ResourceAmount(_iron, STORAGE_CAPACITY),
                 new ResourceAmount(_steel, STORAGE_CAPACITY),
@@ -69,7 +67,7 @@ namespace Colony.Tests.Building
             }));
             _storage = new GlobalStorage(new[] { _iron, _steel, energy }, storageSettings, _simulation.EventBus);
             _storage.Add(_iron, STARTING_IRON);
-            EnergySettings energySettings = Track(EnergySettings.CreateForTests(
+            EnergySettings energySettings = _tracker.Track(EnergySettings.CreateForTests(
                 energy, SUNRISE_HOUR, SUNSET_HOUR, NO_WIND_PERCENT, RESTART_ENERGY_AMOUNT));
             PowerSystem power = new PowerSystem(_storage, energySettings, _simulation.EventBus, Simulation.DEFAULT_TICK_SECONDS);
             _production = new ProductionSystem(_storage, power, Simulation.DEFAULT_TICK_SECONDS);
@@ -83,12 +81,7 @@ namespace Colony.Tests.Building
         [TearDown]
         public void DestroyCreatedObjects()
         {
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
+            _tracker.DestroyAll();
         }
 
         private int StoredSteel => _storage.GetAmount(_steel);
@@ -315,12 +308,6 @@ namespace Colony.Tests.Building
         {
             Assert.That(_registry.PlacedBuildings, Has.Count.EqualTo(1));
             Assert.That(_registry.PlacedBuildings[0].Definition, Is.SameAs(_house));
-        }
-
-        private T Track<T>(T createdObject) where T : Object
-        {
-            _createdObjectList.Add(createdObject);
-            return createdObject;
         }
     }
 }

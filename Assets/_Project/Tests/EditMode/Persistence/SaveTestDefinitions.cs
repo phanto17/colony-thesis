@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Colony.Data;
 using UnityEngine;
 
@@ -31,35 +30,35 @@ namespace Colony.Tests.Persistence
         private const int NO_WIND_PERCENT = 0;
         private const int RESTART_ENERGY_AMOUNT = 1;
 
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
 
         public SaveTestDefinitions()
         {
-            Iron = Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
-            Steel = Track(ResourceDefinition.CreateForTests("steel", ResourceCategory.Item));
-            Energy = Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
-            Food = Track(ResourceDefinition.CreateForTests("food", ResourceCategory.Food));
-            Water = Track(ResourceDefinition.CreateForTests("water", ResourceCategory.Water));
+            Iron = _tracker.Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
+            Steel = _tracker.Track(ResourceDefinition.CreateForTests("steel", ResourceCategory.Item));
+            Energy = _tracker.Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
+            Food = _tracker.Track(ResourceDefinition.CreateForTests("food", ResourceCategory.Food));
+            Water = _tracker.Track(ResourceDefinition.CreateForTests("water", ResourceCategory.Water));
             ResourceDefinition[] resourceArray = { Iron, Steel, Energy, Food, Water };
 
-            SteelRecipe = Track(RecipeDefinition.CreateForTests(
+            SteelRecipe = _tracker.Track(RecipeDefinition.CreateForTests(
                 "steel",
                 new[] { new ResourceAmount(Iron, IRON_PER_STEEL) },
                 new[] { new ResourceAmount(Steel, 1) },
                 STEEL_SECONDS));
 
-            Factory = Track(BuildingDefinition.CreateForTests("factory", footprintColumns: 2, footprintRows: 2));
+            Factory = _tracker.Track(BuildingDefinition.CreateForTests("factory", footprintColumns: 2, footprintRows: 2));
             Factory.SetUpgradeForTests(BuildingDefinition.MAX_LEVEL, new[] { new ResourceAmount(Iron, UPGRADE_IRON) });
             Factory.SetProductionSlotsForTests(slotsAtLevelOne: 1, slotsAtLevelTwo: 2);
-            Silo = Track(BuildingDefinition.CreateForTests("silo", footprintColumns: 1, footprintRows: 1));
+            Silo = _tracker.Track(BuildingDefinition.CreateForTests("silo", footprintColumns: 1, footprintRows: 1));
             Silo.SetItemCapacityBonusForTests(SILO_CAPACITY_BONUS);
-            House = Track(BuildingDefinition.CreateForTests("house", footprintColumns: 1, footprintRows: 1));
-            IronDeposit = Track(DepositDefinition.CreateForTests(
+            House = _tracker.Track(BuildingDefinition.CreateForTests("house", footprintColumns: 1, footprintRows: 1));
+            IronDeposit = _tracker.Track(DepositDefinition.CreateForTests(
                 "iron-deposit", Iron, IRON_PER_MINING_CYCLE, MINING_CYCLE_SECONDS));
-            Drill = Track(BuildingDefinition.CreateForTests("mining-drill", footprintColumns: 2, footprintRows: 2));
+            Drill = _tracker.Track(BuildingDefinition.CreateForTests("mining-drill", footprintColumns: 2, footprintRows: 2));
             Drill.SetRequiredDepositForTests(IronDeposit);
 
-            Database = Track(GameDatabase.CreateForTests(
+            Database = _tracker.Track(GameDatabase.CreateForTests(
                 resourceArray,
                 new[] { Factory, Silo, House, Drill },
                 new[] { SteelRecipe },
@@ -71,10 +70,10 @@ namespace Colony.Tests.Persistence
                 capacityArray[i] = new ResourceAmount(resourceArray[i], STORAGE_CAPACITY);
             }
 
-            StorageSettings = Track(StorageSettings.CreateForTests(capacityArray));
-            EnergySettings = Track(EnergySettings.CreateForTests(
+            StorageSettings = _tracker.Track(StorageSettings.CreateForTests(capacityArray));
+            EnergySettings = _tracker.Track(EnergySettings.CreateForTests(
                 Energy, SUNRISE_HOUR, SUNSET_HOUR, NO_WIND_PERCENT, RESTART_ENERGY_AMOUNT));
-            PopulationSettings = Track(PopulationSettings.CreateForTests(
+            PopulationSettings = _tracker.Track(PopulationSettings.CreateForTests(
                 Food, Water, STARTING_COLONISTS, FOOD_PER_COLONIST, WATER_PER_COLONIST, LOST_AT_COLONISTS));
         }
 
@@ -111,19 +110,19 @@ namespace Colony.Tests.Persistence
         /// <summary>A building that is not in <see cref="Database"/>, as if a save named a removed asset.</summary>
         public BuildingDefinition CreateUnknownBuilding()
         {
-            return Track(BuildingDefinition.CreateForTests("removed-building", footprintColumns: 1, footprintRows: 1));
+            return _tracker.Track(BuildingDefinition.CreateForTests("removed-building", footprintColumns: 1, footprintRows: 1));
         }
 
         /// <summary>A resource that is not in <see cref="Database"/>.</summary>
         public ResourceDefinition CreateUnknownResource()
         {
-            return Track(ResourceDefinition.CreateForTests("removed-resource", ResourceCategory.Item));
+            return _tracker.Track(ResourceDefinition.CreateForTests("removed-resource", ResourceCategory.Item));
         }
 
         /// <summary>A recipe that is not in <see cref="Database"/>.</summary>
         public RecipeDefinition CreateUnknownRecipe()
         {
-            return Track(RecipeDefinition.CreateForTests(
+            return _tracker.Track(RecipeDefinition.CreateForTests(
                 "removed-recipe",
                 new[] { new ResourceAmount(Iron, 1) },
                 new[] { new ResourceAmount(Steel, 1) },
@@ -132,18 +131,7 @@ namespace Colony.Tests.Persistence
 
         public void DestroyAll()
         {
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
-        }
-
-        private T Track<T>(T createdObject) where T : Object
-        {
-            _createdObjectList.Add(createdObject);
-            return createdObject;
+            _tracker.DestroyAll();
         }
     }
 }
