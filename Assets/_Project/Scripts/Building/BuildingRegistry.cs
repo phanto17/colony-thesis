@@ -10,8 +10,8 @@ namespace Colony.Building
     /// A building needs free cells without obstacles, and a mining drill also needs every
     /// cell on its deposit. Placing a building takes its build cost from global storage,
     /// exactly once. While a building stands, its item capacity bonus (a silo's) is added
-    /// to storage, its energy use and production count in the power balance, and a factory's
-    /// production queue runs.
+    /// to storage, its energy use and production count in the power balance, a factory's
+    /// production queue runs and a mining drill's mining cycle runs.
     /// </summary>
     public sealed class BuildingRegistry
     {
@@ -19,18 +19,21 @@ namespace Colony.Building
         private readonly GlobalStorage _storage;
         private readonly PowerSystem _power;
         private readonly ProductionSystem _production;
+        private readonly MiningSystem _mining;
         private readonly List<PlacedBuilding> _placedBuildingList = new List<PlacedBuilding>();
 
         public BuildingRegistry(
             BuildGrid grid,
             GlobalStorage storage,
             PowerSystem power,
-            ProductionSystem production)
+            ProductionSystem production,
+            MiningSystem mining)
         {
             _grid = grid ?? throw new ArgumentNullException(nameof(grid));
             _storage = storage ?? throw new ArgumentNullException(nameof(storage));
             _power = power ?? throw new ArgumentNullException(nameof(power));
             _production = production ?? throw new ArgumentNullException(nameof(production));
+            _mining = mining ?? throw new ArgumentNullException(nameof(mining));
         }
 
         /// <summary>Raised after a building has been added to the grid, also when a save is restored.</summary>
@@ -71,13 +74,17 @@ namespace Colony.Building
                 return false;
             }
 
+            // Created before the cost is taken: if the building's data is broken, creating it
+            // throws while nothing has been paid yet.
+            PlacedBuilding building = CreateBuilding(definition, area, BuildingDefinition.MIN_LEVEL);
+
             // All or nothing: when storage is short, nothing is taken and nothing is placed.
             if (!_storage.TryRemove(definition.BuildCost))
             {
                 return false;
             }
 
-            AddBuilding(CreateBuilding(definition, area, BuildingDefinition.MIN_LEVEL));
+            AddBuilding(building);
             return true;
         }
 
@@ -93,7 +100,8 @@ namespace Colony.Building
         /// <summary>
         /// Takes the building off the grid and frees its cells. Nothing is given back to
         /// storage (decided 2026-12-01): a factory's orders and the materials in its slots are
-        /// lost with it. Removing a building that is not standing here is a programming error.
+        /// lost with it, and so is a drill's progress. Removing a building that is not standing
+        /// here is a programming error.
         /// </summary>
         public void Remove(PlacedBuilding building)
         {
@@ -123,7 +131,8 @@ namespace Colony.Building
                     building.Definition,
                     building.Area.Origin,
                     building.Level,
-                    building.ProductionQueue?.CaptureState()));
+                    building.ProductionQueue?.CaptureState(),
+                    building.MiningCycle?.CaptureState()));
             }
 
             return new BuildingRegistryState(placedBuildingStateList);
@@ -133,10 +142,11 @@ namespace Colony.Building
         /// Replaces every building with the ones in a saved state. Checks the whole state
         /// first and changes nothing if it is invalid: an empty entry, a building outside the
         /// grid, on an obstacle or on the same cell as another, a mining drill off its deposit,
-        /// a level the building does not have, or a production queue that is missing, not
-        /// expected or broken. Build costs are not taken again; they were paid before the game
-        /// was saved. Item capacity bonuses, energy totals and production queues follow the
-        /// buildings: the old buildings take theirs away and the restored ones add theirs.
+        /// a level the building does not have, or a production queue or mining cycle that is
+        /// missing, not expected or broken. Build costs are not taken again; they were paid
+        /// before the game was saved. Item capacity bonuses, energy totals, production queues
+        /// and mining cycles follow the buildings: the old buildings take theirs away and the
+        /// restored ones add theirs.
         /// </summary>
         public void Restore(BuildingRegistryState state)
         {
@@ -170,6 +180,20 @@ namespace Colony.Building
                 string problem = hasSavedQueue
                     ? "has a saved production queue, but it makes nothing"
                     : "makes items, but has no saved production queue";
+                throw new ArgumentException($"Saved building {entryNumber} ('{definition.name}') {problem}.", parameterName);
+            }
+        }
+
+        private static void RequireMatchingSavedMiningCycle(PlacedBuildingState entry, int entryNumber, string parameterName)
+        {
+            BuildingDefinition definition = entry.Definition;
+            bool hasSavedCycle = entry.Mining != null;
+            bool extractsDeposit = definition.RequiredDeposit != null;
+            if (hasSavedCycle != extractsDeposit)
+            {
+                string problem = hasSavedCycle
+                    ? "has a saved mining cycle, but it stands on no deposit"
+                    : "extracts a deposit, but has no saved mining cycle";
                 throw new ArgumentException($"Saved building {entryNumber} ('{definition.name}') {problem}.", parameterName);
             }
         }
@@ -218,11 +242,13 @@ namespace Colony.Building
                 }
 
                 RequireValidSavedLevelAndQueue(entry, i + 1, nameof(state));
+                RequireMatchingSavedMiningCycle(entry, i + 1, nameof(state));
                 PlacedBuilding building = CreateBuilding(
                     entry.Definition,
                     GetFootprintArea(entry.Definition, entry.Origin),
                     entry.Level);
                 RestoreQueue(building, entry.Production, i + 1, nameof(state));
+                RestoreMiningCycle(building, entry.Mining, i + 1, nameof(state));
                 PlacementResult result = CheckCells(checkGrid, entry.Definition, building.Area);
                 if (result != PlacementResult.Allowed)
                 {
@@ -265,20 +291,49 @@ namespace Colony.Building
             }
         }
 
-        // A factory gets an empty queue with the slots of its level; it starts running only
-        // when the building is added.
+        // As with a queue: restored before its building is added, so broken progress stops the
+        // whole restore before anything has changed.
+        private static void RestoreMiningCycle(
+            PlacedBuilding building,
+            MiningCycleState savedCycle,
+            int entryNumber,
+            string parameterName)
+        {
+            if (savedCycle == null)
+            {
+                return;
+            }
+
+            try
+            {
+                building.MiningCycle.Restore(savedCycle);
+            }
+            catch (ArgumentException exception)
+            {
+                throw new ArgumentException(
+                    $"Saved building {entryNumber} ('{building.Definition.name}'): {exception.Message}",
+                    parameterName,
+                    exception);
+            }
+        }
+
+        // A factory gets an empty queue with the slots of its level, a mining drill a cycle at
+        // its start; they start running only when the building is added.
         private PlacedBuilding CreateBuilding(BuildingDefinition definition, GridArea area, int level)
         {
             ProductionQueue productionQueue = definition.HasProductionQueue
                 ? _production.CreateQueue(definition.GetProductionSlots(level))
                 : null;
-            return new PlacedBuilding(definition, area, level, productionQueue);
+            MiningCycle miningCycle = definition.RequiredDeposit != null
+                ? _mining.CreateCycle(definition.RequiredDeposit)
+                : null;
+            return new PlacedBuilding(definition, area, level, productionQueue, miningCycle);
         }
 
         // Every placement, removal and restore passes through these two methods, so the item
-        // capacity bonus in storage, the totals of the power balance and the running production
-        // queues always match the buildings standing. They are changed first: if one throws,
-        // the grid and the list are still unchanged.
+        // capacity bonus in storage, the totals of the power balance, the running production
+        // queues and the running mining cycles always match the buildings standing. They are
+        // changed first: if one throws, the grid and the list are still unchanged.
         private void AddBuilding(PlacedBuilding building)
         {
             _storage.AddItemCapacityBonus(building.Definition.ItemCapacityBonus);
@@ -286,6 +341,11 @@ namespace Colony.Building
             if (building.ProductionQueue != null)
             {
                 _production.AddQueue(building.ProductionQueue);
+            }
+
+            if (building.MiningCycle != null)
+            {
+                _mining.AddCycle(building.MiningCycle);
             }
 
             _grid.Occupy(building);
@@ -309,6 +369,11 @@ namespace Colony.Building
             if (building.ProductionQueue != null)
             {
                 _production.RemoveQueue(building.ProductionQueue);
+            }
+
+            if (building.MiningCycle != null)
+            {
+                _mining.RemoveCycle(building.MiningCycle);
             }
 
             _grid.Vacate(building);

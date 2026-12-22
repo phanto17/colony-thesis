@@ -31,6 +31,7 @@ namespace Colony.Tests.Building
         private GlobalStorage _storage;
         private PowerSystem _power;
         private ProductionSystem _production;
+        private MiningSystem _mining;
         private BuildingRegistry _registry;
         private BuildingDefinition _twoByTwoBuilding;
         private BuildingDefinition _silo;
@@ -50,6 +51,7 @@ namespace Colony.Tests.Building
             _storage = CreateStorage(STARTING_IRON);
             _power = CreatePowerSystem(_storage);
             _production = new ProductionSystem(_storage, _power, Simulation.DEFAULT_TICK_SECONDS);
+            _mining = new MiningSystem(_storage, _power, Simulation.DEFAULT_TICK_SECONDS);
             _registry = CreateRegistry(_storage, _power);
         }
 
@@ -69,28 +71,35 @@ namespace Colony.Tests.Building
         [Test]
         public void Constructor_WithoutAGrid_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => new BuildingRegistry(null, _storage, _power, _production));
+            Assert.Throws<ArgumentNullException>(() => new BuildingRegistry(null, _storage, _power, _production, _mining));
         }
 
         [Test]
         public void Constructor_WithoutStorage_Throws()
         {
             Assert.Throws<ArgumentNullException>(
-                () => new BuildingRegistry(new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), null, _power, _production));
+                () => new BuildingRegistry(new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), null, _power, _production, _mining));
         }
 
         [Test]
         public void Constructor_WithoutAPowerSystem_Throws()
         {
             Assert.Throws<ArgumentNullException>(
-                () => new BuildingRegistry(new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), _storage, null, _production));
+                () => new BuildingRegistry(new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), _storage, null, _production, _mining));
         }
 
         [Test]
         public void Constructor_WithoutAProductionSystem_Throws()
         {
             Assert.Throws<ArgumentNullException>(
-                () => new BuildingRegistry(new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), _storage, _power, null));
+                () => new BuildingRegistry(new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), _storage, _power, null, _mining));
+        }
+
+        [Test]
+        public void Constructor_WithoutAMiningSystem_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(
+                () => new BuildingRegistry(new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), _storage, _power, _production, null));
         }
 
         // TryPlace
@@ -746,7 +755,8 @@ namespace Colony.Tests.Building
                 new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS),
                 storage,
                 power,
-                new ProductionSystem(storage, power, Simulation.DEFAULT_TICK_SECONDS));
+                new ProductionSystem(storage, power, Simulation.DEFAULT_TICK_SECONDS),
+                new MiningSystem(storage, power, Simulation.DEFAULT_TICK_SECONDS));
             registry.OnBuildingPlaced += CountPlacedEvent;
             registry.OnBuildingRemoved += CountRemovedEvent;
             return registry;
