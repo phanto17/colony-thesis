@@ -251,7 +251,9 @@ namespace Colony.Tests.Building
         {
             EnergySettings energySettings = _tracker.Track(EnergySettings.CreateForTests(
                 _energy, SUNRISE_HOUR, SUNSET_HOUR, NO_WIND_PERCENT, RESTART_ENERGY_AMOUNT));
-            PowerSystem power = new PowerSystem(storage, energySettings, new EventBus(), Simulation.DEFAULT_TICK_SECONDS);
+            Simulation simulation = new Simulation();
+            PowerSystem power = new PowerSystem(
+                storage, energySettings, simulation.EventBus, simulation.Calendar, Simulation.DEFAULT_TICK_SECONDS);
             ProductionSystem production = new ProductionSystem(storage, power, Simulation.DEFAULT_TICK_SECONDS);
             MiningSystem mining = new MiningSystem(storage, power, Simulation.DEFAULT_TICK_SECONDS);
             return new BuildingRegistry(new BuildGrid(_ground), storage, power, production, mining);

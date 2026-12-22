@@ -64,7 +64,8 @@ namespace Colony.Tests.Building
             _storage.Add(_iron, STARTING_IRON);
             EnergySettings energySettings = _tracker.Track(EnergySettings.CreateForTests(
                 energy, SUNRISE_HOUR, SUNSET_HOUR, NO_WIND_PERCENT, RESTART_ENERGY_AMOUNT));
-            PowerSystem power = new PowerSystem(_storage, energySettings, _simulation.EventBus, Simulation.DEFAULT_TICK_SECONDS);
+            PowerSystem power = new PowerSystem(
+                _storage, energySettings, _simulation.EventBus, _simulation.Calendar, Simulation.DEFAULT_TICK_SECONDS);
             _mining = new MiningSystem(_storage, power, Simulation.DEFAULT_TICK_SECONDS);
             ProductionSystem production = new ProductionSystem(_storage, power, Simulation.DEFAULT_TICK_SECONDS);
             _simulation.AddSystem(power);

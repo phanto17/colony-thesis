@@ -53,7 +53,7 @@ namespace Colony.Tests.Economy
 
             EnergySettings energySettings = _tracker.Track(EnergySettings.CreateForTests(
                 Energy, SUNRISE_HOUR, SUNSET_HOUR, NO_WIND_PERCENT, RESTART_ENERGY_AMOUNT));
-            Power = new PowerSystem(Storage, energySettings, Simulation.EventBus, TICK_SECONDS);
+            Power = new PowerSystem(Storage, energySettings, Simulation.EventBus, Simulation.Calendar, TICK_SECONDS);
             Simulation.AddSystem(Power);
         }
 

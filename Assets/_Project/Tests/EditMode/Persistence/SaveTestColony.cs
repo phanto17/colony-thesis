@@ -28,7 +28,8 @@ namespace Colony.Tests.Persistence
         {
             Simulation = new Simulation(TICK_SECONDS, DAY_LENGTH_SECONDS);
             Storage = new GlobalStorage(definitions.Database.Resources, definitions.StorageSettings, Simulation.EventBus);
-            Power = new PowerSystem(Storage, definitions.EnergySettings, Simulation.EventBus, TICK_SECONDS);
+            Power = new PowerSystem(
+                Storage, definitions.EnergySettings, Simulation.EventBus, Simulation.Calendar, TICK_SECONDS);
             Mining = new MiningSystem(Storage, Power, TICK_SECONDS);
             Production = new ProductionSystem(Storage, Power, TICK_SECONDS);
             Simulation.AddSystem(Power);

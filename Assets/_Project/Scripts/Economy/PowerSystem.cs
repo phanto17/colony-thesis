@@ -30,6 +30,7 @@ namespace Colony.Economy
         private readonly GlobalStorage _storage;
         private readonly EnergySettings _settings;
         private readonly EventBus _eventBus;
+        private readonly GameCalendar _calendar;
         private readonly ResourceDefinition _energyResource;
 
         // The totals of the standing buildings, in whole units per second. Not saved: they follow
@@ -40,14 +41,22 @@ namespace Colony.Economy
             new int[Enum.GetValues(typeof(EnergySource)).Length];
         private int _usePerSecond;
 
-        private bool _isDaylight;
         private long _pendingEnergyPieces;
 
+        /// <param name="calendar">
+        /// Tells the time of day. Daylight is read from it whenever it is needed and never
+        /// remembered, so it is right at once after a saved game is loaded.
+        /// </param>
         /// <param name="tickSeconds">
         /// The simulation's tick length (<see cref="SimulationClock.TickSeconds"/>). One second
         /// must be a whole number of ticks.
         /// </param>
-        public PowerSystem(GlobalStorage storage, EnergySettings settings, EventBus eventBus, double tickSeconds)
+        public PowerSystem(
+            GlobalStorage storage,
+            EnergySettings settings,
+            EventBus eventBus,
+            GameCalendar calendar,
+            double tickSeconds)
         {
             if (settings == null)
             {
@@ -61,6 +70,7 @@ namespace Colony.Economy
 
             _storage = storage ?? throw new ArgumentNullException(nameof(storage));
             _eventBus = eventBus ?? throw new ArgumentNullException(nameof(eventBus));
+            _calendar = calendar ?? throw new ArgumentNullException(nameof(calendar));
             _settings = settings;
             _energyResource = settings.EnergyResource;
 
@@ -83,8 +93,8 @@ namespace Colony.Economy
         public int UsePerSecond => _usePerSecond;
 
         /// <summary>
-        /// Energy units all standing buildings produce each second, at the daylight of the last
-        /// tick and the current wind. May have a fraction, for example 1.5 from a 3-unit turbine
+        /// Energy units all standing buildings produce each second, at the current time of day
+        /// and the current wind. May have a fraction, for example 1.5 from a 3-unit turbine
         /// at 50% wind. For display; the balance itself uses whole pieces.
         /// </summary>
         public float ProductionPerSecond => GetProductionHundredthsPerSecond() / (float)HUNDREDTHS_PER_UNIT;
@@ -124,7 +134,6 @@ namespace Colony.Economy
 
         public void Tick(in TickContext context)
         {
-            _isDaylight = IsDaylight(context.DayProgress);
             long productionPiecesThisTick = ToPiecesPerTick(GetProductionHundredthsPerSecond());
             long usePiecesThisTick = ToPiecesPerTick((long)_usePerSecond * HUNDREDTHS_PER_UNIT);
 
@@ -209,16 +218,16 @@ namespace Colony.Economy
             }
         }
 
-        private bool IsDaylight(double dayProgress)
+        private bool IsDaylightNow()
         {
-            double hour = dayProgress * EnergySettings.HOURS_PER_DAY;
+            double hour = _calendar.DayProgress * EnergySettings.HOURS_PER_DAY;
             return hour >= _settings.SunriseHour && hour < _settings.SunsetHour;
         }
 
         private long GetProductionHundredthsPerSecond()
         {
             long steadyProductionPerSecond = _productionPerSecondBySource[(int)EnergySource.Steady];
-            long solarProductionPerSecond = _isDaylight ? _productionPerSecondBySource[(int)EnergySource.Solar] : 0;
+            long solarProductionPerSecond = IsDaylightNow() ? _productionPerSecondBySource[(int)EnergySource.Solar] : 0;
             long windProductionPerSecond = _productionPerSecondBySource[(int)EnergySource.Wind];
             return (steadyProductionPerSecond + solarProductionPerSecond) * HUNDREDTHS_PER_UNIT
                 + windProductionPerSecond * _settings.WindStrengthPercent;

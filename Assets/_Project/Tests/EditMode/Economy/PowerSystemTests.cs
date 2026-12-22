@@ -336,6 +336,29 @@ namespace Colony.Tests.Economy
         }
 
         [Test]
+        public void ProductionPerSecond_TimeRestoredFromNightToDaylight_CountsSolarBeforeTheNextTick()
+        {
+            const int SOLAR_PRODUCTION_PER_SECOND = 2;
+            AddBuilding(production: SOLAR_PRODUCTION_PER_SECOND, source: EnergySource.Solar);
+            _simulation.Step(1);
+
+            _simulation.Restore(SUNRISE_TICK);
+
+            Assert.That(_power.ProductionPerSecond, Is.EqualTo((float)SOLAR_PRODUCTION_PER_SECOND));
+        }
+
+        [Test]
+        public void ProductionPerSecond_TimeRestoredFromDaylightToNight_CountsNoSolarBeforeTheNextTick()
+        {
+            AddBuilding(production: 2, source: EnergySource.Solar);
+            RunTick(SUNRISE_TICK);
+
+            _simulation.Restore(SUNSET_TICK);
+
+            Assert.That(_power.ProductionPerSecond, Is.Zero);
+        }
+
+        [Test]
         public void AddBuilding_Null_Throws()
         {
             Assert.Throws<ArgumentNullException>(() => _power.AddBuilding(null));
@@ -372,21 +395,29 @@ namespace Colony.Tests.Economy
         public void Constructor_WithoutStorage_Throws()
         {
             Assert.Throws<ArgumentNullException>(
-                () => new PowerSystem(null, CreateEnergySettings(), _simulation.EventBus, TICK_SECONDS));
+                () => new PowerSystem(
+                    null, CreateEnergySettings(), _simulation.EventBus, _simulation.Calendar, TICK_SECONDS));
         }
 
         [Test]
         public void Constructor_WithoutSettings_Throws()
         {
             Assert.Throws<ArgumentNullException>(
-                () => new PowerSystem(_storage, null, _simulation.EventBus, TICK_SECONDS));
+                () => new PowerSystem(_storage, null, _simulation.EventBus, _simulation.Calendar, TICK_SECONDS));
         }
 
         [Test]
         public void Constructor_WithoutAnEventBus_Throws()
         {
             Assert.Throws<ArgumentNullException>(
-                () => new PowerSystem(_storage, CreateEnergySettings(), null, TICK_SECONDS));
+                () => new PowerSystem(_storage, CreateEnergySettings(), null, _simulation.Calendar, TICK_SECONDS));
+        }
+
+        [Test]
+        public void Constructor_WithoutACalendar_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(
+                () => new PowerSystem(_storage, CreateEnergySettings(), _simulation.EventBus, null, TICK_SECONDS));
         }
 
         [Test]
@@ -417,7 +448,8 @@ namespace Colony.Tests.Economy
         public void Constructor_SecondNotAWholeNumberOfTicks_Throws(double tickSeconds)
         {
             Assert.Throws<ArgumentOutOfRangeException>(
-                () => new PowerSystem(_storage, CreateEnergySettings(), _simulation.EventBus, tickSeconds));
+                () => new PowerSystem(
+                    _storage, CreateEnergySettings(), _simulation.EventBus, _simulation.Calendar, tickSeconds));
         }
 
         [Test]
@@ -427,7 +459,11 @@ namespace Colony.Tests.Economy
             const long PIECES_PER_UNIT_AT_FOUR_TICKS_PER_SECOND = 400;
 
             PowerSystem power = new PowerSystem(
-                _storage, CreateEnergySettings(), _simulation.EventBus, QUARTER_SECOND_TICK_SECONDS);
+                _storage,
+                CreateEnergySettings(),
+                _simulation.EventBus,
+                _simulation.Calendar,
+                QUARTER_SECOND_TICK_SECONDS);
 
             Assert.That(power.PiecesPerEnergyUnit, Is.EqualTo(PIECES_PER_UNIT_AT_FOUR_TICKS_PER_SECOND));
         }
@@ -540,7 +576,7 @@ namespace Colony.Tests.Economy
 
         private PowerSystem CreatePowerSystem(EnergySettings settings)
         {
-            return new PowerSystem(_storage, settings, _simulation.EventBus, TICK_SECONDS);
+            return new PowerSystem(_storage, settings, _simulation.EventBus, _simulation.Calendar, TICK_SECONDS);
         }
 
         private EnergySettings CreateEnergySettings(int windStrengthPercent = WIND_STRENGTH_PERCENT)

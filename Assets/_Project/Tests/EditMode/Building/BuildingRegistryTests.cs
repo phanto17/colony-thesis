@@ -716,7 +716,9 @@ namespace Colony.Tests.Building
         {
             EnergySettings settings = _tracker.Track(EnergySettings.CreateForTests(
                 _energy, SUNRISE_HOUR, SUNSET_HOUR, NO_WIND_PERCENT, RESTART_ENERGY_AMOUNT));
-            return new PowerSystem(storage, settings, new EventBus(), Simulation.DEFAULT_TICK_SECONDS);
+            Simulation simulation = new Simulation();
+            return new PowerSystem(
+                storage, settings, simulation.EventBus, simulation.Calendar, Simulation.DEFAULT_TICK_SECONDS);
         }
 
         private BuildingRegistry CreateRegistry(GlobalStorage storage)

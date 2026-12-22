@@ -72,6 +72,7 @@ namespace Colony.Game
                 storage,
                 _energySettings,
                 _simulation.EventBus,
+                _simulation.Calendar,
                 _simulation.Clock.TickSeconds);
             _simulation.AddSystem(power);
 
