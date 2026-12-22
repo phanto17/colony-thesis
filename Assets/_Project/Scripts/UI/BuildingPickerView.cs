@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using Colony.Data;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -20,9 +19,6 @@ namespace Colony.UI
         private const string BUTTON_CLASS = "building-button";
         private const string SELECTED_BUTTON_CLASS = "building-button--selected";
 
-        private const string COST_SEPARATOR = " · ";
-        private const string FREE_COST_TEXT = "free";
-
         [SerializeField] private UIDocument _document;
 
         private readonly Dictionary<BuildingDefinition, Button> _buttonByBuilding =
@@ -39,9 +35,9 @@ namespace Colony.UI
         /// Remembers which buildings to offer, in list order, so the first button matches key 1.
         /// The buttons are built in <see cref="Start"/>, once the UI Document has built its layout.
         /// </summary>
-        public void Initialize(IReadOnlyList<BuildingDefinition> buildings)
+        public void Initialize(IReadOnlyList<BuildingDefinition> buildingList)
         {
-            _buildingList = buildings;
+            _buildingList = buildingList ?? throw new ArgumentNullException(nameof(buildingList));
         }
 
         /// <summary>Highlights the button of the chosen building and no other.</summary>
@@ -58,36 +54,7 @@ namespace Colony.UI
         /// <param name="screenPosition">Pointer position in pixels, origin at the bottom left.</param>
         public bool IsPointerOverBar(Vector2 screenPosition)
         {
-            if (_bar == null || _bar.panel == null)
-            {
-                return false;
-            }
-
-            // The panel counts pixels from the top of the screen, the Input System from the bottom.
-            Vector2 topLeftScreenPosition = new Vector2(screenPosition.x, Screen.height - screenPosition.y);
-            Vector2 panelPosition = RuntimePanelUtils.ScreenToPanel(_bar.panel, topLeftScreenPosition);
-            return _bar.worldBound.Contains(panelPosition);
-        }
-
-        private static string DescribeCost(IReadOnlyList<ResourceAmount> buildCost)
-        {
-            if (buildCost.Count == 0)
-            {
-                return FREE_COST_TEXT;
-            }
-
-            StringBuilder costText = new StringBuilder();
-            for (int i = 0; i < buildCost.Count; i++)
-            {
-                if (i > 0)
-                {
-                    costText.Append(COST_SEPARATOR);
-                }
-
-                costText.Append(buildCost[i].Amount).Append(' ').Append(buildCost[i].Resource.DisplayName);
-            }
-
-            return costText.ToString();
+            return PanelPointer.IsOver(_bar, screenPosition);
         }
 
         private void Start()
@@ -125,7 +92,7 @@ namespace Colony.UI
             int keyNumber = index + 1;
             Button button = new Button(() => OnBuildingPicked?.Invoke(building))
             {
-                text = $"{keyNumber}. {building.DisplayName}\n{DescribeCost(building.BuildCost)}",
+                text = BuildingPickerText.FormatButton(keyNumber, building.DisplayName, building.BuildCost),
             };
             button.AddToClassList(BUTTON_CLASS);
             _bar.Add(button);

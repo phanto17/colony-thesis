@@ -15,9 +15,6 @@ namespace Colony.Tests.Project
     /// </summary>
     public sealed class CameraViewTests
     {
-        private const string MAIN_SCENE_PATH = "Assets/_Project/Scenes/Main.unity";
-        private const string BUILD_GRID_SETTINGS_PATH = "Assets/_Project/Data/BuildGridSettings.asset";
-        private const string MAP_GROUND_FOG_MATERIAL_PATH = "Assets/underthedome_map/Settings/MARS_GroundFog.mat";
 
         // The ground fog material carries the terrain heights as an image, and where that
         // image lies in the world: (lowest X, lowest Z, 1 / width, 1 / depth), in metres.
@@ -36,7 +33,6 @@ namespace Colony.Tests.Project
         // The limits are tuned for the common 16:9 screen; a wider screen sees more to the sides.
         private const float SCREEN_ASPECT = 16f / 9f;
 
-        private const float HALF = 0.5f;
         private const float FULL_TURN_DEGREES = 360f;
         private const float CAMERA_DISTANCE_STEP_METRES = 10f;
         private const float CAMERA_TURN_STEP_DEGREES = 15f;
@@ -52,21 +48,23 @@ namespace Colony.Tests.Project
         [Test]
         public void MainCamera_EveryAllowedPosition_SeesOnlyTheMap()
         {
-            BuildGridSettings gridSettings = AssetDatabase.LoadAssetAtPath<BuildGridSettings>(BUILD_GRID_SETTINGS_PATH);
-            Assert.That(gridSettings, Is.Not.Null, $"Missing asset: {BUILD_GRID_SETTINGS_PATH}");
+            BuildGridSettings gridSettings = AssetDatabase.LoadAssetAtPath<BuildGridSettings>(ProjectAssetPaths.BUILD_GRID_SETTINGS_PATH);
+            Assert.That(gridSettings, Is.Not.Null, $"Missing asset: {ProjectAssetPaths.BUILD_GRID_SETTINGS_PATH}");
             TerrainHeights terrainHeights = LoadTerrainHeights();
 
-            Scene mainScenePreview = EditorSceneManager.OpenPreviewScene(MAIN_SCENE_PATH);
+            Scene mainScenePreview = EditorSceneManager.OpenPreviewScene(ProjectAssetPaths.MAIN_SCENE_PATH);
             try
             {
-                SerializedObject savedRig = new SerializedObject(FindInScene<IsometricCameraRig>(mainScenePreview));
-                Camera camera = FindInScene<Camera>(mainScenePreview);
-                camera.aspect = SCREEN_ASPECT;
-                camera.fieldOfView = ReadLensFieldOfViewDegrees(savedRig);
+                using (SerializedObject savedRig = new SerializedObject(FindInScene<IsometricCameraRig>(mainScenePreview)))
+                {
+                    Camera camera = FindInScene<Camera>(mainScenePreview);
+                    camera.aspect = SCREEN_ASPECT;
+                    camera.fieldOfView = ReadLensFieldOfViewDegrees(savedRig);
 
-                string viewPastTheMap = FindViewPastTheMap(camera, savedRig, gridSettings, terrainHeights);
+                    string viewPastTheMap = FindViewPastTheMap(camera, savedRig, gridSettings, terrainHeights);
 
-                Assert.That(viewPastTheMap, Is.Null);
+                    Assert.That(viewPastTheMap, Is.Null);
+                }
             }
             finally
             {
@@ -81,14 +79,14 @@ namespace Colony.Tests.Project
             BuildGridSettings gridSettings,
             TerrainHeights terrainHeights)
         {
-            float pitchDegrees = savedRig.FindProperty(PITCH_PROPERTY).floatValue;
-            float minDistanceMetres = savedRig.FindProperty(MIN_DISTANCE_PROPERTY).floatValue;
-            float maxDistanceMetres = savedRig.FindProperty(MAX_DISTANCE_PROPERTY).floatValue;
+            float pitchDegrees = ReadSavedNumber(savedRig, PITCH_PROPERTY);
+            float minDistanceMetres = ReadSavedNumber(savedRig, MIN_DISTANCE_PROPERTY);
+            float maxDistanceMetres = ReadSavedNumber(savedRig, MAX_DISTANCE_PROPERTY);
             CameraPanRange panRange = new CameraPanRange(
-                GetFullPanLimitMetres(gridSettings),
-                savedRig.FindProperty(FULL_PAN_MAX_DISTANCE_PROPERTY).floatValue,
+                CameraPanRange.GetFullLimitMetres(gridSettings),
+                ReadSavedNumber(savedRig, FULL_PAN_MAX_DISTANCE_PROPERTY),
                 maxDistanceMetres,
-                savedRig.FindProperty(PAN_LIMIT_AT_MAX_DISTANCE_PROPERTY).floatValue);
+                ReadSavedNumber(savedRig, PAN_LIMIT_AT_MAX_DISTANCE_PROPERTY));
 
             int distanceStepCount = Mathf.CeilToInt((maxDistanceMetres - minDistanceMetres) / CAMERA_DISTANCE_STEP_METRES);
 
@@ -98,22 +96,49 @@ namespace Colony.Tests.Project
                 float distanceMetres = Mathf.Min(
                     minDistanceMetres + (i * CAMERA_DISTANCE_STEP_METRES),
                     maxDistanceMetres);
-                Vector2 panLimitMetres = panRange.GetLimitMetres(distanceMetres);
+                Vector3? focusThatSeesPastTheMap = FindFocusThatSeesPastTheMap(
+                    camera,
+                    panRange.GetLimitMetres(distanceMetres),
+                    gridSettings.BuildLevelHeightMetres,
+                    pitchDegrees,
+                    distanceMetres,
+                    terrainHeights);
 
-                // The centre, the four sides and the four corners of the allowed area.
-                for (int sideX = -1; sideX <= 1; sideX++)
+                if (focusThatSeesPastTheMap.HasValue)
                 {
-                    for (int sideZ = -1; sideZ <= 1; sideZ++)
-                    {
-                        Vector3 focusPosition = new Vector3(
-                            sideX * panLimitMetres.x,
-                            gridSettings.BuildLevelHeightMetres,
-                            sideZ * panLimitMetres.y);
+                    return $"From {distanceMetres} m, looking at {focusThatSeesPastTheMap.Value}, " +
+                        "the camera sees past the map.";
+                }
+            }
 
-                        if (!IsMapAllAround(camera, focusPosition, pitchDegrees, distanceMetres, terrainHeights))
-                        {
-                            return $"From {distanceMetres} m, looking at {focusPosition}, the camera sees past the map.";
-                        }
+            return null;
+        }
+
+        /// <summary>
+        /// Looks from one distance at the centre, the four sides and the four corners of the
+        /// allowed area.
+        /// </summary>
+        /// <returns>The first looked-at point from which empty space shows, or null if none does.</returns>
+        private static Vector3? FindFocusThatSeesPastTheMap(
+            Camera camera,
+            Vector2 panLimitMetres,
+            float focusHeightMetres,
+            float pitchDegrees,
+            float distanceMetres,
+            TerrainHeights terrainHeights)
+        {
+            for (int sideX = -1; sideX <= 1; sideX++)
+            {
+                for (int sideZ = -1; sideZ <= 1; sideZ++)
+                {
+                    Vector3 focusPosition = new Vector3(
+                        sideX * panLimitMetres.x,
+                        focusHeightMetres,
+                        sideZ * panLimitMetres.y);
+
+                    if (!IsMapAllAround(camera, focusPosition, pitchDegrees, distanceMetres, terrainHeights))
+                    {
+                        return focusPosition;
                     }
                 }
             }
@@ -121,16 +146,18 @@ namespace Colony.Tests.Project
             return null;
         }
 
-        // Half the grid along each axis, as GameBootstrap gives it to the camera rig.
-        private static Vector2 GetFullPanLimitMetres(BuildGridSettings gridSettings)
+        private static float ReadSavedNumber(SerializedObject savedRig, string propertyName)
         {
-            float halfCellSizeMetres = gridSettings.CellSizeMetres * HALF;
-            return new Vector2(
-                gridSettings.ColumnCount * halfCellSizeMetres,
-                gridSettings.RowCount * halfCellSizeMetres);
+            SerializedProperty property = savedRig.FindProperty(propertyName);
+            Assert.That(
+                property,
+                Is.Not.Null,
+                $"The camera rig in {ProjectAssetPaths.MAIN_SCENE_PATH} stores no '{propertyName}'");
+            return property.floatValue;
         }
 
-        // The player may turn the camera to any side, so every side is looked from.
+        // The player may turn the camera to any side, so every side is looked from. The camera
+        // is a throwaway of the preview scene; it is moved to each side in turn.
         private static bool IsMapAllAround(
             Camera camera,
             Vector3 focusPosition,
@@ -182,9 +209,12 @@ namespace Colony.Tests.Project
         {
             // The test assembly does not reference Cinemachine, so the lens is read as saved data.
             Object cinemachineCamera = savedRig.FindProperty(CINEMACHINE_CAMERA_PROPERTY).objectReferenceValue;
-            Assert.That(cinemachineCamera, Is.Not.Null, $"The camera rig in {MAIN_SCENE_PATH} has no Cinemachine camera");
+            Assert.That(cinemachineCamera, Is.Not.Null, $"The camera rig in {ProjectAssetPaths.MAIN_SCENE_PATH} has no Cinemachine camera");
 
-            return new SerializedObject(cinemachineCamera).FindProperty(LENS_FIELD_OF_VIEW_PROPERTY).floatValue;
+            using (SerializedObject savedCamera = new SerializedObject(cinemachineCamera))
+            {
+                return ReadSavedNumber(savedCamera, LENS_FIELD_OF_VIEW_PROPERTY);
+            }
         }
 
         private static TComponent FindInScene<TComponent>(Scene scene)
@@ -206,11 +236,11 @@ namespace Colony.Tests.Project
 
         private static TerrainHeights LoadTerrainHeights()
         {
-            Material groundFogMaterial = AssetDatabase.LoadAssetAtPath<Material>(MAP_GROUND_FOG_MATERIAL_PATH);
-            Assert.That(groundFogMaterial, Is.Not.Null, $"Missing asset: {MAP_GROUND_FOG_MATERIAL_PATH}");
+            Material groundFogMaterial = AssetDatabase.LoadAssetAtPath<Material>(ProjectAssetPaths.MAP_GROUND_FOG_MATERIAL_PATH);
+            Assert.That(groundFogMaterial, Is.Not.Null, $"Missing asset: {ProjectAssetPaths.MAP_GROUND_FOG_MATERIAL_PATH}");
 
             Texture2D heightMap = groundFogMaterial.GetTexture(HEIGHT_MAP_PROPERTY) as Texture2D;
-            Assert.That(heightMap, Is.Not.Null, $"No height map in {MAP_GROUND_FOG_MATERIAL_PATH}");
+            Assert.That(heightMap, Is.Not.Null, $"No height map in {ProjectAssetPaths.MAP_GROUND_FOG_MATERIAL_PATH}");
 
             return new TerrainHeights(heightMap, groundFogMaterial.GetVector(HEIGHT_MAP_PLACEMENT_PROPERTY));
         }

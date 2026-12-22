@@ -7,7 +7,7 @@ namespace Colony.Game
     /// A plain box that stands in for a model until the real models arrive: a building, or a
     /// deposit in the ground.
     /// </summary>
-    public sealed class BuildingPlaceholder : MonoBehaviour
+    public sealed class PlaceholderBox : MonoBehaviour
     {
         private const float HEIGHT_METRES = 8f;
 
@@ -26,7 +26,7 @@ namespace Colony.Game
         /// refers to: the render pipeline's default material, which a new box would otherwise
         /// get, exists only in the Editor, so in a built game the box would be drawn pink.
         /// </summary>
-        public static BuildingPlaceholder Create(string objectName, Transform parent, Material material)
+        public static PlaceholderBox Create(string objectName, Transform parent, Material material)
         {
             if (material == null)
             {
@@ -40,32 +40,35 @@ namespace Colony.Game
             // Placement is decided by grid cells, not by physics, so the box needs no collider.
             Destroy(box.GetComponent<Collider>());
 
-            BuildingPlaceholder placeholder = box.AddComponent<BuildingPlaceholder>();
-            placeholder._renderer = box.GetComponent<Renderer>();
+            PlaceholderBox placeholderBox = box.AddComponent<PlaceholderBox>();
+            placeholderBox._renderer = box.GetComponent<Renderer>();
 
             // Shared, not copied: every box uses the one material and gets its own colour
             // through the property block in SetColor.
-            placeholder._renderer.sharedMaterial = material;
-            placeholder._propertyBlock = new MaterialPropertyBlock();
-            return placeholder;
+            placeholderBox._renderer.sharedMaterial = material;
+            placeholderBox._propertyBlock = new MaterialPropertyBlock();
+            return placeholderBox;
         }
 
         /// <summary>
-        /// Stands a building-high box on the footprint: its floor at the height of the
-        /// footprint centre.
+        /// Stands the box on the footprint, its floor at the height of the footprint centre.
+        /// Without a height it is as high as a placeholder building.
         /// </summary>
-        public void StandOn(Vector3 footprintCenter, Vector2 footprintSizeMetres)
-        {
-            StandOn(footprintCenter, footprintSizeMetres, HEIGHT_METRES);
-        }
-
-        /// <summary>
-        /// Stands a box of the given height on the footprint: its floor at the height of the
-        /// footprint centre.
-        /// </summary>
-        public void StandOn(Vector3 footprintCenter, Vector2 footprintSizeMetres, float heightMetres)
+        public void StandOn(Vector3 footprintCenter, Vector2 footprintSizeMetres, float heightMetres = HEIGHT_METRES)
         {
             float doubleMargin = SIDE_MARGIN_METRES + SIDE_MARGIN_METRES;
+            bool isLargeEnough = footprintSizeMetres.x > doubleMargin
+                && footprintSizeMetres.y > doubleMargin
+                && heightMetres > 0f;
+            if (!isLargeEnough)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(footprintSizeMetres),
+                    footprintSizeMetres,
+                    $"A box needs a height above 0 and a footprint wider than its margins ({doubleMargin} m); " +
+                    $"the height is {heightMetres} m.");
+            }
+
             transform.localScale = new Vector3(
                 footprintSizeMetres.x - doubleMargin,
                 heightMetres,

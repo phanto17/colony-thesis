@@ -8,6 +8,10 @@ using NUnit.Framework;
 
 namespace Colony.Tests.UI
 {
+    /// <summary>
+    /// Checks what the pause and speed controls do to the simulation clock, and that they are
+    /// locked while the colony is lost.
+    /// </summary>
     public sealed class GameSpeedControlTests
     {
         private const double TICK_SECONDS = 0.1;
@@ -62,18 +66,33 @@ namespace Colony.Tests.UI
         }
 
         [Test]
-        public void Constructor_NewGame_RunsAtNormalSpeedAndIsNotLocked()
+        public void Constructor_NewGame_RunsAtNormalSpeed()
         {
             Assert.That(_control.IsPaused, Is.False);
-            Assert.That(_control.IsLocked, Is.False);
             Assert.That(_control.ChosenSpeedIndex, Is.EqualTo(NORMAL_SPEED_INDEX));
         }
 
         [Test]
-        public void Constructor_WithNullArgument_Throws()
+        public void Constructor_NewGame_IsNotLocked()
+        {
+            Assert.That(_control.IsLocked, Is.False);
+        }
+
+        [Test]
+        public void Constructor_WithoutAClock_Throws()
         {
             Assert.That(() => new GameSpeedControl(null, SPEED_ARRAY, _population), Throws.ArgumentNullException);
+        }
+
+        [Test]
+        public void Constructor_WithoutSpeeds_Throws()
+        {
             Assert.That(() => new GameSpeedControl(_simulation.Clock, null, _population), Throws.ArgumentNullException);
+        }
+
+        [Test]
+        public void Constructor_WithoutAPopulation_Throws()
+        {
             Assert.That(() => new GameSpeedControl(_simulation.Clock, SPEED_ARRAY, null), Throws.ArgumentNullException);
         }
 
@@ -171,11 +190,11 @@ namespace Colony.Tests.UI
         }
 
         [Test]
-        public void ChosenSpeedIndex_SpeedNotOnTheList_IsNoSpeedChosen()
+        public void ChosenSpeedIndex_SpeedNotOnTheList_IsNull()
         {
             _simulation.Clock.SetSpeed(SPEED_NOT_ON_THE_LIST);
 
-            Assert.That(_control.ChosenSpeedIndex, Is.EqualTo(GameSpeedControl.NO_SPEED_CHOSEN));
+            Assert.That(_control.ChosenSpeedIndex, Is.Null);
         }
 
         // Loading a saved lost colony is the public way to reach the lost state without

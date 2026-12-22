@@ -9,7 +9,6 @@ namespace Colony.UI
     /// </summary>
     public static class HudText
     {
-        public const int HOURS_PER_DAY = 24;
         public const int MINUTES_PER_HOUR = 60;
         public const int MINUTES_PER_DAY = HOURS_PER_DAY * MINUTES_PER_HOUR;
         public const string GAME_SAVED_MESSAGE = "Game saved";
@@ -17,6 +16,7 @@ namespace Colony.UI
         public const string NO_SAVED_GAME_MESSAGE = "No saved game yet";
         public const string PAUSE_BUTTON_TEXT = "Pause";
 
+        private const int HOURS_PER_DAY = 24;
         private const string DAY_FORMAT = "Day {0}";
         private const string TIME_FORMAT = "{0:00}:{1:00}";
         private const string STORED_AMOUNT_FORMAT = "{0} / {1}";

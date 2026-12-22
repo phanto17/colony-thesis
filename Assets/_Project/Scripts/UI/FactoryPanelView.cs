@@ -41,23 +41,20 @@ namespace Colony.UI
         private const string CANCEL_BUTTON_CLASS = "factory-cancel-button";
         private const string CANCEL_BUTTON_TEXT = "Cancel";
 
-        private const int NOTHING_SHOWN_YET = -1;
-
         [SerializeField] private UIDocument _document;
 
         private readonly Dictionary<RecipeDefinition, Button> _recipeButtonByRecipe =
             new Dictionary<RecipeDefinition, Button>();
 
         // What the panel shows now, so the text is rebuilt only when it would change.
-        private readonly List<Label> _slotLabelList = new List<Label>();
-        private readonly List<ProductionSlotStatus> _shownSlotStatusList = new List<ProductionSlotStatus>();
-        private readonly List<int> _shownSlotPercentList = new List<int>();
-        private readonly List<ProductionOrder> _shownOrderList = new List<ProductionOrder>();
-        private readonly List<int> _shownItemsLeftList = new List<int>();
+        private readonly List<SlotRow> _slotRowList = new List<SlotRow>();
+        private readonly List<ShownOrder> _shownOrderList = new List<ShownOrder>();
 
         private BuildingRegistry _registry;
         private ProductionSystem _production;
         private IReadOnlyList<RecipeDefinition> _recipeList;
+        private bool _isLayoutFound;
+
         // The factory whose panel is open, or null while the panel is closed.
         private PlacedBuilding _shownBuilding;
         private RecipeDefinition _selectedRecipe;
@@ -80,15 +77,15 @@ namespace Colony.UI
         /// Remembers what to offer and where to look. The layout is found in <see cref="Start"/>,
         /// once the UI Document has built it.
         /// </summary>
-        /// <param name="recipes">Recipes every factory can make, in this order (the game database's list).</param>
+        /// <param name="recipeList">Recipes every factory can make, in this order (the game database's list).</param>
         public void Initialize(
             BuildingRegistry registry,
             ProductionSystem production,
-            IReadOnlyList<RecipeDefinition> recipes)
+            IReadOnlyList<RecipeDefinition> recipeList)
         {
             _registry = registry ?? throw new ArgumentNullException(nameof(registry));
             _production = production ?? throw new ArgumentNullException(nameof(production));
-            _recipeList = recipes ?? throw new ArgumentNullException(nameof(recipes));
+            _recipeList = recipeList ?? throw new ArgumentNullException(nameof(recipeList));
         }
 
         /// <summary>Opens the panel for a standing factory, or switches it to another one.</summary>
@@ -104,7 +101,8 @@ namespace Colony.UI
                 throw new ArgumentException($"'{factory.Definition.name}' has no production queue.", nameof(factory));
             }
 
-            if (_panel == null)
+            // False when the layout was not found; Start has reported that already.
+            if (!_isLayoutFound)
             {
                 return;
             }
@@ -121,7 +119,7 @@ namespace Colony.UI
         public void Close()
         {
             _shownBuilding = null;
-            if (_panel != null)
+            if (_isLayoutFound)
             {
                 _panel.style.display = DisplayStyle.None;
             }
@@ -134,23 +132,15 @@ namespace Colony.UI
         /// <param name="screenPosition">Pointer position in pixels, origin at the bottom left.</param>
         public bool IsPointerOverPanel(Vector2 screenPosition)
         {
-            if (_shownBuilding == null || _panel.panel == null)
-            {
-                return false;
-            }
-
-            // The panel counts pixels from the top of the screen, the Input System from the bottom.
-            Vector2 topLeftScreenPosition = new Vector2(screenPosition.x, Screen.height - screenPosition.y);
-            Vector2 panelPosition = RuntimePanelUtils.ScreenToPanel(_panel.panel, topLeftScreenPosition);
-            return _panel.worldBound.Contains(panelPosition);
+            return _shownBuilding != null && PanelPointer.IsOver(_panel, screenPosition);
         }
 
         private static bool IsStillQueued(ProductionQueue queue, ProductionOrder order)
         {
-            IReadOnlyList<ProductionOrder> orders = queue.Orders;
-            for (int i = 0; i < orders.Count; i++)
+            IReadOnlyList<ProductionOrder> orderList = queue.Orders;
+            for (int i = 0; i < orderList.Count; i++)
             {
-                if (orders[i] == order)
+                if (orderList[i] == order)
                 {
                     return true;
                 }
@@ -176,14 +166,16 @@ namespace Colony.UI
                 return;
             }
 
+            _isLayoutFound = true;
+
             for (int i = 0; i < _recipeList.Count; i++)
             {
                 AddRecipeButton(_recipeList[i]);
             }
 
             _closeButton.clicked += Close;
-            _fewerButton.clicked += ShowFewerItems;
-            _moreButton.clicked += ShowMoreItems;
+            _fewerButton.clicked += DecreaseItemsPerOrder;
+            _moreButton.clicked += IncreaseItemsPerOrder;
             _addOrderButton.clicked += AddOrder;
             _registry.OnBuildingRemoved += CloseIfShownBuildingRemoved;
 
@@ -194,10 +186,17 @@ namespace Colony.UI
 
         private void OnDestroy()
         {
-            if (_registry != null)
+            // Nothing was subscribed when Start stopped early.
+            if (!_isLayoutFound)
             {
-                _registry.OnBuildingRemoved -= CloseIfShownBuildingRemoved;
+                return;
             }
+
+            _closeButton.clicked -= Close;
+            _fewerButton.clicked -= DecreaseItemsPerOrder;
+            _moreButton.clicked -= IncreaseItemsPerOrder;
+            _addOrderButton.clicked -= AddOrder;
+            _registry.OnBuildingRemoved -= CloseIfShownBuildingRemoved;
         }
 
         private void Update()
@@ -262,13 +261,13 @@ namespace Colony.UI
             _addOrderButton.SetEnabled(recipe != null);
         }
 
-        private void ShowFewerItems()
+        private void DecreaseItemsPerOrder()
         {
             _itemsPerOrder = Math.Max(ProductionQueue.MIN_ORDER_ITEMS, _itemsPerOrder - 1);
             ShowItemsPerOrder();
         }
 
-        private void ShowMoreItems()
+        private void IncreaseItemsPerOrder()
         {
             _itemsPerOrder = Math.Min(MAX_ITEMS_PER_ORDER, _itemsPerOrder + 1);
             ShowItemsPerOrder();
@@ -298,17 +297,13 @@ namespace Colony.UI
         private void CreateSlotLabels(int slotCount)
         {
             _slotListElement.Clear();
-            _slotLabelList.Clear();
-            _shownSlotStatusList.Clear();
-            _shownSlotPercentList.Clear();
+            _slotRowList.Clear();
             for (int i = 0; i < slotCount; i++)
             {
                 Label slotLabel = new Label();
                 slotLabel.AddToClassList(SLOT_TEXT_CLASS);
                 _slotListElement.Add(slotLabel);
-                _slotLabelList.Add(slotLabel);
-                _shownSlotStatusList.Add(ProductionSlotStatus.Idle);
-                _shownSlotPercentList.Add(NOTHING_SHOWN_YET);
+                _slotRowList.Add(new SlotRow(slotLabel));
             }
         }
 
@@ -328,34 +323,32 @@ namespace Colony.UI
 
         private void RefreshSlots(ProductionQueue queue)
         {
-            for (int i = 0; i < _slotLabelList.Count; i++)
+            for (int i = 0; i < _slotRowList.Count; i++)
             {
                 ProductionSlot slot = queue.Slots[i];
                 ProductionSlotStatus status = slot.Status;
                 int percentDone = FactoryPanelText.GetPercentDone(slot.TicksDone, slot.TicksNeeded);
-                if (status == _shownSlotStatusList[i] && percentDone == _shownSlotPercentList[i])
+                if (_slotRowList[i].Shows(status, percentDone))
                 {
                     continue;
                 }
 
-                _shownSlotStatusList[i] = status;
-                _shownSlotPercentList[i] = percentDone;
                 string recipeName = slot.Recipe != null ? slot.Recipe.DisplayName : string.Empty;
-                _slotLabelList[i].text = FactoryPanelText.FormatSlot(status, recipeName, percentDone);
+                _slotRowList[i].Show(status, percentDone, FactoryPanelText.FormatSlot(status, recipeName, percentDone));
             }
         }
 
         private bool HaveOrdersChanged(ProductionQueue queue)
         {
-            IReadOnlyList<ProductionOrder> orders = queue.Orders;
-            if (orders.Count != _shownOrderList.Count)
+            IReadOnlyList<ProductionOrder> orderList = queue.Orders;
+            if (orderList.Count != _shownOrderList.Count)
             {
                 return true;
             }
 
-            for (int i = 0; i < orders.Count; i++)
+            for (int i = 0; i < orderList.Count; i++)
             {
-                if (orders[i] != _shownOrderList[i] || orders[i].ItemsLeftToStart != _shownItemsLeftList[i])
+                if (!_shownOrderList[i].StillShows(orderList[i]))
                 {
                     return true;
                 }
@@ -368,9 +361,8 @@ namespace Colony.UI
         {
             _orderListElement.Clear();
             _shownOrderList.Clear();
-            _shownItemsLeftList.Clear();
-            IReadOnlyList<ProductionOrder> orders = queue.Orders;
-            if (orders.Count == 0)
+            IReadOnlyList<ProductionOrder> orderList = queue.Orders;
+            if (orderList.Count == 0)
             {
                 Label emptyLabel = new Label(FactoryPanelText.NO_ORDERS_TEXT);
                 emptyLabel.AddToClassList(ORDER_TEXT_CLASS);
@@ -378,11 +370,10 @@ namespace Colony.UI
                 return;
             }
 
-            for (int i = 0; i < orders.Count; i++)
+            for (int i = 0; i < orderList.Count; i++)
             {
-                AddOrderRow(queue, orders[i]);
-                _shownOrderList.Add(orders[i]);
-                _shownItemsLeftList.Add(orders[i].ItemsLeftToStart);
+                AddOrderRow(queue, orderList[i]);
+                _shownOrderList.Add(new ShownOrder(orderList[i]));
             }
         }
 
@@ -424,6 +415,51 @@ namespace Colony.UI
             _shownWarning = warning;
             _warningLabel.text = warning;
             _warningLabel.style.display = warning.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        /// <summary>One slot's label with what it shows now, so its text is rebuilt only on a change.</summary>
+        private sealed class SlotRow
+        {
+            private readonly Label _label;
+            private ProductionSlotStatus _shownStatus;
+
+            // Null until the first text is shown, so the first refresh always writes one.
+            private int? _shownPercentDone;
+
+            public SlotRow(Label label)
+            {
+                _label = label;
+            }
+
+            public bool Shows(ProductionSlotStatus status, int percentDone)
+            {
+                return status == _shownStatus && percentDone == _shownPercentDone;
+            }
+
+            public void Show(ProductionSlotStatus status, int percentDone, string text)
+            {
+                _shownStatus = status;
+                _shownPercentDone = percentDone;
+                _label.text = text;
+            }
+        }
+
+        /// <summary>An order as its row shows it: which order, and how many items it had left then.</summary>
+        private readonly struct ShownOrder
+        {
+            private readonly ProductionOrder _order;
+            private readonly int _itemsLeftToStart;
+
+            public ShownOrder(ProductionOrder order)
+            {
+                _order = order;
+                _itemsLeftToStart = order.ItemsLeftToStart;
+            }
+
+            public bool StillShows(ProductionOrder order)
+            {
+                return order == _order && order.ItemsLeftToStart == _itemsLeftToStart;
+            }
         }
     }
 }

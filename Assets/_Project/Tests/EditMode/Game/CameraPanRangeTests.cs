@@ -1,9 +1,14 @@
+using Colony.Data;
 using Colony.Game;
 using NUnit.Framework;
 using UnityEngine;
 
 namespace Colony.Tests.Game
 {
+    /// <summary>
+    /// Checks how far the camera may look from the map centre at each distance: the whole reach
+    /// when close, a small one at the farthest zoom, and an even change in between.
+    /// </summary>
     public sealed class CameraPanRangeTests
     {
         private const float FULL_PAN_MAX_DISTANCE_METRES = 100f;
@@ -102,6 +107,62 @@ namespace Colony.Tests.Game
             Vector2 limitAtMaxDistanceMetres = panRange.GetLimitMetres(MAX_DISTANCE_METRES);
 
             Assert.That(limitAtMaxDistanceMetres, Is.EqualTo(FULL_LIMIT_METRES));
+        }
+
+        [Test]
+        public void GetFullLimitMetres_ForAGrid_IsHalfTheGridAlongEachAxis()
+        {
+            const float CELL_SIZE_METRES = 10f;
+            const int COLUMN_COUNT = 48;
+            const int ROW_COUNT = 40;
+            BuildGridSettings gridSettings = BuildGridSettings.CreateForTests(
+                CELL_SIZE_METRES, COLUMN_COUNT, ROW_COUNT, buildLevelHeightMetres: 0f);
+
+            try
+            {
+                Vector2 fullLimitMetres = CameraPanRange.GetFullLimitMetres(gridSettings);
+
+                Assert.That(fullLimitMetres.x, Is.EqualTo(COLUMN_COUNT * CELL_SIZE_METRES / 2f).Within(TOLERANCE_METRES));
+                Assert.That(fullLimitMetres.y, Is.EqualTo(ROW_COUNT * CELL_SIZE_METRES / 2f).Within(TOLERANCE_METRES));
+            }
+            finally
+            {
+                Object.DestroyImmediate(gridSettings);
+            }
+        }
+
+        [Test]
+        public void GetFullLimitMetres_WithoutGridSettings_Throws()
+        {
+            Assert.Throws<System.ArgumentNullException>(() => CameraPanRange.GetFullLimitMetres(null));
+        }
+
+        [TestCase(-1f, 120f, PAN_LIMIT_AT_MAX_DISTANCE_METRES)]
+        [TestCase(200f, -1f, PAN_LIMIT_AT_MAX_DISTANCE_METRES)]
+        [TestCase(200f, 120f, -1f)]
+        [TestCase(float.NaN, 120f, PAN_LIMIT_AT_MAX_DISTANCE_METRES)]
+        public void Constructor_WithANegativeLimit_Throws(
+            float fullLimitXMetres,
+            float fullLimitZMetres,
+            float panLimitAtMaxDistanceMetres)
+        {
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => new CameraPanRange(
+                new Vector2(fullLimitXMetres, fullLimitZMetres),
+                FULL_PAN_MAX_DISTANCE_METRES,
+                MAX_DISTANCE_METRES,
+                panLimitAtMaxDistanceMetres));
+        }
+
+        [TestCase(-1f)]
+        [TestCase(MAX_DISTANCE_METRES + 1f)]
+        [TestCase(float.NaN)]
+        public void Constructor_WithTheFullReachEndingOutsideTheZoomRange_Throws(float fullPanMaxDistanceMetres)
+        {
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => new CameraPanRange(
+                FULL_LIMIT_METRES,
+                fullPanMaxDistanceMetres,
+                MAX_DISTANCE_METRES,
+                PAN_LIMIT_AT_MAX_DISTANCE_METRES));
         }
     }
 }

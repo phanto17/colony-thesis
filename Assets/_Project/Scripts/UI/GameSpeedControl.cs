@@ -13,18 +13,15 @@ namespace Colony.UI
     /// </summary>
     public sealed class GameSpeedControl
     {
-        /// <summary>Returned by <see cref="ChosenSpeedIndex"/> when the clock runs at a speed not on the list.</summary>
-        public const int NO_SPEED_CHOSEN = -1;
-
         private readonly SimulationClock _clock;
         private readonly IReadOnlyList<double> _speedList;
         private readonly PopulationSystem _population;
 
-        /// <param name="speeds">The speeds the player can choose, slowest first; normally from the simulation settings.</param>
-        public GameSpeedControl(SimulationClock clock, IReadOnlyList<double> speeds, PopulationSystem population)
+        /// <param name="speedList">The speeds the player can choose, slowest first; normally from the simulation settings.</param>
+        public GameSpeedControl(SimulationClock clock, IReadOnlyList<double> speedList, PopulationSystem population)
         {
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
-            _speedList = speeds ?? throw new ArgumentNullException(nameof(speeds));
+            _speedList = speedList ?? throw new ArgumentNullException(nameof(speedList));
             _population = population ?? throw new ArgumentNullException(nameof(population));
         }
 
@@ -40,10 +37,10 @@ namespace Colony.UI
         public bool IsLocked => _population.IsLost;
 
         /// <summary>
-        /// Position in <see cref="Speeds"/> of the speed the clock runs at, or
-        /// <see cref="NO_SPEED_CHOSEN"/>. Stays the same while paused.
+        /// Position in <see cref="Speeds"/> of the speed the clock runs at, or null when the
+        /// clock runs at a speed that is not on the list. Stays the same while paused.
         /// </summary>
-        public int ChosenSpeedIndex
+        public int? ChosenSpeedIndex
         {
             get
             {
@@ -55,7 +52,7 @@ namespace Colony.UI
                     }
                 }
 
-                return NO_SPEED_CHOSEN;
+                return null;
             }
         }
 
