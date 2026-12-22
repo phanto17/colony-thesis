@@ -18,7 +18,13 @@ namespace Colony.Game
 
         public BuildSite(Camera camera, BuildGridGeometry geometry, float buildLevelHeightMetres)
         {
-            _camera = camera != null ? camera : throw new ArgumentNullException(nameof(camera));
+            // A Unity object: compared with ==, because a destroyed camera is not a real null.
+            if (camera == null)
+            {
+                throw new ArgumentNullException(nameof(camera));
+            }
+
+            _camera = camera;
             _geometry = geometry ?? throw new ArgumentNullException(nameof(geometry));
             _buildLevelHeightMetres = buildLevelHeightMetres;
             _buildLevelPlane = new Plane(Vector3.up, new Vector3(0f, buildLevelHeightMetres, 0f));
@@ -35,6 +41,11 @@ namespace Colony.Game
             BuildingDefinition definition,
             out GridArea area)
         {
+            if (definition == null)
+            {
+                throw new ArgumentNullException(nameof(definition));
+            }
+
             if (!TryGetPointOnBuildLevel(pointerPosition, out GroundPoint groundPoint))
             {
                 area = default;
@@ -69,7 +80,7 @@ namespace Colony.Game
         public Vector3 GetWorldCenter(GridArea area)
         {
             GroundPoint center = _geometry.GetCenter(area);
-            return new Vector3(center.X, _buildLevelHeightMetres, center.Z);
+            return new Vector3(center.XMetres, _buildLevelHeightMetres, center.ZMetres);
         }
 
         /// <summary>Width (X) and depth (Y of the result, Z in the world) of the area in metres.</summary>

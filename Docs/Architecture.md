@@ -50,7 +50,7 @@ Each module lives in `Assets/_Project/Scripts/<Module>/` with its own assembly d
 | `Colony.UI` | UI Toolkit screens and HUD. | all gameplay assemblies |
 | `Colony.Game` | Scene glue: `GameBootstrap`, views, input. | everything |
 | `Colony.EditorTools` | Editor-only tools that prepare game data: marking obstacles from the map model. Not part of the built game; no game assembly references it. | Data, Building |
-| `Colony.Tests.EditMode` | Edit Mode tests for the simulation, the HUD text and the Editor tools. | all simulation assemblies, UI, EditorTools |
+| `Colony.Tests.EditMode` | Edit Mode tests for the simulation, the interface text, the camera limits, the project's own data and scene, and the Editor tools. | all simulation assemblies, UI, Game, EditorTools |
 
 ## Conventions
 
@@ -115,6 +115,21 @@ One test decides every rule below: is the code easy to understand and easy to ch
 - Comments explain why, never what. If code needs a comment to say what it does, rename or extract until it does not.
 - XML doc comments on public types and on members whose purpose the name cannot carry.
 - Stale comments and dead code are deleted, not commented out.
+
+### Clarifications
+
+Where a rule above could be read more strictly than the code is written, this is the reading we use (decided 2026-12-22, after the whole code base was checked against the rules).
+
+- **"No `UnityEngine` in simulation code"** means: no `MonoBehaviour`, no Unity time, no scenes, no logging. `Colony.Core` has no engine reference at all. The modules above `Colony.Data` work with its ScriptableObject definitions and may use plain value types such as `RectInt`, because the data is written in them.
+- **Tests go through the public API**, and may call `internal` members (through `InternalsVisibleTo`) where the public methods cannot reach the case, for example to advance the calendar on its own.
+- **Event messages and save-state carriers do not check their values.** A message only reports what happened; a saved state is checked by the `Restore` that receives it, which is where a damaged save has to be refused.
+- **`ArgumentNullException` needs no extra message.** The parameter name from `nameof` says everything there is to say.
+- **Interface members carry no access modifier.** They are public by definition, and C# code is not written otherwise.
+- **A field may start with a sensible value** (a 10 s recipe, sunrise at 6), so a new data file is usable at once. The saved file is the source of truth and is validated; the code value is never read again.
+- **Public collection properties are plural nouns** (`Orders`, `Slots`). Fields, parameters and locals say what kind of collection they are (`_orderList`, `slotArray`, `knownResourceSet`).
+- **Plain test data needs no named constant** (`Add(iron, 50)`). A number gets a name when the expected result depends on it, or when it repeats a constant that already exists.
+- **`HashSet.Add` in a condition** ("add it, and tell me if it was new") is accepted as the standard way to spot a repeat.
+- **The eight short column-and-row loops** in `BuildGrid` and `GroundMap` stay as they are. The alternative is a hand-written enumerator struct, which is harder to explain than the loops.
 
 ## Tests
 

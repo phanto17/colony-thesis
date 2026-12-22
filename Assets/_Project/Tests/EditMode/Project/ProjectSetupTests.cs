@@ -18,25 +18,21 @@ namespace Colony.Tests.Project
     public sealed class ProjectSetupTests
     {
         private const string SIMULATION_SETTINGS_PATH = "Assets/_Project/Data/SimulationSettings.asset";
-        private const string MAIN_SCENE_PATH = "Assets/_Project/Scenes/Main.unity";
         private const string GAME_DATABASE_PATH = "Assets/_Project/Data/GameDatabase.asset";
         private const string STORAGE_SETTINGS_PATH = "Assets/_Project/Data/StorageSettings.asset";
         private const string ENERGY_SETTINGS_PATH = "Assets/_Project/Data/EnergySettings.asset";
         private const string POPULATION_SETTINGS_PATH = "Assets/_Project/Data/PopulationSettings.asset";
         private const string MAP_LAYOUT_PATH = "Assets/_Project/Data/MapLayout.asset";
-        private const string BUILD_GRID_SETTINGS_PATH = "Assets/_Project/Data/BuildGridSettings.asset";
         private const string MAP_OBSTACLE_SETTINGS_PATH = "Assets/_Project/Data/MapObstacleSettings.asset";
         private const string MAP_TERRAIN_MATERIAL_PATH = "Assets/underthedome_map/Materials/MARS_Terrain.mat";
         private const string MAP_ROCK_MATERIAL_PATH = "Assets/underthedome_map/Materials/MARS_Rock.mat";
         private const string MAP_ICE_MATERIAL_PATH = "Assets/underthedome_map/Materials/MARS_Ice.mat";
         private const string MAP_SKY_MATERIAL_PATH = "Assets/underthedome_map/Settings/MARS_Sky.mat";
-        private const string MAP_GROUND_FOG_MATERIAL_PATH = "Assets/underthedome_map/Settings/MARS_GroundFog.mat";
         private const string ATMOSPHERE_PROFILE_PATH = "Assets/underthedome_map/Settings/MARS_Atmosphere_Profile.asset";
         private const string PC_RENDERER_PATH = "Assets/Settings/PC_Renderer.asset";
         private const string MAP_TERRAIN_SHADER_NAME = "Beyond The Dome/Mars Triplanar";
         private const string MAP_SKY_SHADER_NAME = "Beyond The Dome/Mars Dusty Sky";
         private const string MAP_GROUND_FOG_SHADER_NAME = "Hidden/BeyondTheDome/MarsGroundFog";
-        private const string LIT_SHADER_NAME = "Universal Render Pipeline/Lit";
 
         // The name under which Unity stores a renderer's list of features. The test assembly
         // does not reference the render pipeline, so the list is read as serialized data.
@@ -56,23 +52,37 @@ namespace Colony.Tests.Project
         private const int MAP_GROUND_FOG_TEXTURE_COUNT = 1;
 
         [Test]
-        public void GameDatabaseAsset_ProjectData_IsValidAndHasBuildings()
+        public void GameDatabaseAsset_ProjectData_IsValid()
         {
-            GameDatabase database = AssetDatabase.LoadAssetAtPath<GameDatabase>(GAME_DATABASE_PATH);
-
-            Assert.That(database, Is.Not.Null, $"Missing asset: {GAME_DATABASE_PATH}");
-            Assert.That(database.Validate(), Is.Empty);
-            Assert.That(database.Buildings, Is.Not.Empty);
+            Assert.That(LoadGameDatabase().Validate(), Is.Empty);
         }
 
         [Test]
-        public void GameDatabaseAsset_ProjectData_HasRecipesAndDeposits()
+        public void GameDatabaseAsset_ProjectData_HasBuildings()
         {
-            GameDatabase database = AssetDatabase.LoadAssetAtPath<GameDatabase>(GAME_DATABASE_PATH);
+            Assert.That(LoadGameDatabase().Buildings, Is.Not.Empty);
+        }
 
-            Assert.That(database, Is.Not.Null, $"Missing asset: {GAME_DATABASE_PATH}");
-            Assert.That(database.Recipes, Is.Not.Empty);
-            Assert.That(database.Deposits, Is.Not.Empty);
+        [Test]
+        public void GameDatabaseAsset_ProjectData_HasRecipes()
+        {
+            Assert.That(LoadGameDatabase().Recipes, Is.Not.Empty);
+        }
+
+        [Test]
+        public void GameDatabaseAsset_ProjectData_HasDeposits()
+        {
+            Assert.That(LoadGameDatabase().Deposits, Is.Not.Empty);
+        }
+
+        [Test]
+        public void BuildGridSettingsAsset_ProjectData_IsValid()
+        {
+            BuildGridSettings gridSettings =
+                AssetDatabase.LoadAssetAtPath<BuildGridSettings>(ProjectAssetPaths.BUILD_GRID_SETTINGS_PATH);
+
+            Assert.That(gridSettings, Is.Not.Null, $"Missing asset: {ProjectAssetPaths.BUILD_GRID_SETTINGS_PATH}");
+            Assert.That(gridSettings.Validate(), Is.Empty);
         }
 
         [Test]
@@ -115,11 +125,11 @@ namespace Colony.Tests.Project
         {
             MapLayout layout = AssetDatabase.LoadAssetAtPath<MapLayout>(MAP_LAYOUT_PATH);
             GameDatabase database = AssetDatabase.LoadAssetAtPath<GameDatabase>(GAME_DATABASE_PATH);
-            BuildGridSettings gridSettings = AssetDatabase.LoadAssetAtPath<BuildGridSettings>(BUILD_GRID_SETTINGS_PATH);
+            BuildGridSettings gridSettings = AssetDatabase.LoadAssetAtPath<BuildGridSettings>(ProjectAssetPaths.BUILD_GRID_SETTINGS_PATH);
 
             Assert.That(layout, Is.Not.Null, $"Missing asset: {MAP_LAYOUT_PATH}");
             Assert.That(database, Is.Not.Null, $"Missing asset: {GAME_DATABASE_PATH}");
-            Assert.That(gridSettings, Is.Not.Null, $"Missing asset: {BUILD_GRID_SETTINGS_PATH}");
+            Assert.That(gridSettings, Is.Not.Null, $"Missing asset: {ProjectAssetPaths.BUILD_GRID_SETTINGS_PATH}");
             Assert.That(layout.Validate(database, gridSettings), Is.Empty);
         }
 
@@ -154,13 +164,24 @@ namespace Colony.Tests.Project
         }
 
         [Test]
-        public void SimulationSettingsAsset_ProjectData_OffersNormalDoubleAndTripleSpeed()
+        public void SimulationSettingsAsset_ProjectData_IsValid()
         {
             SimulationSettings settings =
                 AssetDatabase.LoadAssetAtPath<SimulationSettings>(SIMULATION_SETTINGS_PATH);
 
             Assert.That(settings, Is.Not.Null, $"Missing asset: {SIMULATION_SETTINGS_PATH}");
             Assert.That(settings.Validate(), Is.Empty);
+        }
+
+        // The speeds decided on 2026-12-07; the asset stores them under a field name that a
+        // rename in code must carry over.
+        [Test]
+        public void SimulationSettingsAsset_ProjectData_OffersNormalDoubleAndTripleSpeed()
+        {
+            SimulationSettings settings =
+                AssetDatabase.LoadAssetAtPath<SimulationSettings>(SIMULATION_SETTINGS_PATH);
+
+            Assert.That(settings, Is.Not.Null, $"Missing asset: {SIMULATION_SETTINGS_PATH}");
             Assert.That(settings.GameSpeeds, Is.EqualTo(new[] { 1.0, 2.0, 3.0 }));
         }
 
@@ -170,7 +191,7 @@ namespace Colony.Tests.Project
             EditorBuildSettingsScene[] sceneArray = EditorBuildSettings.scenes;
 
             Assert.That(sceneArray.Length, Is.EqualTo(1));
-            Assert.That(sceneArray[0].path, Is.EqualTo(MAIN_SCENE_PATH));
+            Assert.That(sceneArray[0].path, Is.EqualTo(ProjectAssetPaths.MAIN_SCENE_PATH));
             Assert.That(sceneArray[0].enabled, Is.True);
         }
 
@@ -178,9 +199,9 @@ namespace Colony.Tests.Project
         // If one of those files is lost or regenerated, the link breaks and the map turns pink.
         [TestCase(MAP_TERRAIN_MATERIAL_PATH, MAP_TERRAIN_SHADER_NAME)]
         [TestCase(MAP_ROCK_MATERIAL_PATH, MAP_TERRAIN_SHADER_NAME)]
-        [TestCase(MAP_ICE_MATERIAL_PATH, LIT_SHADER_NAME)]
+        [TestCase(MAP_ICE_MATERIAL_PATH, TestMaterials.LIT_SHADER_NAME)]
         [TestCase(MAP_SKY_MATERIAL_PATH, MAP_SKY_SHADER_NAME)]
-        [TestCase(MAP_GROUND_FOG_MATERIAL_PATH, MAP_GROUND_FOG_SHADER_NAME)]
+        [TestCase(ProjectAssetPaths.MAP_GROUND_FOG_MATERIAL_PATH, MAP_GROUND_FOG_SHADER_NAME)]
         public void MapMaterial_ProjectArt_UsesItsShader(string materialPath, string shaderName)
         {
             Material material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
@@ -192,7 +213,7 @@ namespace Colony.Tests.Project
         [TestCase(MAP_TERRAIN_MATERIAL_PATH, MAP_TERRAIN_TEXTURE_COUNT)]
         [TestCase(MAP_ROCK_MATERIAL_PATH, MAP_TERRAIN_TEXTURE_COUNT)]
         [TestCase(MAP_ICE_MATERIAL_PATH, MAP_ICE_TEXTURE_COUNT)]
-        [TestCase(MAP_GROUND_FOG_MATERIAL_PATH, MAP_GROUND_FOG_TEXTURE_COUNT)]
+        [TestCase(ProjectAssetPaths.MAP_GROUND_FOG_MATERIAL_PATH, MAP_GROUND_FOG_TEXTURE_COUNT)]
         public void MapMaterial_ProjectArt_HasAllItsTextures(string materialPath, int textureCount)
         {
             Material material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
@@ -209,14 +230,17 @@ namespace Colony.Tests.Project
             Object renderer = AssetDatabase.LoadMainAssetAtPath(PC_RENDERER_PATH);
             Assert.That(renderer, Is.Not.Null, $"Missing asset: {PC_RENDERER_PATH}");
 
-            SerializedProperty featureList = new SerializedObject(renderer).FindProperty(RENDERER_FEATURES_PROPERTY);
-            Assert.That(featureList, Is.Not.Null, $"No {RENDERER_FEATURES_PROPERTY} in {PC_RENDERER_PATH}");
-
-            for (int i = 0; i < featureList.arraySize; i++)
+            using (SerializedObject savedRenderer = new SerializedObject(renderer))
             {
-                Object feature = featureList.GetArrayElementAtIndex(i).objectReferenceValue;
+                SerializedProperty featureList = savedRenderer.FindProperty(RENDERER_FEATURES_PROPERTY);
+                Assert.That(featureList, Is.Not.Null, $"No {RENDERER_FEATURES_PROPERTY} in {PC_RENDERER_PATH}");
 
-                Assert.That(feature, Is.Not.Null, $"Renderer feature {i} of {PC_RENDERER_PATH} is missing");
+                for (int i = 0; i < featureList.arraySize; i++)
+                {
+                    Object feature = featureList.GetArrayElementAtIndex(i).objectReferenceValue;
+
+                    Assert.That(feature, Is.Not.Null, $"Renderer feature {i} of {PC_RENDERER_PATH} is missing");
+                }
             }
         }
 
@@ -247,8 +271,8 @@ namespace Colony.Tests.Project
         {
             Material boxMaterial = ReadBoxMaterialInMainScene(viewType);
 
-            Assert.That(boxMaterial, Is.Not.Null, $"{viewType.Name} in {MAIN_SCENE_PATH} has no box material");
-            Assert.That(boxMaterial.shader.name, Is.EqualTo(LIT_SHADER_NAME));
+            Assert.That(boxMaterial, Is.Not.Null, $"{viewType.Name} in {ProjectAssetPaths.MAIN_SCENE_PATH} has no box material");
+            Assert.That(boxMaterial.shader.name, Is.EqualTo(TestMaterials.LIT_SHADER_NAME));
         }
 
         // The map is measured in the saved main scene, not in the model file: the scene decides
@@ -256,11 +280,11 @@ namespace Colony.Tests.Project
         // is loaded beside whatever the Editor has open and changes none of it.
         private static List<RectInt> MeasureObstacleAreasInMainScene(MapObstacleSettings settings)
         {
-            Scene mainScenePreview = EditorSceneManager.OpenPreviewScene(MAIN_SCENE_PATH);
+            Scene mainScenePreview = EditorSceneManager.OpenPreviewScene(ProjectAssetPaths.MAIN_SCENE_PATH);
             try
             {
                 GameObject[] mapCopyArray = PrefabUtility.FindAllInstancesOfPrefab(settings.MapModel, mainScenePreview);
-                Assert.That(mapCopyArray, Has.Length.EqualTo(1), $"Copies of the map model in {MAIN_SCENE_PATH}");
+                Assert.That(mapCopyArray, Has.Length.EqualTo(1), $"Copies of the map model in {ProjectAssetPaths.MAIN_SCENE_PATH}");
 
                 return MapObstacleFinder.FindObstacleAreas(
                     mapCopyArray[0],
@@ -275,7 +299,7 @@ namespace Colony.Tests.Project
 
         private static int CountMissingScriptsInMainScene()
         {
-            Scene mainScenePreview = EditorSceneManager.OpenPreviewScene(MAIN_SCENE_PATH);
+            Scene mainScenePreview = EditorSceneManager.OpenPreviewScene(ProjectAssetPaths.MAIN_SCENE_PATH);
             try
             {
                 int missingScriptCount = 0;
@@ -299,7 +323,7 @@ namespace Colony.Tests.Project
 
         private static Material ReadBoxMaterialInMainScene(System.Type viewType)
         {
-            Scene mainScenePreview = EditorSceneManager.OpenPreviewScene(MAIN_SCENE_PATH);
+            Scene mainScenePreview = EditorSceneManager.OpenPreviewScene(ProjectAssetPaths.MAIN_SCENE_PATH);
             try
             {
                 List<Component> viewList = new List<Component>();
@@ -309,18 +333,28 @@ namespace Colony.Tests.Project
                     viewList.AddRange(rootObject.GetComponentsInChildren(viewType, includeInactive: true));
                 }
 
-                Assert.That(viewList, Has.Count.EqualTo(1), $"Copies of {viewType.Name} in {MAIN_SCENE_PATH}");
+                Assert.That(viewList, Has.Count.EqualTo(1), $"Copies of {viewType.Name} in {ProjectAssetPaths.MAIN_SCENE_PATH}");
 
-                SerializedProperty boxMaterialProperty =
-                    new SerializedObject(viewList[0]).FindProperty(BOX_MATERIAL_PROPERTY);
-                Assert.That(boxMaterialProperty, Is.Not.Null, $"No {BOX_MATERIAL_PROPERTY} in {viewType.Name}");
+                using (SerializedObject savedView = new SerializedObject(viewList[0]))
+                {
+                    SerializedProperty boxMaterialProperty = savedView.FindProperty(BOX_MATERIAL_PROPERTY);
+                    Assert.That(boxMaterialProperty, Is.Not.Null, $"No {BOX_MATERIAL_PROPERTY} in {viewType.Name}");
 
-                return boxMaterialProperty.objectReferenceValue as Material;
+                    return boxMaterialProperty.objectReferenceValue as Material;
+                }
             }
             finally
             {
                 EditorSceneManager.ClosePreviewScene(mainScenePreview);
             }
+        }
+
+        private static GameDatabase LoadGameDatabase()
+        {
+            GameDatabase database = AssetDatabase.LoadAssetAtPath<GameDatabase>(GAME_DATABASE_PATH);
+
+            Assert.That(database, Is.Not.Null, $"Missing asset: {GAME_DATABASE_PATH}");
+            return database;
         }
 
         private static MapObstacleSettings LoadMapObstacleSettings()

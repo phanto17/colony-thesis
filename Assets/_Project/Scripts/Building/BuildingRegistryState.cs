@@ -11,18 +11,18 @@ namespace Colony.Building
     {
         private readonly PlacedBuildingState[] _placedBuildingArray;
 
-        /// <param name="placedBuildings">Copied, so later changes to the caller's list do not reach the state.</param>
-        public BuildingRegistryState(IReadOnlyList<PlacedBuildingState> placedBuildings)
+        /// <param name="placedBuildingStateList">Copied, so later changes to the caller's list do not reach the state.</param>
+        public BuildingRegistryState(IReadOnlyList<PlacedBuildingState> placedBuildingStateList)
         {
-            if (placedBuildings == null)
+            if (placedBuildingStateList == null)
             {
-                throw new ArgumentNullException(nameof(placedBuildings));
+                throw new ArgumentNullException(nameof(placedBuildingStateList));
             }
 
-            _placedBuildingArray = new PlacedBuildingState[placedBuildings.Count];
-            for (int i = 0; i < placedBuildings.Count; i++)
+            _placedBuildingArray = new PlacedBuildingState[placedBuildingStateList.Count];
+            for (int i = 0; i < placedBuildingStateList.Count; i++)
             {
-                _placedBuildingArray[i] = placedBuildings[i];
+                _placedBuildingArray[i] = placedBuildingStateList[i];
             }
         }
 

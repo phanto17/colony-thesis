@@ -5,6 +5,10 @@ using NUnit.Framework;
 
 namespace Colony.Tests.Core
 {
+    /// <summary>
+    /// Checks that the calendar turns a tick count into days, announces every day that begins
+    /// exactly once and in order, and restores a saved tick count without announcing anything.
+    /// </summary>
     public sealed class GameCalendarTests
     {
         private const long TICKS_PER_DAY = 10;
@@ -29,7 +33,7 @@ namespace Colony.Tests.Core
         }
 
         [Test]
-        public void Constructor_StartsAtTheBeginningOfTheFirstDay()
+        public void Constructor_WithValidTicksPerDay_StartsAtTheBeginningOfTheFirstDay()
         {
             Assert.That(_calendar.DayIndex, Is.EqualTo(0));
             Assert.That(_calendar.DayProgress, Is.EqualTo(0.0));
@@ -145,6 +149,24 @@ namespace Colony.Tests.Core
         public void Restore_ToANegativeTick_Throws()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => _calendar.Restore(-1));
+        }
+
+        [Test]
+        public void Restore_ToTheLastDayTheCalendarCanCount_SetsThatDay()
+        {
+            long firstTickOfTheLastDay = int.MaxValue * TICKS_PER_DAY;
+
+            _calendar.Restore(firstTickOfTheLastDay);
+
+            Assert.That(_calendar.DayIndex, Is.EqualTo(int.MaxValue));
+        }
+
+        [Test]
+        public void Restore_PastTheLastDayTheCalendarCanCount_Throws()
+        {
+            long firstTickPastTheLastDay = (int.MaxValue + 1L) * TICKS_PER_DAY;
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => _calendar.Restore(firstTickPastTheLastDay));
         }
     }
 }

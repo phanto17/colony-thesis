@@ -4,11 +4,26 @@ using NUnit.Framework;
 
 namespace Colony.Tests.Core
 {
+    /// <summary>
+    /// Checks that the clock turns frame time into whole ticks: partial ticks carry over, long
+    /// frames are capped, and pause and speed change how many ticks a frame gives.
+    /// </summary>
     public sealed class SimulationClockTests
     {
         private const double TICK_SECONDS = 0.1;
         private const double HALF_TICK_SECONDS = 0.05;
         private const double TOLERANCE_SECONDS = 0.000001;
+        private const double DOUBLE_SPEED = 2.0;
+        private const double HALF_SPEED = 0.5;
+
+        // Far longer than SimulationClock.MAX_FRAME_SECONDS (0.25 s), so only the cap is counted:
+        // two whole ticks and half a tick left over, or five whole ticks at double speed.
+        private const double FRAME_LONGER_THAN_THE_CAP_SECONDS = 5.0;
+        private const int WHOLE_TICKS_IN_A_CAPPED_FRAME = 2;
+        private const int WHOLE_TICKS_IN_A_CAPPED_FRAME_AT_DOUBLE_SPEED = 5;
+
+        private const int TICKS_PER_SECOND = 10;
+        private const long SAVED_TICK_COUNT = 28800;
 
         private SimulationClock _clock;
 
@@ -28,11 +43,11 @@ namespace Colony.Tests.Core
         }
 
         [Test]
-        public void Constructor_StartsAtTickZeroRunningAtNormalSpeed()
+        public void Constructor_WithValidTickLength_StartsAtTickZeroRunningAtNormalSpeed()
         {
             Assert.That(_clock.TickCount, Is.EqualTo(0));
             Assert.That(_clock.IsPaused, Is.False);
-            Assert.That(_clock.Speed, Is.EqualTo(1.0));
+            Assert.That(_clock.Speed, Is.EqualTo(SimulationClock.NORMAL_SPEED));
         }
 
         [Test]
@@ -71,9 +86,9 @@ namespace Colony.Tests.Core
         [Test]
         public void Advance_ByAFrameLongerThanTheCap_CountsOnlyTheCap()
         {
-            _clock.Advance(5.0);
+            _clock.Advance(FRAME_LONGER_THAN_THE_CAP_SECONDS);
 
-            Assert.That(_clock.TickCount, Is.EqualTo(2));
+            Assert.That(_clock.TickCount, Is.EqualTo(WHOLE_TICKS_IN_A_CAPPED_FRAME));
         }
 
         [Test]
@@ -83,13 +98,13 @@ namespace Colony.Tests.Core
 
             _clock.Advance(HALF_TICK_SECONDS);
 
-            Assert.That(_clock.TickCount, Is.EqualTo(3));
+            Assert.That(_clock.TickCount, Is.EqualTo(WHOLE_TICKS_IN_A_CAPPED_FRAME + 1));
         }
 
         [Test]
         public void Advance_AtDoubleSpeed_CountsTwiceTheTicks()
         {
-            _clock.SetSpeed(2.0);
+            _clock.SetSpeed(DOUBLE_SPEED);
 
             _clock.Advance(TICK_SECONDS);
 
@@ -99,7 +114,7 @@ namespace Colony.Tests.Core
         [Test]
         public void Advance_AtHalfSpeed_CountsHalfTheTicks()
         {
-            _clock.SetSpeed(0.5);
+            _clock.SetSpeed(HALF_SPEED);
 
             _clock.Advance(TICK_SECONDS + TICK_SECONDS);
 
@@ -109,11 +124,11 @@ namespace Colony.Tests.Core
         [Test]
         public void Advance_AtDoubleSpeedByALongFrame_AppliesTheCapBeforeTheSpeed()
         {
-            _clock.SetSpeed(2.0);
+            _clock.SetSpeed(DOUBLE_SPEED);
 
-            _clock.Advance(5.0);
+            _clock.Advance(FRAME_LONGER_THAN_THE_CAP_SECONDS);
 
-            Assert.That(_clock.TickCount, Is.EqualTo(5));
+            Assert.That(_clock.TickCount, Is.EqualTo(WHOLE_TICKS_IN_A_CAPPED_FRAME_AT_DOUBLE_SPEED));
         }
 
         [Test]
@@ -157,19 +172,27 @@ namespace Colony.Tests.Core
         }
 
         [Test]
-        public void Pause_ThenResume_ReportsEachState()
+        public void Pause_WhenRunning_SetsIsPaused()
         {
             _clock.Pause();
+
             Assert.That(_clock.IsPaused, Is.True);
+        }
+
+        [Test]
+        public void Resume_WhenPaused_ClearsIsPaused()
+        {
+            _clock.Pause();
 
             _clock.Resume();
+
             Assert.That(_clock.IsPaused, Is.False);
         }
 
         [Test]
-        public void ElapsedSeconds_AfterTenTicks_IsOneSecond()
+        public void ElapsedSeconds_AfterASecondOfTicks_IsOneSecond()
         {
-            _clock.AddTicks(10);
+            _clock.AddTicks(TICKS_PER_SECOND);
 
             Assert.That(_clock.ElapsedSeconds, Is.EqualTo(1.0).Within(TOLERANCE_SECONDS));
         }
@@ -193,20 +216,20 @@ namespace Colony.Tests.Core
         [Test]
         public void Restore_ToASavedTickCount_SetsTheCount()
         {
-            _clock.Restore(28800);
+            _clock.Restore(SAVED_TICK_COUNT);
 
-            Assert.That(_clock.TickCount, Is.EqualTo(28800));
+            Assert.That(_clock.TickCount, Is.EqualTo(SAVED_TICK_COUNT));
         }
 
         [Test]
         public void Restore_WithAPartialTickPending_ForgetsThePartialTick()
         {
             _clock.Advance(HALF_TICK_SECONDS);
-            _clock.Restore(100);
+            _clock.Restore(SAVED_TICK_COUNT);
 
             _clock.Advance(HALF_TICK_SECONDS);
 
-            Assert.That(_clock.TickCount, Is.EqualTo(100));
+            Assert.That(_clock.TickCount, Is.EqualTo(SAVED_TICK_COUNT));
         }
 
         [Test]

@@ -1,3 +1,4 @@
+using System;
 using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -49,12 +50,21 @@ namespace Colony.Game
         /// </param>
         public void Initialize(PrototypeControls controls, float focusHeightMetres, Vector2 fullPanLimitMetres)
         {
+            if (controls == null)
+            {
+                throw new ArgumentNullException(nameof(controls));
+            }
+
             if (!AreReferencesAssigned())
             {
                 Debug.LogError(
                     $"{nameof(IsometricCameraRig)}: assign the Cinemachine camera, its position composer " +
-                    "and the focus point in the Inspector.",
+                    "and the focus point in the Inspector. The camera stays where it is until then.",
                     this);
+
+                // Switched off, so Start does not also report "not initialised" for a rig that
+                // was initialised but is missing its references.
+                enabled = false;
                 return;
             }
 

@@ -14,14 +14,15 @@ namespace Colony.EditorTools
     /// </summary>
     public static class MapObstacleCommand
     {
-        private const string MENU_PATH = "Tools/Colony/Mark Obstacles From Map";
-        private const string UNDO_NAME = "Mark Obstacles From Map";
-        private const int SINGLE = 1;
+        private const string COMMAND_NAME = "Mark Obstacles From Map";
+        private const string MENU_PATH = "Tools/Colony/" + COMMAND_NAME;
+        private const string SETTINGS_SEARCH_FILTER = "t:" + nameof(MapObstacleSettings);
+        private const int EXACTLY_ONE = 1;
 
         [MenuItem(MENU_PATH)]
         private static void MarkObstaclesFromOpenScene()
         {
-            if (!TryFindSettings(out MapObstacleSettings settings))
+            if (!TryFindSettings(out MapObstacleSettings settings) || !AreSettingsComplete(settings))
             {
                 return;
             }
@@ -42,8 +43,8 @@ namespace Colony.EditorTools
         private static bool TryFindSettings(out MapObstacleSettings settings)
         {
             settings = null;
-            string[] settingsGuidArray = AssetDatabase.FindAssets($"t:{nameof(MapObstacleSettings)}");
-            if (settingsGuidArray.Length != SINGLE)
+            string[] settingsGuidArray = AssetDatabase.FindAssets(SETTINGS_SEARCH_FILTER);
+            if (settingsGuidArray.Length != EXACTLY_ONE)
             {
                 Debug.LogError(
                     $"{MENU_PATH}: the project must hold exactly one {nameof(MapObstacleSettings)} asset, " +
@@ -53,17 +54,24 @@ namespace Colony.EditorTools
 
             string settingsPath = AssetDatabase.GUIDToAssetPath(settingsGuidArray[0]);
             settings = AssetDatabase.LoadAssetAtPath<MapObstacleSettings>(settingsPath);
+            return true;
+        }
+
+        // Says in the Console which references are still empty, so the command never starts
+        // measuring with half of its settings.
+        private static bool AreSettingsComplete(MapObstacleSettings settings)
+        {
             IReadOnlyList<string> problemList = settings.Validate();
-            if (problemList.Count > 0)
+            if (problemList.Count == 0)
             {
-                Debug.LogError(
-                    $"{MENU_PATH}: fill in {settingsPath} first.{Environment.NewLine}" +
-                    string.Join(Environment.NewLine, problemList),
-                    settings);
-                return false;
+                return true;
             }
 
-            return true;
+            Debug.LogError(
+                $"{MENU_PATH}: fill in {AssetDatabase.GetAssetPath(settings)} first.{Environment.NewLine}" +
+                string.Join(Environment.NewLine, problemList),
+                settings);
+            return false;
         }
 
         // The map in the scene is recognised as a copy of the model named in the settings,
@@ -71,7 +79,7 @@ namespace Colony.EditorTools
         private static bool TryFindMapInOpenScene(GameObject mapModel, out GameObject mapRoot)
         {
             GameObject[] mapInstanceArray = PrefabUtility.FindAllInstancesOfPrefab(mapModel);
-            if (mapInstanceArray.Length != SINGLE)
+            if (mapInstanceArray.Length != EXACTLY_ONE)
             {
                 Debug.LogError(
                     $"{MENU_PATH}: the open scene must hold exactly one copy of the map model " +
@@ -87,7 +95,7 @@ namespace Colony.EditorTools
 
         private static void WriteObstacleAreas(MapLayout layout, List<RectInt> obstacleAreaList)
         {
-            Undo.RecordObject(layout, UNDO_NAME);
+            Undo.RecordObject(layout, COMMAND_NAME);
             layout.ReplaceObstacleAreas(obstacleAreaList);
             EditorUtility.SetDirty(layout);
             AssetDatabase.SaveAssetIfDirty(layout);

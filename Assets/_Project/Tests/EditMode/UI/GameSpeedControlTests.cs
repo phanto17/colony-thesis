@@ -1,15 +1,17 @@
 using System;
-using System.Collections.Generic;
 using Colony.Core;
 using Colony.Data;
 using Colony.Economy;
 using Colony.Population;
 using Colony.UI;
 using NUnit.Framework;
-using Object = UnityEngine.Object;
 
 namespace Colony.Tests.UI
 {
+    /// <summary>
+    /// Checks what the pause and speed controls do to the simulation clock, and that they are
+    /// locked while the colony is lost.
+    /// </summary>
     public sealed class GameSpeedControlTests
     {
         private const double TICK_SECONDS = 0.1;
@@ -29,7 +31,7 @@ namespace Colony.Tests.UI
 
         private static readonly double[] SPEED_ARRAY = { 1.0, 2.0, 3.0 };
 
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
 
         private Simulation _simulation;
         private PopulationSystem _population;
@@ -38,14 +40,14 @@ namespace Colony.Tests.UI
         [SetUp]
         public void CreateColony()
         {
-            ResourceDefinition food = Track(ResourceDefinition.CreateForTests("food", ResourceCategory.Food));
-            ResourceDefinition water = Track(ResourceDefinition.CreateForTests("water", ResourceCategory.Water));
+            ResourceDefinition food = _tracker.Track(ResourceDefinition.CreateForTests("food", ResourceCategory.Food));
+            ResourceDefinition water = _tracker.Track(ResourceDefinition.CreateForTests("water", ResourceCategory.Water));
             _simulation = new Simulation(TICK_SECONDS, DAY_LENGTH_SECONDS);
 
-            StorageSettings storageSettings = Track(StorageSettings.CreateForTests(
+            StorageSettings storageSettings = _tracker.Track(StorageSettings.CreateForTests(
                 new[] { new ResourceAmount(food, STORAGE_CAPACITY), new ResourceAmount(water, STORAGE_CAPACITY) }));
             GlobalStorage storage = new GlobalStorage(new[] { food, water }, storageSettings, _simulation.EventBus);
-            PopulationSettings populationSettings = Track(PopulationSettings.CreateForTests(
+            PopulationSettings populationSettings = _tracker.Track(PopulationSettings.CreateForTests(
                 food,
                 water,
                 STARTING_COLONISTS,
@@ -60,27 +62,37 @@ namespace Colony.Tests.UI
         [TearDown]
         public void DestroyCreatedObjects()
         {
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
+            _tracker.DestroyAll();
         }
 
         [Test]
-        public void Constructor_NewGame_RunsAtNormalSpeedAndIsNotLocked()
+        public void Constructor_NewGame_RunsAtNormalSpeed()
         {
             Assert.That(_control.IsPaused, Is.False);
-            Assert.That(_control.IsLocked, Is.False);
             Assert.That(_control.ChosenSpeedIndex, Is.EqualTo(NORMAL_SPEED_INDEX));
         }
 
         [Test]
-        public void Constructor_WithNullArgument_Throws()
+        public void Constructor_NewGame_IsNotLocked()
+        {
+            Assert.That(_control.IsLocked, Is.False);
+        }
+
+        [Test]
+        public void Constructor_WithoutAClock_Throws()
         {
             Assert.That(() => new GameSpeedControl(null, SPEED_ARRAY, _population), Throws.ArgumentNullException);
+        }
+
+        [Test]
+        public void Constructor_WithoutSpeeds_Throws()
+        {
             Assert.That(() => new GameSpeedControl(_simulation.Clock, null, _population), Throws.ArgumentNullException);
+        }
+
+        [Test]
+        public void Constructor_WithoutAPopulation_Throws()
+        {
             Assert.That(() => new GameSpeedControl(_simulation.Clock, SPEED_ARRAY, null), Throws.ArgumentNullException);
         }
 
@@ -178,11 +190,11 @@ namespace Colony.Tests.UI
         }
 
         [Test]
-        public void ChosenSpeedIndex_SpeedNotOnTheList_IsNoSpeedChosen()
+        public void ChosenSpeedIndex_SpeedNotOnTheList_IsNull()
         {
             _simulation.Clock.SetSpeed(SPEED_NOT_ON_THE_LIST);
 
-            Assert.That(_control.ChosenSpeedIndex, Is.EqualTo(GameSpeedControl.NO_SPEED_CHOSEN));
+            Assert.That(_control.ChosenSpeedIndex, Is.Null);
         }
 
         // Loading a saved lost colony is the public way to reach the lost state without
@@ -190,12 +202,6 @@ namespace Colony.Tests.UI
         private void LoseColony()
         {
             _population.Restore(new PopulationState(0, isLost: true));
-        }
-
-        private T Track<T>(T createdObject) where T : Object
-        {
-            _createdObjectList.Add(createdObject);
-            return createdObject;
         }
     }
 }

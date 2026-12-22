@@ -41,6 +41,20 @@ namespace Colony.Economy
             AddKnownResources(resources);
         }
 
+        /// <summary>
+        /// Answers whether storage keeps an amount of the resource at all, that is, whether the
+        /// resource was in the list storage was created with. Changes nothing.
+        /// </summary>
+        public bool Holds(ResourceDefinition resource)
+        {
+            if (resource == null)
+            {
+                throw new ArgumentNullException(nameof(resource));
+            }
+
+            return _amountByResource.ContainsKey(resource);
+        }
+
         /// <summary>Whole units of the resource in storage.</summary>
         public int GetAmount(ResourceDefinition resource)
         {
@@ -101,8 +115,8 @@ namespace Colony.Economy
         /// <summary>
         /// Removes an amount of one resource that storage is known to hold, for example energy
         /// used in one tick. Ask <see cref="GetAmount"/> first: removing more than is stored is a
-        /// programming error and throws. Allocates nothing, unlike the list form of
-        /// <see cref="TryRemove"/>, so it may run every tick.
+        /// programming error and throws. Takes the resource and the amount directly, so a caller
+        /// that runs every tick does not have to build a cost list first.
         /// </summary>
         public void Remove(ResourceDefinition resource, int amount)
         {
@@ -331,12 +345,7 @@ namespace Colony.Economy
 
         private void RequireKnownResource(ResourceDefinition resource)
         {
-            if (resource == null)
-            {
-                throw new ArgumentNullException(nameof(resource));
-            }
-
-            if (!_amountByResource.ContainsKey(resource))
+            if (!Holds(resource))
             {
                 throw new ArgumentException(
                     $"'{resource.name}' is not held in global storage; it is missing from the game database.",

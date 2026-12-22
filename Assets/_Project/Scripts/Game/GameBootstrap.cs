@@ -18,7 +18,6 @@ namespace Colony.Game
     /// </summary>
     public sealed class GameBootstrap : MonoBehaviour
     {
-        private const float HALF = 0.5f;
         private const string QUICK_SAVE_FILE_NAME = "colony-save.json";
 
         [SerializeField] private SimulationSettings _simulationSettings;
@@ -38,20 +37,25 @@ namespace Colony.Game
         [SerializeField] private TimeControlsView _timeControls;
         [SerializeField] private FactoryPanelView _factoryPanel;
 
-        private PrototypeControls _controls;
         private Simulation _simulation;
+        private GlobalStorage _storage;
+        private PowerSystem _power;
+        private ProductionSystem _production;
         private PopulationSystem _population;
+        private BuildingRegistry _registry;
         private ColonySaver _saver;
         private SaveFileConverter _saveFileConverter;
         private SaveFileStore _saveFileStore;
+        private PrototypeControls _controls;
+        private GameSpeedControl _gameSpeedControl;
+        private Action<ColonyLost> _colonyLostHandler;
 
         private void Awake()
         {
             if (!AreReferencesAssigned())
             {
                 Debug.LogError(
-                    $"{nameof(GameBootstrap)}: assign every field in the Inspector, and a game database " +
-                    "with at least one building. The game was not started.",
+                    $"{nameof(GameBootstrap)}: assign every field in the Inspector. The game was not started.",
                     this);
                 return;
             }
@@ -63,74 +67,10 @@ namespace Colony.Game
                 return;
             }
 
-            _simulation = new Simulation(dayLengthSeconds: _simulationSettings.DayLengthSeconds);
-
-            GlobalStorage storage = new GlobalStorage(_gameDatabase.Resources, _storageSettings, _simulation.EventBus);
-            storage.AddStartingStock();
-
-            PowerSystem power = new PowerSystem(
-                storage,
-                _energySettings,
-                _simulation.EventBus,
-                _simulation.Clock.TickSeconds);
-            _simulation.AddSystem(power);
-
-            // After the power balance, so a tick that cuts the power stops mining and production
-            // at once. Mining comes first, so a factory can use what was mined in the same tick.
-            MiningSystem mining = new MiningSystem(storage, power, _simulation.Clock.TickSeconds);
-            _simulation.AddSystem(mining);
-
-            ProductionSystem production = new ProductionSystem(storage, power, _simulation.Clock.TickSeconds);
-            _simulation.AddSystem(production);
-
-            _population = new PopulationSystem(
-                _simulation.Calendar,
-                storage,
-                _populationSettings,
-                _simulation.EventBus);
-            // The event bus belongs to this object, so the subscription ends with it.
-            _simulation.EventBus.Subscribe<ColonyLost>(PauseWhenColonyLost);
-
-            BuildGridGeometry geometry = new BuildGridGeometry(
-                _buildGridSettings.CellSizeMetres,
-                _buildGridSettings.ColumnCount,
-                _buildGridSettings.RowCount);
-            GroundMap ground = GroundMap.Create(
-                _mapLayout,
-                _buildGridSettings.ColumnCount,
-                _buildGridSettings.RowCount);
-            BuildGrid grid = new BuildGrid(ground);
-            BuildingRegistry registry = new BuildingRegistry(grid, storage, power, production, mining);
-            BuildSite site = new BuildSite(_camera, geometry, _buildGridSettings.BuildLevelHeightMetres);
-
-            _saver = new ColonySaver(_simulation, registry, storage, power, _population);
-            _saveFileConverter = new SaveFileConverter(_gameDatabase);
-            _saveFileStore = new SaveFileStore(Path.Combine(Application.persistentDataPath, QUICK_SAVE_FILE_NAME));
-
-            _controls = new PrototypeControls();
-            _controls.Enable();
-
-            _cameraRig.Initialize(_controls, _buildGridSettings.BuildLevelHeightMetres, GetPanLimitMetres());
-            _groundFeaturesView.Initialize(_mapLayout, site);
-            _placedBuildingsView.Initialize(registry, site);
-            _buildingPicker.Initialize(_gameDatabase.Buildings);
-            _hud.Initialize(
-                _simulation.Calendar,
-                storage,
-                _gameDatabase.Resources,
-                power,
-                _population,
-                _simulation.EventBus);
-            _timeControls.Initialize(_simulation.Clock, _simulationSettings.GameSpeeds, _population);
-            _factoryPanel.Initialize(registry, production, _gameDatabase.Recipes);
-            _placementController.Initialize(
-                _controls,
-                site,
-                registry,
-                _buildingPicker,
-                _factoryPanel,
-                _hud,
-                _gameDatabase.Buildings);
+            CreateColony();
+            CreateSaving();
+            CreateControls();
+            InitializeViews();
         }
 
         private void Update()
@@ -152,7 +92,7 @@ namespace Colony.Game
 
             if (_controls.WasPausePressedThisFrame)
             {
-                _timeControls.TogglePause();
+                _gameSpeedControl.TogglePause();
             }
 
             // Unscaled time: the simulation has its own pause and speed, so Unity's time
@@ -163,6 +103,105 @@ namespace Colony.Game
         private void OnDestroy()
         {
             _controls?.Dispose();
+
+            // Null when Awake stopped early.
+            if (_colonyLostHandler != null)
+            {
+                _simulation.EventBus.Unsubscribe(_colonyLostHandler);
+            }
+        }
+
+        /// <summary>
+        /// The simulation and everything that holds the colony's state. The order the systems
+        /// are added in is the order they are ticked in.
+        /// </summary>
+        private void CreateColony()
+        {
+            _simulation = new Simulation(dayLengthSeconds: _simulationSettings.DayLengthSeconds);
+            double tickSeconds = _simulation.Clock.TickSeconds;
+
+            _storage = new GlobalStorage(_gameDatabase.Resources, _storageSettings, _simulation.EventBus);
+            _storage.AddStartingStock();
+
+            _power = new PowerSystem(
+                _storage,
+                _energySettings,
+                _simulation.EventBus,
+                _simulation.Calendar,
+                tickSeconds);
+            _simulation.AddSystem(_power);
+
+            // After the power balance, so a tick that cuts the power stops mining and production
+            // at once. Mining comes first, so a factory can use what was mined in the same tick.
+            MiningSystem mining = new MiningSystem(_storage, _power, tickSeconds);
+            _simulation.AddSystem(mining);
+            _production = new ProductionSystem(_storage, _power, tickSeconds);
+            _simulation.AddSystem(_production);
+
+            _population = new PopulationSystem(
+                _simulation.Calendar,
+                _storage,
+                _populationSettings,
+                _simulation.EventBus);
+
+            // Kept in a field so Unsubscribe receives the same delegate that was subscribed.
+            _colonyLostHandler = PauseWhenColonyLost;
+            _simulation.EventBus.Subscribe(_colonyLostHandler);
+
+            GroundMap ground = GroundMap.Create(
+                _mapLayout,
+                _buildGridSettings.ColumnCount,
+                _buildGridSettings.RowCount);
+            _registry = new BuildingRegistry(new BuildGrid(ground), _storage, _power, _production, mining);
+        }
+
+        private void CreateSaving()
+        {
+            _saver = new ColonySaver(_simulation, _registry, _storage, _power, _population);
+            _saveFileConverter = new SaveFileConverter(_gameDatabase);
+            _saveFileStore = new SaveFileStore(Path.Combine(Application.persistentDataPath, QUICK_SAVE_FILE_NAME));
+        }
+
+        private void CreateControls()
+        {
+            _controls = new PrototypeControls();
+            _controls.Enable();
+            _gameSpeedControl = new GameSpeedControl(_simulation.Clock, _simulationSettings.GameSpeeds, _population);
+        }
+
+        /// <summary>Hands every scene component what it shows or acts on.</summary>
+        private void InitializeViews()
+        {
+            BuildGridGeometry geometry = new BuildGridGeometry(
+                _buildGridSettings.CellSizeMetres,
+                _buildGridSettings.ColumnCount,
+                _buildGridSettings.RowCount);
+            BuildSite site = new BuildSite(_camera, geometry, _buildGridSettings.BuildLevelHeightMetres);
+
+            _cameraRig.Initialize(
+                _controls,
+                _buildGridSettings.BuildLevelHeightMetres,
+                CameraPanRange.GetFullLimitMetres(_buildGridSettings));
+            _groundFeaturesView.Initialize(_mapLayout, site);
+            _placedBuildingsView.Initialize(_registry, site);
+            _buildingPicker.Initialize(_gameDatabase.Buildings);
+            _hud.Initialize(
+                _simulation.Calendar,
+                _storage,
+                _gameDatabase.Resources,
+                _power,
+                _population,
+                _simulation.EventBus);
+            _timeControls.Initialize(_gameSpeedControl);
+            _factoryPanel.Initialize(_registry, _production, _gameDatabase.Recipes);
+            _placementController.Initialize(
+                _controls,
+                site,
+                _registry,
+                _buildingPicker,
+                _factoryPanel,
+                _hud,
+                _gameDatabase.Buildings);
         }
 
         /// <summary>
@@ -191,14 +230,20 @@ namespace Colony.Game
         }
 
         /// <summary>
-        /// Replaces the colony with the quick save. If the save cannot be used, the game that
-        /// was running goes on unchanged and the HUD says why.
+        /// Replaces the colony with the quick save. If there is no save yet or the save cannot
+        /// be used, the game that was running goes on unchanged and the HUD says why.
         /// </summary>
         private void QuickLoad()
         {
             try
             {
-                _saver.Apply(_saveFileConverter.FromJson(_saveFileStore.Read()));
+                if (!_saveFileStore.TryRead(out string saveText))
+                {
+                    _hud.ShowMessage(HudText.NO_SAVED_GAME_MESSAGE);
+                    return;
+                }
+
+                _saver.Apply(_saveFileConverter.FromJson(saveText));
             }
             catch (SaveFileException exception)
             {
@@ -225,7 +270,6 @@ namespace Colony.Game
         {
             return _simulationSettings != null
                 && _gameDatabase != null
-                && _gameDatabase.Buildings.Count > 0
                 && _storageSettings != null
                 && _energySettings != null
                 && _populationSettings != null
@@ -245,10 +289,17 @@ namespace Colony.Game
         private IReadOnlyList<string> FindDataProblems()
         {
             List<string> problemList = new List<string>(_gameDatabase.Validate());
+            if (_gameDatabase.Buildings.Count == 0)
+            {
+                problemList.Add(
+                    $"Game database '{_gameDatabase.name}': it lists no building; the player needs at least one to place.");
+            }
+
             problemList.AddRange(_simulationSettings.Validate());
             problemList.AddRange(_storageSettings.Validate(_gameDatabase.Resources));
             problemList.AddRange(_energySettings.Validate(_gameDatabase.Resources, _storageSettings));
             problemList.AddRange(_populationSettings.Validate(_gameDatabase.Resources));
+            problemList.AddRange(_buildGridSettings.Validate());
             problemList.AddRange(_mapLayout.Validate(_gameDatabase, _buildGridSettings));
             return problemList;
         }
@@ -260,14 +311,6 @@ namespace Colony.Game
                 $"{nameof(GameBootstrap)}: the game data has {dataProblemList.Count} problem(s), so " +
                 $"the game was not started. Fix them in the assets:{Environment.NewLine}{problemLines}",
                 _gameDatabase);
-        }
-
-        private Vector2 GetPanLimitMetres()
-        {
-            float halfCellSizeMetres = _buildGridSettings.CellSizeMetres * HALF;
-            return new Vector2(
-                _buildGridSettings.ColumnCount * halfCellSizeMetres,
-                _buildGridSettings.RowCount * halfCellSizeMetres);
         }
     }
 }

@@ -30,11 +30,7 @@ namespace Colony.Economy
         /// </param>
         public MiningSystem(GlobalStorage storage, PowerSystem power, double tickSeconds)
         {
-            if (!(tickSeconds > 0.0) || double.IsInfinity(tickSeconds))
-            {
-                throw new ArgumentOutOfRangeException(nameof(tickSeconds), tickSeconds, "A tick must last a positive time.");
-            }
-
+            TickDuration.RequireValidTickLength(tickSeconds, nameof(tickSeconds));
             _storage = storage ?? throw new ArgumentNullException(nameof(storage));
             _power = power ?? throw new ArgumentNullException(nameof(power));
             _tickSeconds = tickSeconds;
@@ -111,8 +107,12 @@ namespace Colony.Economy
                 throw new ArgumentException($"'{deposit.name}' gives no resource.", nameof(deposit));
             }
 
-            // Asking for the amount checks early that storage holds the resource at all.
-            _storage.GetAmount(deposit.Resource);
+            if (!_storage.Holds(deposit.Resource))
+            {
+                throw new ArgumentException(
+                    $"'{deposit.name}' gives '{deposit.Resource.name}', which global storage does not hold.",
+                    nameof(deposit));
+            }
 
             if (deposit.AmountPerCycle < DepositDefinition.MIN_AMOUNT_PER_CYCLE)
             {

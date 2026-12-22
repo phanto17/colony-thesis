@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Colony.Core;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace Colony.Data
 {
@@ -12,19 +13,17 @@ namespace Colony.Data
     [CreateAssetMenu(fileName = "SimulationSettings", menuName = "Colony/Simulation Settings")]
     public sealed class SimulationSettings : ScriptableObject
     {
-        /// <summary>The speed every game starts at; it must be one of the choices.</summary>
-        public const double NORMAL_SPEED = 1.0;
-
         private const string LABEL = "Simulation settings";
 
         [SerializeField] private double _dayLengthSeconds = Simulation.DEFAULT_DAY_LENGTH_SECONDS;
 
         [Tooltip("Game speeds the player can choose on the HUD, slowest first. 1 is normal speed and must be on the list.")]
-        [SerializeField] private double[] _gameSpeeds = { NORMAL_SPEED };
+        [FormerlySerializedAs("_gameSpeeds")]
+        [SerializeField] private double[] _gameSpeedArray = { SimulationClock.NORMAL_SPEED };
 
         /// <summary>
         /// Length of one game day in seconds of play at normal speed. Must last at least
-        /// one tick; <see cref="Simulation"/> rejects anything shorter.
+        /// one tick.
         /// </summary>
         public double DayLengthSeconds => _dayLengthSeconds;
 
@@ -32,69 +31,96 @@ namespace Colony.Data
         /// How many times faster than normal the game can run, slowest first. Each one gets
         /// a button on the HUD.
         /// </summary>
-        public IReadOnlyList<double> GameSpeeds => _gameSpeeds;
+        public IReadOnlyList<double> GameSpeeds => _gameSpeedArray;
 
         /// <summary>
-        /// Checks the game speeds and describes every problem found, one sentence each.
-        /// An empty list means the settings are valid. Changes nothing.
+        /// Checks the day length and the game speeds and describes every problem found, one
+        /// sentence each. An empty list means the settings are valid. Changes nothing.
         /// </summary>
         public IReadOnlyList<string> Validate()
         {
             List<string> problemList = new List<string>();
-            if (_gameSpeeds == null || _gameSpeeds.Length == 0)
+            ReportDayLength(problemList);
+            if (_gameSpeedArray == null || _gameSpeedArray.Length == 0)
             {
-                problemList.Add($"{LABEL} '{name}': the list of game speeds is empty; it needs at least {NORMAL_SPEED}.");
+                problemList.Add(
+                    $"{LABEL} '{name}': the list of game speeds is empty; it needs at least " +
+                    $"{SimulationClock.NORMAL_SPEED}.");
                 return problemList;
             }
 
-            bool hasNormalSpeed = false;
-            for (int i = 0; i < _gameSpeeds.Length; i++)
+            ReportInvalidSpeeds(problemList);
+            ReportSpeedOrder(problemList);
+            ReportMissingNormalSpeed(problemList);
+            return problemList;
+        }
+
+        internal static SimulationSettings CreateForTests(
+            double[] gameSpeedArray,
+            double dayLengthSeconds = Simulation.DEFAULT_DAY_LENGTH_SECONDS)
+        {
+            SimulationSettings settings = CreateInstance<SimulationSettings>();
+            settings.name = nameof(SimulationSettings);
+            settings._dayLengthSeconds = dayLengthSeconds;
+            settings._gameSpeedArray = gameSpeedArray;
+            return settings;
+        }
+
+        private void ReportDayLength(List<string> problemList)
+        {
+            if (!Simulation.IsValidDayLength(_dayLengthSeconds))
             {
-                double speed = _gameSpeeds[i];
-                if (!IsPositiveFiniteNumber(speed))
+                problemList.Add(
+                    $"{LABEL} '{name}': the day length is {_dayLengthSeconds} seconds; a day must last at " +
+                    $"least one tick ({Simulation.DEFAULT_TICK_SECONDS} s).");
+            }
+        }
+
+        private void ReportInvalidSpeeds(List<string> problemList)
+        {
+            for (int i = 0; i < _gameSpeedArray.Length; i++)
+            {
+                double speed = _gameSpeedArray[i];
+                if (!SimulationClock.IsValidSpeed(speed))
                 {
                     problemList.Add(
                         $"{LABEL} '{name}': game speed {i + 1} is {speed}; it must be a positive number. " +
                         "Pausing is a separate button.");
-                    continue;
                 }
+            }
+        }
 
-                if (speed == NORMAL_SPEED)
-                {
-                    hasNormalSpeed = true;
-                }
+        private void ReportSpeedOrder(List<string> problemList)
+        {
+            for (int i = 1; i < _gameSpeedArray.Length; i++)
+            {
+                double speed = _gameSpeedArray[i];
+                double previousSpeed = _gameSpeedArray[i - 1];
 
-                // A bad previous speed has its own problem already; comparing with it would add a second one.
-                bool isPreviousSpeedValid = i > 0 && IsPositiveFiniteNumber(_gameSpeeds[i - 1]);
-                if (isPreviousSpeedValid && speed <= _gameSpeeds[i - 1])
+                // A bad speed has its own problem already; comparing with it would add a second one.
+                bool areBothValid = SimulationClock.IsValidSpeed(speed) && SimulationClock.IsValidSpeed(previousSpeed);
+                if (areBothValid && speed <= previousSpeed)
                 {
                     problemList.Add(
                         $"{LABEL} '{name}': game speed {i + 1} is {speed}, not faster than the one before " +
-                        $"({_gameSpeeds[i - 1]}); list the speeds slowest first, each once.");
+                        $"({previousSpeed}); list the speeds slowest first, each once.");
+                }
+            }
+        }
+
+        private void ReportMissingNormalSpeed(List<string> problemList)
+        {
+            for (int i = 0; i < _gameSpeedArray.Length; i++)
+            {
+                if (_gameSpeedArray[i] == SimulationClock.NORMAL_SPEED)
+                {
+                    return;
                 }
             }
 
-            if (!hasNormalSpeed)
-            {
-                problemList.Add(
-                    $"{LABEL} '{name}': the game speeds do not include normal speed {NORMAL_SPEED}, " +
-                    "which every game starts at.");
-            }
-
-            return problemList;
-        }
-
-        internal static SimulationSettings CreateForTests(double[] gameSpeedArray)
-        {
-            SimulationSettings settings = CreateInstance<SimulationSettings>();
-            settings.name = nameof(SimulationSettings);
-            settings._gameSpeeds = gameSpeedArray;
-            return settings;
-        }
-
-        private static bool IsPositiveFiniteNumber(double value)
-        {
-            return value > 0.0 && !double.IsInfinity(value);
+            problemList.Add(
+                $"{LABEL} '{name}': the game speeds do not include normal speed " +
+                $"{SimulationClock.NORMAL_SPEED}, which every game starts at.");
         }
     }
 }

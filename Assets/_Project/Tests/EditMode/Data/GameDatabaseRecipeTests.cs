@@ -4,6 +4,9 @@ using NUnit.Framework;
 
 namespace Colony.Tests.Data
 {
+    /// <summary>
+    /// Checks the recipe checks of the game database: identity, duration, inputs and outputs.
+    /// </summary>
     public sealed class GameDatabaseRecipeTests
     {
         private const string IRON_ID = "iron";
@@ -12,7 +15,7 @@ namespace Colony.Tests.Data
         private const float VALID_DURATION_SECONDS = 10f;
         private const int VALID_AMOUNT = 2;
 
-        private readonly DataTestObjects _objects = new DataTestObjects();
+        private readonly DataTestObjects _testObjects = new DataTestObjects();
 
         private ResourceDefinition _iron;
         private ResourceDefinition _steel;
@@ -20,14 +23,14 @@ namespace Colony.Tests.Data
         [SetUp]
         public void CreateResources()
         {
-            _iron = _objects.CreateResource(IRON_ID);
-            _steel = _objects.CreateResource(STEEL_ID);
+            _iron = _testObjects.CreateResource(IRON_ID);
+            _steel = _testObjects.CreateResource(STEEL_ID);
         }
 
         [TearDown]
         public void DestroyCreatedObjects()
         {
-            _objects.DestroyAll();
+            _testObjects.DestroyAll();
         }
 
         [Test]
@@ -110,7 +113,7 @@ namespace Colony.Tests.Data
         [Test]
         public void Validate_WithNoInputs_ReportsIt()
         {
-            RecipeDefinition recipe = _objects.CreateRecipe(
+            RecipeDefinition recipe = _testObjects.CreateRecipe(
                 STEEL_RECIPE_ID,
                 new ResourceAmount[0],
                 new[] { new ResourceAmount(_steel, 1) },
@@ -126,7 +129,7 @@ namespace Colony.Tests.Data
         [Test]
         public void Validate_WithNoOutputs_ReportsIt()
         {
-            RecipeDefinition recipe = _objects.CreateRecipe(
+            RecipeDefinition recipe = _testObjects.CreateRecipe(
                 STEEL_RECIPE_ID,
                 new[] { new ResourceAmount(_iron, VALID_AMOUNT) },
                 new ResourceAmount[0],
@@ -142,7 +145,7 @@ namespace Colony.Tests.Data
         [Test]
         public void Validate_WithInputAmountBelowOne_ReportsTheInput()
         {
-            RecipeDefinition recipe = _objects.CreateRecipe(
+            RecipeDefinition recipe = _testObjects.CreateRecipe(
                 STEEL_RECIPE_ID,
                 new[] { new ResourceAmount(_iron, 0) },
                 new[] { new ResourceAmount(_steel, 1) },
@@ -158,8 +161,8 @@ namespace Colony.Tests.Data
         [Test]
         public void Validate_WithOutputResourceMissingFromDatabase_ReportsTheOutput()
         {
-            ResourceDefinition copper = _objects.CreateResource("copper");
-            RecipeDefinition recipe = _objects.CreateRecipe(
+            ResourceDefinition copper = _testObjects.CreateResource("copper");
+            RecipeDefinition recipe = _testObjects.CreateRecipe(
                 STEEL_RECIPE_ID,
                 new[] { new ResourceAmount(_iron, VALID_AMOUNT) },
                 new[] { new ResourceAmount(copper, 1) },
@@ -175,7 +178,7 @@ namespace Colony.Tests.Data
         [Test]
         public void Validate_WithSameResourceAsInputAndOutput_ReturnsNoProblems()
         {
-            RecipeDefinition recipe = _objects.CreateRecipe(
+            RecipeDefinition recipe = _testObjects.CreateRecipe(
                 STEEL_RECIPE_ID,
                 new[] { new ResourceAmount(_iron, VALID_AMOUNT) },
                 new[] { new ResourceAmount(_iron, 1) },
@@ -187,7 +190,7 @@ namespace Colony.Tests.Data
 
         private RecipeDefinition CreateSteelRecipe(string id, float durationSeconds)
         {
-            return _objects.CreateRecipe(
+            return _testObjects.CreateRecipe(
                 id,
                 new[] { new ResourceAmount(_iron, VALID_AMOUNT) },
                 new[] { new ResourceAmount(_steel, 1) },
@@ -196,7 +199,7 @@ namespace Colony.Tests.Data
 
         private GameDatabase CreateDatabaseWith(params RecipeDefinition[] recipeArray)
         {
-            return _objects.CreateDatabase(
+            return _testObjects.CreateDatabase(
                 new[] { _iron, _steel },
                 new BuildingDefinition[0],
                 recipeArray);

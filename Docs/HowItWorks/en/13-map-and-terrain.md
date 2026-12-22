@@ -113,7 +113,7 @@ These are starting values. The first four follow from the camera setting (pitch 
 
 ## How we know it works
 
-Edit Mode tests (**Window > General > Test Runner > EditMode**), 12 for this document (796 in the whole project):
+Edit Mode tests (**Window > General > Test Runner > EditMode**), 12 for this document (1005 in the whole project):
 
 - `MapMaterial_ProjectArt_UsesItsShader` (5 cases): the three map materials, the sky material and the ground fog material exist and each uses its shader. If the shader's `.meta` file were lost, the material would fall back to the error shader and the map would turn pink.
 - `MapMaterial_ProjectArt_HasAllItsTextures` (4 cases): the ground and rock materials have 6 different images each (sand, gravel and rock, each with a colour image and a normal map), the ice material has 2, and the ground fog material has 1 (the terrain height map). The test fails if any image disappears or changes its identifier.

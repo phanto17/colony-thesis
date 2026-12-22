@@ -4,6 +4,10 @@ using NUnit.Framework;
 
 namespace Colony.Tests.UI
 {
+    /// <summary>
+    /// Checks the wording and the clock arithmetic of the HUD: day, time of day, stored amounts,
+    /// the power line, colonists, speeds and the save and load messages.
+    /// </summary>
     public sealed class HudTextTests
     {
         private const int NOON_MINUTE = 720;
@@ -83,7 +87,7 @@ namespace Colony.Tests.UI
         }
 
         [TestCase(-1)]
-        [TestCase(1440)]
+        [TestCase(HudText.MINUTES_PER_DAY)]
         public void FormatTimeOfDay_MinuteOutsideTheDay_Throws(int minuteOfDay)
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => HudText.FormatTimeOfDay(minuteOfDay));
@@ -128,7 +132,7 @@ namespace Colony.Tests.UI
         [TestCase(-0.5f)]
         [TestCase(float.NaN)]
         [TestCase(float.PositiveInfinity)]
-        public void FormatPowerBalance_ProductionNotAPositiveNumber_Throws(float productionPerSecond)
+        public void FormatPowerBalance_ProductionNegativeOrNotFinite_Throws(float productionPerSecond)
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => HudText.FormatPowerBalance(productionPerSecond, 0));
         }

@@ -46,17 +46,23 @@ namespace Colony.Persistence
             }
         }
 
-        /// <exception cref="SaveFileException">There is no file yet, or it could not be read.</exception>
-        public string Read()
+        /// <summary>
+        /// Reads the saved text. Returns false when no game has been saved yet: loading before
+        /// the first save is an ordinary thing for a player to do, not an error.
+        /// </summary>
+        /// <exception cref="SaveFileException">The file is there but could not be read.</exception>
+        public bool TryRead(out string text)
         {
+            text = null;
             if (!File.Exists(FilePath))
             {
-                throw new SaveFileException($"There is no saved game at '{FilePath}'.");
+                return false;
             }
 
             try
             {
-                return File.ReadAllText(FilePath);
+                text = File.ReadAllText(FilePath);
+                return true;
             }
             catch (Exception exception) when (IsFileSystemFailure(exception))
             {

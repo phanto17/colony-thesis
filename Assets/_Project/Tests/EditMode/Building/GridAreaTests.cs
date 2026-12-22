@@ -5,6 +5,10 @@ using UnityEngine;
 
 namespace Colony.Tests.Building
 {
+    /// <summary>
+    /// Checks the rectangle of grid cells: its size limits, its exclusive ends and the
+    /// conversion from a rectangle in the data.
+    /// </summary>
     public sealed class GridAreaTests
     {
         [Test]
@@ -43,7 +47,7 @@ namespace Colony.Tests.Building
         }
 
         [Test]
-        public void FromRect_ReadsColumnRowWidthAndHeight()
+        public void FromRect_WithPositiveSize_CoversTheSameCells()
         {
             GridArea area = GridArea.FromRect(new RectInt(4, 7, 3, 2));
 

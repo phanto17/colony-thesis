@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Colony.Building;
 using UnityEngine;
@@ -13,16 +14,16 @@ namespace Colony.Game
         [SerializeField] private Material _boxMaterial;
         [SerializeField] private Color _buildingColor = Color.gray;
 
-        private readonly Dictionary<PlacedBuilding, BuildingPlaceholder> _placeholderByBuilding =
-            new Dictionary<PlacedBuilding, BuildingPlaceholder>();
+        private readonly Dictionary<PlacedBuilding, PlaceholderBox> _boxByBuilding =
+            new Dictionary<PlacedBuilding, PlaceholderBox>();
 
         private BuildingRegistry _registry;
         private BuildSite _site;
 
         public void Initialize(BuildingRegistry registry, BuildSite site)
         {
-            _registry = registry;
-            _site = site;
+            _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+            _site = site ?? throw new ArgumentNullException(nameof(site));
             _registry.OnBuildingPlaced += ShowBuilding;
             _registry.OnBuildingRemoved += HideBuilding;
         }
@@ -38,24 +39,24 @@ namespace Colony.Game
 
         private void ShowBuilding(PlacedBuilding placedBuilding)
         {
-            BuildingPlaceholder placeholder = BuildingPlaceholder.Create(
+            PlaceholderBox box = PlaceholderBox.Create(
                 placedBuilding.Definition.DisplayName,
                 transform,
                 _boxMaterial);
-            placeholder.StandOn(
+            box.StandOn(
                 _site.GetWorldCenter(placedBuilding.Area),
                 _site.GetSizeMetres(placedBuilding.Area));
-            placeholder.SetColor(_buildingColor);
-            _placeholderByBuilding.Add(placedBuilding, placeholder);
+            box.SetColor(_buildingColor);
+            _boxByBuilding.Add(placedBuilding, box);
         }
 
         private void HideBuilding(PlacedBuilding removedBuilding)
         {
             // Every building is shown when it is placed, so a missing box is a bug; the indexer
             // throws instead of hiding it.
-            BuildingPlaceholder placeholder = _placeholderByBuilding[removedBuilding];
-            _placeholderByBuilding.Remove(removedBuilding);
-            Destroy(placeholder.gameObject);
+            PlaceholderBox box = _boxByBuilding[removedBuilding];
+            _boxByBuilding.Remove(removedBuilding);
+            Destroy(box.gameObject);
         }
     }
 }

@@ -1,8 +1,6 @@
-using System.Collections.Generic;
 using Colony.Core;
 using Colony.Data;
 using Colony.Economy;
-using UnityEngine;
 
 namespace Colony.Tests.Economy
 {
@@ -13,60 +11,43 @@ namespace Colony.Tests.Economy
     /// </summary>
     internal sealed class MiningTestColony
     {
-        public const double TICK_SECONDS = 0.1;
+        public const double TICK_SECONDS = PoweredTestColony.TICK_SECONDS;
         public const int CYCLE_TICKS = 50;
+        public const float CYCLE_SECONDS = (float)(CYCLE_TICKS * TICK_SECONDS);
         public const int IRON_PER_CYCLE = 1;
         public const int IRON_CAPACITY = 10;
 
-        private const float CYCLE_SECONDS = 5f;
-        private const int ENERGY_CAPACITY = 100;
-        private const int RESTART_ENERGY_AMOUNT = 1;
-        private const double DAY_LENGTH_SECONDS = 240.0;
-        private const float SUNRISE_HOUR = 6f;
-        private const float SUNSET_HOUR = 18f;
-        private const int NO_WIND_PERCENT = 0;
-
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
+        private readonly PoweredTestColony _poweredColony;
 
         public MiningTestColony()
         {
-            Iron = Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
-            Energy = Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
+            Iron = _tracker.Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
             IronDeposit = CreateDeposit("iron-deposit", Iron, IRON_PER_CYCLE, CYCLE_SECONDS);
 
-            Simulation = new Simulation(TICK_SECONDS, DAY_LENGTH_SECONDS);
-            StorageSettings storageSettings = Track(StorageSettings.CreateForTests(new[]
-            {
-                new ResourceAmount(Iron, IRON_CAPACITY),
-                new ResourceAmount(Energy, ENERGY_CAPACITY),
-            }));
-            Storage = new GlobalStorage(new[] { Iron, Energy }, storageSettings, Simulation.EventBus);
+            _poweredColony = new PoweredTestColony(_tracker, new[] { new ResourceAmount(Iron, IRON_CAPACITY) });
 
-            EnergySettings energySettings = Track(EnergySettings.CreateForTests(
-                Energy, SUNRISE_HOUR, SUNSET_HOUR, NO_WIND_PERCENT, RESTART_ENERGY_AMOUNT));
-            Power = new PowerSystem(Storage, energySettings, Simulation.EventBus, TICK_SECONDS);
             Mining = new MiningSystem(Storage, Power, TICK_SECONDS);
-            Simulation.AddSystem(Power);
             Simulation.AddSystem(Mining);
         }
 
         public ResourceDefinition Iron { get; }
 
-        public ResourceDefinition Energy { get; }
+        public ResourceDefinition Energy => _poweredColony.Energy;
 
         public DepositDefinition IronDeposit { get; }
 
-        public Simulation Simulation { get; }
+        public Simulation Simulation => _poweredColony.Simulation;
 
-        public GlobalStorage Storage { get; }
+        public GlobalStorage Storage => _poweredColony.Storage;
 
-        public PowerSystem Power { get; }
+        public PowerSystem Power => _poweredColony.Power;
 
         public MiningSystem Mining { get; }
 
         public ResourceDefinition CreateResource(string id)
         {
-            return Track(ResourceDefinition.CreateForTests(id, ResourceCategory.Item));
+            return _tracker.Track(ResourceDefinition.CreateForTests(id, ResourceCategory.Item));
         }
 
         public DepositDefinition CreateDeposit(
@@ -75,7 +56,7 @@ namespace Colony.Tests.Economy
             int amountPerCycle,
             float cycleSeconds)
         {
-            return Track(DepositDefinition.CreateForTests(id, resource, amountPerCycle, cycleSeconds));
+            return _tracker.Track(DepositDefinition.CreateForTests(id, resource, amountPerCycle, cycleSeconds));
         }
 
         /// <summary>A cycle of a drill on the iron deposit, already running.</summary>
@@ -97,33 +78,15 @@ namespace Colony.Tests.Economy
             Storage.Add(Iron, Storage.GetFreeSpace(Iron));
         }
 
-        /// <summary>
-        /// Adds a building that uses 1 energy per second while storage holds none, so the colony
-        /// loses power on the tick its first whole unit is due (the 10th tick from now).
-        /// Returns it, so a test can take it away again.
-        /// </summary>
+        /// <summary>Cuts the power after <see cref="PoweredTestColony.TICKS_UNTIL_POWER_IS_CUT"/> ticks.</summary>
         public BuildingDefinition AddEnergyUserWithNoReserve()
         {
-            BuildingDefinition energyUser = Track(BuildingDefinition.CreateForTests("energy-user", 1, 1));
-            energyUser.SetCrewAndEnergyForTests(crewRequired: 0, energyUsePerSecond: 1, energyProductionPerSecond: 0);
-            Power.AddBuilding(energyUser);
-            return energyUser;
+            return _poweredColony.AddEnergyUserWithNoReserve();
         }
 
         public void DestroyAll()
         {
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
-        }
-
-        private T Track<T>(T createdObject) where T : Object
-        {
-            _createdObjectList.Add(createdObject);
-            return createdObject;
+            _tracker.DestroyAll();
         }
     }
 }

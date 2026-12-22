@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Colony.Building;
 using Colony.Data;
@@ -29,7 +30,7 @@ namespace Colony.Game
         private HudView _hud;
         private IReadOnlyList<BuildingDefinition> _placeableBuildingList;
         private BuildingDefinition _selectedBuilding;
-        private BuildingPlaceholder _preview;
+        private PlaceholderBox _preview;
 
         public void Initialize(
             PrototypeControls controls,
@@ -40,14 +41,42 @@ namespace Colony.Game
             HudView hud,
             IReadOnlyList<BuildingDefinition> placeableBuildingList)
         {
-            _controls = controls;
-            _site = site;
-            _registry = registry;
+            if (placeableBuildingList == null)
+            {
+                throw new ArgumentNullException(nameof(placeableBuildingList));
+            }
+
+            if (placeableBuildingList.Count == 0)
+            {
+                throw new ArgumentException(
+                    "There is no building to place; the list needs at least one.", nameof(placeableBuildingList));
+            }
+
+            // Unity objects are compared with == and not with ??: a destroyed one is not a
+            // real null, but must be refused all the same.
+            if (picker == null)
+            {
+                throw new ArgumentNullException(nameof(picker));
+            }
+
+            if (factoryPanel == null)
+            {
+                throw new ArgumentNullException(nameof(factoryPanel));
+            }
+
+            if (hud == null)
+            {
+                throw new ArgumentNullException(nameof(hud));
+            }
+
+            _controls = controls ?? throw new ArgumentNullException(nameof(controls));
+            _site = site ?? throw new ArgumentNullException(nameof(site));
+            _registry = registry ?? throw new ArgumentNullException(nameof(registry));
             _picker = picker;
             _factoryPanel = factoryPanel;
             _hud = hud;
             _placeableBuildingList = placeableBuildingList;
-            _preview = BuildingPlaceholder.Create(PREVIEW_OBJECT_NAME, transform, _boxMaterial);
+            _preview = PlaceholderBox.Create(PREVIEW_OBJECT_NAME, transform, _boxMaterial);
             _preview.Hide();
             _picker.OnBuildingPicked += Select;
             Select(placeableBuildingList[0]);

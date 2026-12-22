@@ -29,9 +29,9 @@ namespace Colony.Tests.EditorTools
             _survey = new MapHeightSurvey(CELL_SIZE_METRES, COLUMN_COUNT, ROW_COUNT);
         }
 
-        [TestCase(0f, 4, 4)]
-        [TestCase(10f, 0, 4)]
-        [TestCase(10f, 4, 0)]
+        [TestCase(0f, COLUMN_COUNT, ROW_COUNT)]
+        [TestCase(CELL_SIZE_METRES, 0, ROW_COUNT)]
+        [TestCase(CELL_SIZE_METRES, COLUMN_COUNT, 0)]
         public void Constructor_WithNonPositiveSize_Throws(float cellSizeMetres, int columnCount, int rowCount)
         {
             Assert.Throws<ArgumentOutOfRangeException>(
@@ -95,11 +95,13 @@ namespace Colony.Tests.EditorTools
             Assert.That(CountObstacleCells(), Is.Zero);
         }
 
-        [Test]
-        public void RecordPoint_HeightNotANumber_Throws()
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        [TestCase(float.NegativeInfinity)]
+        public void RecordPoint_HeightNotANumber_Throws(float heightMetres)
         {
             Assert.Throws<ArgumentOutOfRangeException>(
-                () => _survey.RecordPoint(POINT_IN_FIRST_CELL, float.NaN));
+                () => _survey.RecordPoint(POINT_IN_FIRST_CELL, heightMetres));
         }
 
         [Test]

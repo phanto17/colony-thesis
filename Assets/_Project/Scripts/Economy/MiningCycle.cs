@@ -13,7 +13,7 @@ namespace Colony.Economy
     public sealed class MiningCycle
     {
         /// <summary>Fewest ticks one cycle takes, however short the deposit's cycle time.</summary>
-        public const int MIN_CYCLE_TICKS = 1;
+        public const int MIN_CYCLE_TICKS = TickDuration.MIN_TICKS;
 
         private readonly double _tickSeconds;
 
@@ -95,12 +95,10 @@ namespace Colony.Economy
             TicksNeeded = GetCycleTicks();
         }
 
-        // The deposit's cycle time in whole ticks, rounded to the nearest tick: 5 s is 50 ticks
-        // of 0.1 s. A very short cycle still takes one tick.
+        // Read from the data again at each new cycle, so a changed cycle time takes effect then.
         private int GetCycleTicks()
         {
-            double ticks = Math.Round(Deposit.CycleSeconds / _tickSeconds, MidpointRounding.AwayFromZero);
-            return Math.Max(MIN_CYCLE_TICKS, (int)ticks);
+            return TickDuration.FromSeconds(Deposit.CycleSeconds, _tickSeconds);
         }
     }
 }

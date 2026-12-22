@@ -1,3 +1,4 @@
+using System;
 using Colony.Building;
 using Colony.Data;
 using Colony.Economy;
@@ -36,56 +37,54 @@ namespace Colony.Tests.Persistence
             _definitions.DestroyAll();
         }
 
-        // Through the text
-
         [Test]
         public void FromJson_TextFromToJson_KeepsTickCountPowerAndColonists()
         {
-            ColonySnapshot restored = ThroughText(SaveTestSnapshots.Create(_definitions));
+            ColonySnapshot restoredSnapshot = ThroughText(SaveTestSnapshots.Create(_definitions));
 
-            Assert.That(restored.TickCount, Is.EqualTo(SaveTestSnapshots.TICK_COUNT));
-            Assert.That(restored.Power.IsPowered, Is.True);
-            Assert.That(restored.Power.PendingEnergyPieces, Is.EqualTo(SaveTestSnapshots.PENDING_ENERGY_PIECES));
-            Assert.That(restored.Population.ColonistCount, Is.EqualTo(SaveTestSnapshots.COLONIST_COUNT));
+            Assert.That(restoredSnapshot.TickCount, Is.EqualTo(SaveTestSnapshots.TICK_COUNT));
+            Assert.That(restoredSnapshot.Power.IsPowered, Is.True);
+            Assert.That(restoredSnapshot.Power.PendingEnergyPieces, Is.EqualTo(SaveTestSnapshots.PENDING_ENERGY_PIECES));
+            Assert.That(restoredSnapshot.Population.ColonistCount, Is.EqualTo(SaveTestSnapshots.COLONIST_COUNT));
         }
 
         [Test]
         public void FromJson_TextFromToJson_KeepsStoredAmounts()
         {
-            ColonySnapshot restored = ThroughText(SaveTestSnapshots.Create(_definitions));
+            ColonySnapshot restoredSnapshot = ThroughText(SaveTestSnapshots.Create(_definitions));
 
-            Assert.That(restored.Storage.StoredAmounts.Count, Is.EqualTo(2));
-            Assert.That(restored.Storage.StoredAmounts[0].Resource, Is.SameAs(_definitions.Iron));
-            Assert.That(restored.Storage.StoredAmounts[0].Amount, Is.EqualTo(SaveTestSnapshots.IRON_AMOUNT));
+            Assert.That(restoredSnapshot.Storage.StoredAmounts.Count, Is.EqualTo(2));
+            Assert.That(restoredSnapshot.Storage.StoredAmounts[0].Resource, Is.SameAs(_definitions.Iron));
+            Assert.That(restoredSnapshot.Storage.StoredAmounts[0].Amount, Is.EqualTo(SaveTestSnapshots.IRON_AMOUNT));
         }
 
         [Test]
         public void FromJson_TextFromToJson_KeepsBuildingsAndQueue()
         {
-            ColonySnapshot restored = ThroughText(SaveTestSnapshots.Create(_definitions));
+            ColonySnapshot restoredSnapshot = ThroughText(SaveTestSnapshots.Create(_definitions));
 
-            PlacedBuildingState factory = restored.Buildings.PlacedBuildings[0];
+            PlacedBuildingState factory = restoredSnapshot.Buildings.PlacedBuildings[SaveTestSnapshots.FACTORY_INDEX];
             Assert.That(factory.Definition, Is.SameAs(_definitions.Factory));
             Assert.That(factory.Origin, Is.EqualTo(SaveTestSnapshots.FACTORY_CELL));
             Assert.That(factory.Level, Is.EqualTo(BuildingDefinition.MAX_LEVEL));
-            Assert.That(factory.Production.Orders[0].ItemsLeftToStart, Is.EqualTo(SaveTestSnapshots.ORDER_ITEMS));
-            Assert.That(factory.Production.Slots[0].TicksDone, Is.EqualTo(SaveTestSnapshots.SLOT_TICKS_DONE));
+            Assert.That(factory.ProductionQueue.Orders[0].ItemsLeftToStart, Is.EqualTo(SaveTestSnapshots.ORDER_ITEMS));
+            Assert.That(factory.ProductionQueue.Slots[SaveTestSnapshots.BUSY_SLOT_INDEX].TicksDone, Is.EqualTo(SaveTestSnapshots.SLOT_TICKS_DONE));
         }
 
         [Test]
         public void FromJson_BuildingWithoutQueue_HasNoQueue()
         {
-            ColonySnapshot restored = ThroughText(SaveTestSnapshots.Create(_definitions));
+            ColonySnapshot restoredSnapshot = ThroughText(SaveTestSnapshots.Create(_definitions));
 
-            Assert.That(restored.Buildings.PlacedBuildings[1].Production, Is.Null);
+            Assert.That(restoredSnapshot.Buildings.PlacedBuildings[SaveTestSnapshots.HOUSE_INDEX].ProductionQueue, Is.Null);
         }
 
         [Test]
         public void FromJson_TextFromToJson_KeepsMiningProgress()
         {
-            ColonySnapshot restored = ThroughText(SaveTestSnapshots.Create(_definitions));
+            ColonySnapshot restoredSnapshot = ThroughText(SaveTestSnapshots.Create(_definitions));
 
-            MiningCycleState drillCycle = restored.Buildings.PlacedBuildings[2].Mining;
+            MiningCycleState drillCycle = restoredSnapshot.Buildings.PlacedBuildings[SaveTestSnapshots.DRILL_INDEX].MiningCycle;
             Assert.That(drillCycle.TicksDone, Is.EqualTo(SaveTestSnapshots.MINING_TICKS_DONE));
             Assert.That(drillCycle.TicksNeeded, Is.EqualTo(SaveTestDefinitions.MINING_CYCLE_TICKS));
         }
@@ -93,21 +92,19 @@ namespace Colony.Tests.Persistence
         [Test]
         public void FromJson_BuildingOnNoDeposit_HasNoMiningCycle()
         {
-            ColonySnapshot restored = ThroughText(SaveTestSnapshots.Create(_definitions));
+            ColonySnapshot restoredSnapshot = ThroughText(SaveTestSnapshots.Create(_definitions));
 
-            Assert.That(restored.Buildings.PlacedBuildings[1].Mining, Is.Null);
+            Assert.That(restoredSnapshot.Buildings.PlacedBuildings[SaveTestSnapshots.HOUSE_INDEX].MiningCycle, Is.Null);
         }
 
         [Test]
         public void FromJson_IdleSlot_StaysIdle()
         {
-            ColonySnapshot restored = ThroughText(SaveTestSnapshots.Create(_definitions));
+            ColonySnapshot restoredSnapshot = ThroughText(SaveTestSnapshots.Create(_definitions));
 
-            ProductionSlotState idleSlot = restored.Buildings.PlacedBuildings[0].Production.Slots[1];
+            ProductionSlotState idleSlot = restoredSnapshot.Buildings.PlacedBuildings[SaveTestSnapshots.FACTORY_INDEX].ProductionQueue.Slots[SaveTestSnapshots.IDLE_SLOT_INDEX];
             Assert.That(idleSlot.Recipe, Is.Null);
         }
-
-        // Text that is not a save file of this version
 
         [TestCase(null)]
         [TestCase("")]
@@ -127,6 +124,22 @@ namespace Colony.Tests.Persistence
         public void FromJson_EmptyObject_ThrowsSaveFileException()
         {
             Assert.Throws<SaveFileException>(() => _converter.FromJson("{}"));
+        }
+
+        [Test]
+        public void ToJson_NullFile_ThrowsArgumentNullException()
+        {
+            Assert.Throws<ArgumentNullException>(() => SaveFileJson.ToJson(null));
+        }
+
+        // The text of a real save, cut down to its version and time. Whatever the JSON reader
+        // makes of the parts that are not there, the colony must not come out of it.
+        [Test]
+        public void FromJson_TextWithOnlyVersionAndTime_ThrowsSaveFileException()
+        {
+            string json = $"{{ \"_formatVersion\": {SaveFile.CURRENT_FORMAT_VERSION}, \"_tickCount\": 5 }}";
+
+            Assert.Throws<SaveFileException>(() => _converter.FromJson(json));
         }
 
         [Test]

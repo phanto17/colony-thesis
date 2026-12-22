@@ -5,6 +5,10 @@ using NUnit.Framework;
 
 namespace Colony.Tests.Building
 {
+    /// <summary>
+    /// Checks which building covers which cell: the placement check (outside the grid, obstacle,
+    /// occupied), occupying and vacating an area, and finding the building at a cell.
+    /// </summary>
     public sealed class BuildGridTests
     {
         private const int COLUMN_COUNT = 10;

@@ -31,35 +31,33 @@ namespace Colony.Tests.Persistence
             _definitions.DestroyAll();
         }
 
-        // Round trip
-
         [Test]
         public void ToSnapshot_SavedSnapshot_KeepsTickCount()
         {
-            ColonySnapshot restored = RoundTrip(SaveTestSnapshots.Create(_definitions));
+            ColonySnapshot restoredSnapshot = RoundTrip(SaveTestSnapshots.Create(_definitions));
 
-            Assert.That(restored.TickCount, Is.EqualTo(SaveTestSnapshots.TICK_COUNT));
+            Assert.That(restoredSnapshot.TickCount, Is.EqualTo(SaveTestSnapshots.TICK_COUNT));
         }
 
         [Test]
         public void ToSnapshot_SavedSnapshot_KeepsStoredAmounts()
         {
-            ColonySnapshot restored = RoundTrip(SaveTestSnapshots.Create(_definitions));
+            ColonySnapshot restoredSnapshot = RoundTrip(SaveTestSnapshots.Create(_definitions));
 
-            Assert.That(restored.Storage.StoredAmounts.Count, Is.EqualTo(2));
-            Assert.That(restored.Storage.StoredAmounts[0].Resource, Is.SameAs(_definitions.Iron));
-            Assert.That(restored.Storage.StoredAmounts[0].Amount, Is.EqualTo(SaveTestSnapshots.IRON_AMOUNT));
-            Assert.That(restored.Storage.StoredAmounts[1].Resource, Is.SameAs(_definitions.Steel));
-            Assert.That(restored.Storage.StoredAmounts[1].Amount, Is.EqualTo(SaveTestSnapshots.STEEL_AMOUNT));
+            Assert.That(restoredSnapshot.Storage.StoredAmounts.Count, Is.EqualTo(2));
+            Assert.That(restoredSnapshot.Storage.StoredAmounts[0].Resource, Is.SameAs(_definitions.Iron));
+            Assert.That(restoredSnapshot.Storage.StoredAmounts[0].Amount, Is.EqualTo(SaveTestSnapshots.IRON_AMOUNT));
+            Assert.That(restoredSnapshot.Storage.StoredAmounts[1].Resource, Is.SameAs(_definitions.Steel));
+            Assert.That(restoredSnapshot.Storage.StoredAmounts[1].Amount, Is.EqualTo(SaveTestSnapshots.STEEL_AMOUNT));
         }
 
         [Test]
         public void ToSnapshot_SavedSnapshot_KeepsBuildingsOriginsAndLevels()
         {
-            ColonySnapshot restored = RoundTrip(SaveTestSnapshots.Create(_definitions));
+            ColonySnapshot restoredSnapshot = RoundTrip(SaveTestSnapshots.Create(_definitions));
 
-            PlacedBuildingState factory = restored.Buildings.PlacedBuildings[0];
-            PlacedBuildingState house = restored.Buildings.PlacedBuildings[1];
+            PlacedBuildingState factory = restoredSnapshot.Buildings.PlacedBuildings[SaveTestSnapshots.FACTORY_INDEX];
+            PlacedBuildingState house = restoredSnapshot.Buildings.PlacedBuildings[SaveTestSnapshots.HOUSE_INDEX];
             Assert.That(factory.Definition, Is.SameAs(_definitions.Factory));
             Assert.That(factory.Origin, Is.EqualTo(SaveTestSnapshots.FACTORY_CELL));
             Assert.That(factory.Level, Is.EqualTo(BuildingDefinition.MAX_LEVEL));
@@ -71,17 +69,17 @@ namespace Colony.Tests.Persistence
         [Test]
         public void ToSnapshot_BuildingWithoutQueue_HasNoQueue()
         {
-            ColonySnapshot restored = RoundTrip(SaveTestSnapshots.Create(_definitions));
+            ColonySnapshot restoredSnapshot = RoundTrip(SaveTestSnapshots.Create(_definitions));
 
-            Assert.That(restored.Buildings.PlacedBuildings[1].Production, Is.Null);
+            Assert.That(restoredSnapshot.Buildings.PlacedBuildings[SaveTestSnapshots.HOUSE_INDEX].ProductionQueue, Is.Null);
         }
 
         [Test]
         public void ToSnapshot_SavedSnapshot_KeepsOrders()
         {
-            ColonySnapshot restored = RoundTrip(SaveTestSnapshots.Create(_definitions));
+            ColonySnapshot restoredSnapshot = RoundTrip(SaveTestSnapshots.Create(_definitions));
 
-            ProductionQueueState queue = restored.Buildings.PlacedBuildings[0].Production;
+            ProductionQueueState queue = restoredSnapshot.Buildings.PlacedBuildings[SaveTestSnapshots.FACTORY_INDEX].ProductionQueue;
             Assert.That(queue.Orders.Count, Is.EqualTo(1));
             Assert.That(queue.Orders[0].Recipe, Is.SameAs(_definitions.SteelRecipe));
             Assert.That(queue.Orders[0].ItemsLeftToStart, Is.EqualTo(SaveTestSnapshots.ORDER_ITEMS));
@@ -90,47 +88,45 @@ namespace Colony.Tests.Persistence
         [Test]
         public void ToSnapshot_SavedSnapshot_KeepsBusySlotAndIdleSlot()
         {
-            ColonySnapshot restored = RoundTrip(SaveTestSnapshots.Create(_definitions));
+            ColonySnapshot restoredSnapshot = RoundTrip(SaveTestSnapshots.Create(_definitions));
 
-            ProductionQueueState queue = restored.Buildings.PlacedBuildings[0].Production;
+            ProductionQueueState queue = restoredSnapshot.Buildings.PlacedBuildings[SaveTestSnapshots.FACTORY_INDEX].ProductionQueue;
             Assert.That(queue.Slots.Count, Is.EqualTo(2));
-            Assert.That(queue.Slots[0].Recipe, Is.SameAs(_definitions.SteelRecipe));
-            Assert.That(queue.Slots[0].TicksDone, Is.EqualTo(SaveTestSnapshots.SLOT_TICKS_DONE));
-            Assert.That(queue.Slots[0].TicksNeeded, Is.EqualTo(SaveTestDefinitions.STEEL_TICKS));
-            Assert.That(queue.Slots[1].Recipe, Is.Null);
+            Assert.That(queue.Slots[SaveTestSnapshots.BUSY_SLOT_INDEX].Recipe, Is.SameAs(_definitions.SteelRecipe));
+            Assert.That(queue.Slots[SaveTestSnapshots.BUSY_SLOT_INDEX].TicksDone, Is.EqualTo(SaveTestSnapshots.SLOT_TICKS_DONE));
+            Assert.That(queue.Slots[SaveTestSnapshots.BUSY_SLOT_INDEX].TicksNeeded, Is.EqualTo(SaveTestDefinitions.STEEL_TICKS));
+            Assert.That(queue.Slots[SaveTestSnapshots.IDLE_SLOT_INDEX].Recipe, Is.Null);
         }
 
         [Test]
         public void ToSnapshot_SavedSnapshot_KeepsMiningProgress()
         {
-            ColonySnapshot restored = RoundTrip(SaveTestSnapshots.Create(_definitions));
+            ColonySnapshot restoredSnapshot = RoundTrip(SaveTestSnapshots.Create(_definitions));
 
-            PlacedBuildingState drill = restored.Buildings.PlacedBuildings[2];
+            PlacedBuildingState drill = restoredSnapshot.Buildings.PlacedBuildings[SaveTestSnapshots.DRILL_INDEX];
             Assert.That(drill.Definition, Is.SameAs(_definitions.Drill));
-            Assert.That(drill.Mining.TicksDone, Is.EqualTo(SaveTestSnapshots.MINING_TICKS_DONE));
-            Assert.That(drill.Mining.TicksNeeded, Is.EqualTo(SaveTestDefinitions.MINING_CYCLE_TICKS));
+            Assert.That(drill.MiningCycle.TicksDone, Is.EqualTo(SaveTestSnapshots.MINING_TICKS_DONE));
+            Assert.That(drill.MiningCycle.TicksNeeded, Is.EqualTo(SaveTestDefinitions.MINING_CYCLE_TICKS));
         }
 
         [Test]
         public void ToSnapshot_BuildingOnNoDeposit_HasNoMiningCycle()
         {
-            ColonySnapshot restored = RoundTrip(SaveTestSnapshots.Create(_definitions));
+            ColonySnapshot restoredSnapshot = RoundTrip(SaveTestSnapshots.Create(_definitions));
 
-            Assert.That(restored.Buildings.PlacedBuildings[1].Mining, Is.Null);
+            Assert.That(restoredSnapshot.Buildings.PlacedBuildings[SaveTestSnapshots.HOUSE_INDEX].MiningCycle, Is.Null);
         }
 
         [Test]
         public void ToSnapshot_SavedSnapshot_KeepsPowerAndColonists()
         {
-            ColonySnapshot restored = RoundTrip(SaveTestSnapshots.Create(_definitions));
+            ColonySnapshot restoredSnapshot = RoundTrip(SaveTestSnapshots.Create(_definitions));
 
-            Assert.That(restored.Power.IsPowered, Is.True);
-            Assert.That(restored.Power.PendingEnergyPieces, Is.EqualTo(SaveTestSnapshots.PENDING_ENERGY_PIECES));
-            Assert.That(restored.Population.ColonistCount, Is.EqualTo(SaveTestSnapshots.COLONIST_COUNT));
-            Assert.That(restored.Population.IsLost, Is.False);
+            Assert.That(restoredSnapshot.Power.IsPowered, Is.True);
+            Assert.That(restoredSnapshot.Power.PendingEnergyPieces, Is.EqualTo(SaveTestSnapshots.PENDING_ENERGY_PIECES));
+            Assert.That(restoredSnapshot.Population.ColonistCount, Is.EqualTo(SaveTestSnapshots.COLONIST_COUNT));
+            Assert.That(restoredSnapshot.Population.IsLost, Is.False);
         }
-
-        // Unknown ids
 
         [Test]
         public void ToSnapshot_UnknownResource_ThrowsSaveFileExceptionNamingIt()
@@ -141,7 +137,7 @@ namespace Colony.Tests.Persistence
                     _definitions, _definitions.House, _definitions.SteelRecipe, _definitions.SteelRecipe));
 
             SaveFileException exception = Assert.Throws<SaveFileException>(() => RoundTrip(snapshot));
-            Assert.That(exception.Message, Does.Contain("removed-resource"));
+            Assert.That(exception.Message, Does.Contain(SaveTestDefinitions.UNKNOWN_RESOURCE_ID));
         }
 
         [Test]
@@ -151,7 +147,7 @@ namespace Colony.Tests.Persistence
                 _definitions.CreateUnknownBuilding(), _definitions.SteelRecipe, _definitions.SteelRecipe);
 
             SaveFileException exception = Assert.Throws<SaveFileException>(() => RoundTrip(snapshot));
-            Assert.That(exception.Message, Does.Contain("removed-building"));
+            Assert.That(exception.Message, Does.Contain(SaveTestDefinitions.UNKNOWN_BUILDING_ID));
         }
 
         [Test]
@@ -161,7 +157,7 @@ namespace Colony.Tests.Persistence
                 _definitions.House, _definitions.CreateUnknownRecipe(), _definitions.SteelRecipe);
 
             SaveFileException exception = Assert.Throws<SaveFileException>(() => RoundTrip(snapshot));
-            Assert.That(exception.Message, Does.Contain("removed-recipe").And.Contain("order 1"));
+            Assert.That(exception.Message, Does.Contain(SaveTestDefinitions.UNKNOWN_RECIPE_ID).And.Contain("order 1"));
         }
 
         [Test]
@@ -171,44 +167,132 @@ namespace Colony.Tests.Persistence
                 _definitions.House, _definitions.SteelRecipe, _definitions.CreateUnknownRecipe());
 
             SaveFileException exception = Assert.Throws<SaveFileException>(() => RoundTrip(snapshot));
-            Assert.That(exception.Message, Does.Contain("removed-recipe").And.Contain("slot 1"));
+            Assert.That(exception.Message, Does.Contain(SaveTestDefinitions.UNKNOWN_RECIPE_ID).And.Contain("slot 1"));
         }
-
-        // Damaged files
 
         [Test]
         public void ToSnapshot_NegativeTickCount_ThrowsSaveFileException()
         {
-            SaveFile file = CreateFile(tickCount: -1, new SavedBuilding[0], new SavedPopulation(1, false));
+            SaveFile file = CreateFile(tickCount: -1);
 
             Assert.Throws<SaveFileException>(() => _converter.ToSnapshot(file));
         }
 
         [Test]
-        public void ToSnapshot_NoBuildingsPart_ThrowsSaveFileException()
+        public void ToSnapshot_NoStoredAmountsPart_ThrowsSaveFileExceptionNamingThePart()
         {
-            SaveFile file = CreateFile(tickCount: 0, buildingArray: null, new SavedPopulation(1, false));
+            SaveFile file = new SaveFile(
+                SaveFile.CURRENT_FORMAT_VERSION,
+                tickCount: 0,
+                storedAmountArray: null,
+                new SavedBuilding[0],
+                CreatePower(),
+                CreateLivingPopulation());
 
-            Assert.Throws<SaveFileException>(() => _converter.ToSnapshot(file));
+            AssertRefusedNaming("the stored amounts", file);
         }
 
         [Test]
-        public void ToSnapshot_NoColonistsPart_ThrowsSaveFileException()
+        public void ToSnapshot_NoBuildingsPart_ThrowsSaveFileExceptionNamingThePart()
         {
-            SaveFile file = CreateFile(tickCount: 0, new SavedBuilding[0], population: null);
+            SaveFile file = new SaveFile(
+                SaveFile.CURRENT_FORMAT_VERSION,
+                tickCount: 0,
+                new SavedResourceAmount[0],
+                buildingArray: null,
+                CreatePower(),
+                CreateLivingPopulation());
 
-            Assert.Throws<SaveFileException>(() => _converter.ToSnapshot(file));
+            AssertRefusedNaming("the buildings", file);
         }
 
         [Test]
-        public void ToSnapshot_EmptyBuildingEntry_ThrowsSaveFileException()
+        public void ToSnapshot_NoPowerPart_ThrowsSaveFileExceptionNamingThePart()
         {
-            SaveFile file = CreateFile(tickCount: 0, new SavedBuilding[] { null }, new SavedPopulation(1, false));
+            SaveFile file = new SaveFile(
+                SaveFile.CURRENT_FORMAT_VERSION,
+                tickCount: 0,
+                new SavedResourceAmount[0],
+                new SavedBuilding[0],
+                power: null,
+                CreateLivingPopulation());
 
-            Assert.Throws<SaveFileException>(() => _converter.ToSnapshot(file));
+            AssertRefusedNaming("the power state", file);
         }
 
-        // Arguments
+        [Test]
+        public void ToSnapshot_NoColonistsPart_ThrowsSaveFileExceptionNamingThePart()
+        {
+            SaveFile file = new SaveFile(
+                SaveFile.CURRENT_FORMAT_VERSION,
+                tickCount: 0,
+                new SavedResourceAmount[0],
+                new SavedBuilding[0],
+                CreatePower(),
+                population: null);
+
+            AssertRefusedNaming("the colonists", file);
+        }
+
+        [Test]
+        public void ToSnapshot_EmptyStoredAmountEntry_ThrowsSaveFileExceptionNamingTheEntry()
+        {
+            SaveFile file = new SaveFile(
+                SaveFile.CURRENT_FORMAT_VERSION,
+                tickCount: 0,
+                new SavedResourceAmount[] { null },
+                new SavedBuilding[0],
+                CreatePower(),
+                CreateLivingPopulation());
+
+            AssertRefusedNaming("stored amount 1", file);
+        }
+
+        [Test]
+        public void ToSnapshot_EmptyBuildingEntry_ThrowsSaveFileExceptionNamingTheEntry()
+        {
+            AssertRefusedNaming("building 1", CreateFile(tickCount: 0, new SavedBuilding[] { null }));
+        }
+
+        [Test]
+        public void ToSnapshot_QueueWithoutOrders_ThrowsSaveFileExceptionNamingThePart()
+        {
+            SavedProductionQueue queue = new SavedProductionQueue(orderArray: null, new SavedProductionSlot[0]);
+
+            AssertRefusedNaming("the orders of building 1", CreateFileWithFactoryQueue(queue));
+        }
+
+        [Test]
+        public void ToSnapshot_QueueWithoutSlots_ThrowsSaveFileExceptionNamingThePart()
+        {
+            SavedProductionQueue queue = new SavedProductionQueue(new SavedProductionOrder[0], slotArray: null);
+
+            AssertRefusedNaming("the slots of building 1", CreateFileWithFactoryQueue(queue));
+        }
+
+        [Test]
+        public void ToSnapshot_EmptyOrderEntry_ThrowsSaveFileExceptionNamingTheEntry()
+        {
+            SavedProductionQueue queue = new SavedProductionQueue(
+                new SavedProductionOrder[] { null }, new SavedProductionSlot[0]);
+
+            AssertRefusedNaming("order 1", CreateFileWithFactoryQueue(queue));
+        }
+
+        [Test]
+        public void ToSnapshot_EmptySlotEntry_ThrowsSaveFileExceptionNamingTheEntry()
+        {
+            SavedProductionQueue queue = new SavedProductionQueue(
+                new SavedProductionOrder[0], new SavedProductionSlot[] { null });
+
+            AssertRefusedNaming("slot 1", CreateFileWithFactoryQueue(queue));
+        }
+
+        [Test]
+        public void ToSnapshot_NullFile_ThrowsArgumentNullException()
+        {
+            Assert.Throws<ArgumentNullException>(() => _converter.ToSnapshot(null));
+        }
 
         [Test]
         public void Constructor_NullDatabase_ThrowsArgumentNullException()
@@ -235,20 +319,76 @@ namespace Colony.Tests.Persistence
         }
 
         [Test]
+        public void Constructor_DatabaseWithAnEmptyEntry_ThrowsArgumentException()
+        {
+            DataTestObjects testObjects = new DataTestObjects();
+            try
+            {
+                GameDatabase database = testObjects.CreateDatabase(
+                    new ResourceDefinition[] { null },
+                    new[] { testObjects.CreateBuilding("house") });
+
+                Assert.Throws<ArgumentException>(() => new SaveFileConverter(database));
+            }
+            finally
+            {
+                testObjects.DestroyAll();
+            }
+        }
+
+        [Test]
+        public void ToSaveFile_BuildingWithoutADefinition_ThrowsArgumentException()
+        {
+            ColonySnapshot snapshot = CreateSnapshotWithBuildings(
+                plainBuilding: null, _definitions.SteelRecipe, _definitions.SteelRecipe);
+
+            Assert.Throws<ArgumentException>(() => _converter.ToSaveFile(snapshot));
+        }
+
+        [Test]
         public void ToSaveFile_NullSnapshot_ThrowsArgumentNullException()
         {
             Assert.Throws<ArgumentNullException>(() => _converter.ToSaveFile(null));
         }
 
-        private static SaveFile CreateFile(long tickCount, SavedBuilding[] buildingArray, SavedPopulation population)
+        // A save file of an empty, living colony, apart from what the test passes in.
+        private static SaveFile CreateFile(long tickCount, params SavedBuilding[] buildingArray)
         {
             return new SaveFile(
                 SaveFile.CURRENT_FORMAT_VERSION,
                 tickCount,
                 new SavedResourceAmount[0],
                 buildingArray,
-                new SavedPower(isPowered: true, pendingEnergyPieces: 0),
-                population);
+                CreatePower(),
+                CreateLivingPopulation());
+        }
+
+        private static SavedPower CreatePower()
+        {
+            return new SavedPower(isPowered: true, pendingEnergyPieces: 0);
+        }
+
+        private static SavedPopulation CreateLivingPopulation()
+        {
+            return new SavedPopulation(colonistCount: 1, isLost: false);
+        }
+
+        private SaveFile CreateFileWithFactoryQueue(SavedProductionQueue queue)
+        {
+            SavedBuilding factory = new SavedBuilding(
+                _definitions.Factory.Id,
+                SaveTestSnapshots.FACTORY_CELL.Column,
+                SaveTestSnapshots.FACTORY_CELL.Row,
+                BuildingDefinition.MIN_LEVEL,
+                queue,
+                mining: null);
+            return CreateFile(tickCount: 0, factory);
+        }
+
+        private void AssertRefusedNaming(string expectedPart, SaveFile file)
+        {
+            SaveFileException exception = Assert.Throws<SaveFileException>(() => _converter.ToSnapshot(file));
+            Assert.That(exception.Message, Does.Contain(expectedPart));
         }
 
         private ColonySnapshot CreateSnapshotWithBuildings(

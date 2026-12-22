@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Colony.Core;
-using Colony.Population;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -32,22 +30,15 @@ namespace Colony.UI
         // What the buttons show now, so they are restyled only when it changes.
         private bool _isShownPaused;
         private bool _isShownLocked;
-        private int _shownSpeedIndex = GameSpeedControl.NO_SPEED_CHOSEN;
+        private int? _shownSpeedIndex;
 
         /// <summary>
-        /// Remembers what to control. The buttons are built in <see cref="Start"/>, once the
-        /// UI Document has built its layout.
+        /// Remembers what to show and what the buttons act on. The buttons are built in
+        /// <see cref="Start"/>, once the UI Document has built its layout.
         /// </summary>
-        /// <param name="speeds">The speeds to offer, slowest first; normally from the simulation settings.</param>
-        public void Initialize(SimulationClock clock, IReadOnlyList<double> speeds, PopulationSystem population)
+        public void Initialize(GameSpeedControl control)
         {
-            _control = new GameSpeedControl(clock, speeds, population);
-        }
-
-        /// <summary>Stops or starts time, as the pause button does. Used by the Space key.</summary>
-        public void TogglePause()
-        {
-            _control?.TogglePause();
+            _control = control ?? throw new ArgumentNullException(nameof(control));
         }
 
         private void Start()
@@ -58,7 +49,11 @@ namespace Colony.UI
                 return;
             }
 
-            _row = _document != null ? _document.rootVisualElement.Q<VisualElement>(ROW_ELEMENT_NAME) : null;
+            if (_document != null)
+            {
+                _row = _document.rootVisualElement.Q<VisualElement>(ROW_ELEMENT_NAME);
+            }
+
             if (_row == null)
             {
                 Debug.LogError(
@@ -74,7 +69,9 @@ namespace Colony.UI
             {
                 // A copy for the click handler; the handlers are made once, here.
                 int speedIndex = i;
-                _speedButtonList.Add(AddButton(HudText.FormatSpeed(speedList[i]), () => _control.ChooseSpeed(speedIndex)));
+                Button speedButton = AddButton(
+                    HudText.FormatSpeed(speedList[i]), () => _control.ChooseSpeed(speedIndex));
+                _speedButtonList.Add(speedButton);
             }
 
             ShowState(_control.IsPaused, _control.IsLocked, _control.ChosenSpeedIndex);
@@ -91,7 +88,7 @@ namespace Colony.UI
             // colony is lost and after a quick load. The buttons change only when the state does.
             bool isPaused = _control.IsPaused;
             bool isLocked = _control.IsLocked;
-            int speedIndex = _control.ChosenSpeedIndex;
+            int? speedIndex = _control.ChosenSpeedIndex;
             if (isPaused != _isShownPaused || isLocked != _isShownLocked || speedIndex != _shownSpeedIndex)
             {
                 ShowState(isPaused, isLocked, speedIndex);
@@ -108,7 +105,7 @@ namespace Colony.UI
             return button;
         }
 
-        private void ShowState(bool isPaused, bool isLocked, int speedIndex)
+        private void ShowState(bool isPaused, bool isLocked, int? speedIndex)
         {
             _isShownPaused = isPaused;
             _isShownLocked = isLocked;

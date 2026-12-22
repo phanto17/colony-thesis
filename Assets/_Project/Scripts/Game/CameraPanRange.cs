@@ -1,3 +1,5 @@
+using System;
+using Colony.Data;
 using UnityEngine;
 
 namespace Colony.Game
@@ -10,6 +12,8 @@ namespace Colony.Game
     /// </summary>
     public readonly struct CameraPanRange
     {
+        private const float HALF = 0.5f;
+
         private readonly Vector2 _fullLimitMetres;
         private readonly Vector2 _limitAtMaxDistanceMetres;
         private readonly float _fullPanMaxDistanceMetres;
@@ -32,12 +36,48 @@ namespace Colony.Game
             float maxDistanceMetres,
             float panLimitAtMaxDistanceMetres)
         {
+            // Written so that not-a-number fails too: every comparison with NaN is false.
+            bool areLimitsValid = fullLimitMetres.x >= 0f && fullLimitMetres.y >= 0f && panLimitAtMaxDistanceMetres >= 0f;
+            if (!areLimitsValid)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(fullLimitMetres),
+                    fullLimitMetres,
+                    $"A pan limit cannot be negative; the limit at the farthest zoom is {panLimitAtMaxDistanceMetres} m.");
+            }
+
+            bool areDistancesValid = fullPanMaxDistanceMetres >= 0f && fullPanMaxDistanceMetres <= maxDistanceMetres;
+            if (!areDistancesValid)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(fullPanMaxDistanceMetres),
+                    fullPanMaxDistanceMetres,
+                    $"The full reach must end at a distance from 0 to the farthest zoom ({maxDistanceMetres} m).");
+            }
+
             _fullLimitMetres = fullLimitMetres;
             _limitAtMaxDistanceMetres = new Vector2(
                 Mathf.Min(fullLimitMetres.x, panLimitAtMaxDistanceMetres),
                 Mathf.Min(fullLimitMetres.y, panLimitAtMaxDistanceMetres));
             _fullPanMaxDistanceMetres = fullPanMaxDistanceMetres;
             _maxDistanceMetres = maxDistanceMetres;
+        }
+
+        /// <summary>
+        /// The reach of a close camera on a grid of this size: half the grid along X and Z,
+        /// so the looked-at point can go to the grid's edge and no further.
+        /// </summary>
+        public static Vector2 GetFullLimitMetres(BuildGridSettings gridSettings)
+        {
+            if (gridSettings == null)
+            {
+                throw new ArgumentNullException(nameof(gridSettings));
+            }
+
+            float halfCellSizeMetres = gridSettings.CellSizeMetres * HALF;
+            return new Vector2(
+                gridSettings.ColumnCount * halfCellSizeMetres,
+                gridSettings.RowCount * halfCellSizeMetres);
         }
 
         /// <returns>

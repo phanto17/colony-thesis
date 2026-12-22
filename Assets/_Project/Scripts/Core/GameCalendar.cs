@@ -63,7 +63,8 @@ namespace Colony.Core
 
         /// <summary>
         /// Sets the calendar to a saved tick count without announcing days: the days in a
-        /// save file have already happened.
+        /// save file have already happened. Refuses a tick count so large that its day could
+        /// not be counted, which only a damaged save file can hold.
         /// </summary>
         internal void Restore(long tickCount)
         {
@@ -73,6 +74,14 @@ namespace Colony.Core
                     nameof(tickCount),
                     tickCount,
                     "The tick count cannot be negative.");
+            }
+
+            if (tickCount / TicksPerDay > int.MaxValue)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(tickCount),
+                    tickCount,
+                    $"The tick count is past day {int.MaxValue}, the last day the calendar can count.");
             }
 
             _tickCount = tickCount;

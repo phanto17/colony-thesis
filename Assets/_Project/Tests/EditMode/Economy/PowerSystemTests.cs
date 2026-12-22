@@ -4,7 +4,6 @@ using Colony.Core;
 using Colony.Data;
 using Colony.Economy;
 using NUnit.Framework;
-using Object = UnityEngine.Object;
 
 namespace Colony.Tests.Economy
 {
@@ -27,7 +26,7 @@ namespace Colony.Tests.Economy
         private const int RESTART_ENERGY_AMOUNT = 20;
         private const long PIECES_PER_ENERGY_UNIT = 1000;
 
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
         private readonly List<PowerStateChanged> _powerMessageList = new List<PowerStateChanged>();
 
         private ResourceDefinition _energy;
@@ -38,7 +37,7 @@ namespace Colony.Tests.Economy
         [SetUp]
         public void CreateColony()
         {
-            _energy = Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
+            _energy = _tracker.Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
             _simulation = new Simulation(TICK_SECONDS, DAY_LENGTH_SECONDS);
             _simulation.EventBus.Subscribe<PowerStateChanged>(_powerMessageList.Add);
             _storage = new GlobalStorage(new[] { _energy }, CreateStorageSettings(), _simulation.EventBus);
@@ -49,16 +48,9 @@ namespace Colony.Tests.Economy
         [TearDown]
         public void DestroyCreatedObjects()
         {
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
+            _tracker.DestroyAll();
             _powerMessageList.Clear();
         }
-
-        // Surplus
 
         [Test]
         public void Tick_SteadySurplusForOneSecond_StoresTheRate()
@@ -89,8 +81,6 @@ namespace Colony.Tests.Economy
 
             Assert.That(StoredEnergy, Is.EqualTo(ENERGY_CAPACITY));
         }
-
-        // Deficit
 
         [Test]
         public void Tick_UseForHalfASecond_TakesNothingYet()
@@ -125,8 +115,6 @@ namespace Colony.Tests.Economy
             Assert.That(StoredEnergy, Is.EqualTo(10));
             Assert.That(_power.IsPowered, Is.True);
         }
-
-        // Solar
 
         [Test]
         public void Tick_AtNight_SolarStoresNothing()
@@ -190,8 +178,6 @@ namespace Colony.Tests.Economy
             Assert.That(StoredEnergy, Is.EqualTo(10));
         }
 
-        // Wind
-
         [Test]
         public void ProductionPerSecond_TurbineAtHalfWind_IsHalfItsRate()
         {
@@ -216,15 +202,13 @@ namespace Colony.Tests.Economy
         [Test]
         public void Tick_TurbineWithNoWind_StoresNothing()
         {
-            ReplacePowerSystem(CreateEnergySettings(windStrengthPercent: 0));
+            ReplaceSimulationAndPowerSystem(CreateEnergySettings(windStrengthPercent: 0));
             AddBuilding(production: 3, source: EnergySource.Wind);
 
             _simulation.Step(10 * TICKS_PER_SECOND);
 
             Assert.That(StoredEnergy, Is.Zero);
         }
-
-        // Running out and coming back
 
         [Test]
         public void Tick_NightWithNoWind_DrainsStorageAndKeepsPowerWhileItLasts()
@@ -320,8 +304,6 @@ namespace Colony.Tests.Economy
             Assert.That(_powerMessageList[1].IsPowered, Is.True);
         }
 
-        // Totals
-
         [Test]
         public void AddBuilding_UseAndProduction_AddsToTheTotals()
         {
@@ -354,36 +336,94 @@ namespace Colony.Tests.Economy
         }
 
         [Test]
-        public void AddBuildingAndRemoveBuilding_Null_Throw()
+        public void ProductionPerSecond_TimeRestoredFromNightToDaylight_CountsSolarBeforeTheNextTick()
+        {
+            const int SOLAR_PRODUCTION_PER_SECOND = 2;
+            AddBuilding(production: SOLAR_PRODUCTION_PER_SECOND, source: EnergySource.Solar);
+            _simulation.Step(1);
+
+            _simulation.Restore(SUNRISE_TICK);
+
+            Assert.That(_power.ProductionPerSecond, Is.EqualTo((float)SOLAR_PRODUCTION_PER_SECOND));
+        }
+
+        [Test]
+        public void ProductionPerSecond_TimeRestoredFromDaylightToNight_CountsNoSolarBeforeTheNextTick()
+        {
+            AddBuilding(production: 2, source: EnergySource.Solar);
+            RunTick(SUNRISE_TICK);
+
+            _simulation.Restore(SUNSET_TICK);
+
+            Assert.That(_power.ProductionPerSecond, Is.Zero);
+        }
+
+        [Test]
+        public void AddBuilding_Null_Throws()
         {
             Assert.Throws<ArgumentNullException>(() => _power.AddBuilding(null));
+        }
+
+        [Test]
+        public void RemoveBuilding_Null_Throws()
+        {
             Assert.Throws<ArgumentNullException>(() => _power.RemoveBuilding(null));
         }
 
-        // Construction
+        [Test]
+        public void AddBuilding_WithAnUnknownEnergySource_Throws()
+        {
+            const EnergySource UNKNOWN_ENERGY_SOURCE = (EnergySource)99;
+            BuildingDefinition building = CreateBuilding(use: 0, production: 1, UNKNOWN_ENERGY_SOURCE);
+
+            Assert.Throws<ArgumentException>(() => _power.AddBuilding(building));
+        }
 
         [Test]
         public void Constructor_TenTicksPerSecond_SplitsAUnitIntoAThousandPieces()
         {
             Assert.That(_power.PiecesPerEnergyUnit, Is.EqualTo(PIECES_PER_ENERGY_UNIT));
+        }
+
+        [Test]
+        public void Constructor_NewColony_HasPower()
+        {
             Assert.That(_power.IsPowered, Is.True);
         }
 
         [Test]
-        public void Constructor_NullArguments_Throw()
+        public void Constructor_WithoutStorage_Throws()
         {
-            EnergySettings settings = CreateEnergySettings();
-            EventBus eventBus = _simulation.EventBus;
+            Assert.Throws<ArgumentNullException>(
+                () => new PowerSystem(
+                    null, CreateEnergySettings(), _simulation.EventBus, _simulation.Calendar, TICK_SECONDS));
+        }
 
-            Assert.Throws<ArgumentNullException>(() => new PowerSystem(null, settings, eventBus, TICK_SECONDS));
-            Assert.Throws<ArgumentNullException>(() => new PowerSystem(_storage, null, eventBus, TICK_SECONDS));
-            Assert.Throws<ArgumentNullException>(() => new PowerSystem(_storage, settings, null, TICK_SECONDS));
+        [Test]
+        public void Constructor_WithoutSettings_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(
+                () => new PowerSystem(_storage, null, _simulation.EventBus, _simulation.Calendar, TICK_SECONDS));
+        }
+
+        [Test]
+        public void Constructor_WithoutAnEventBus_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(
+                () => new PowerSystem(_storage, CreateEnergySettings(), null, _simulation.Calendar, TICK_SECONDS));
+        }
+
+        [Test]
+        public void Constructor_WithoutACalendar_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(
+                () => new PowerSystem(_storage, CreateEnergySettings(), _simulation.EventBus, null, TICK_SECONDS));
         }
 
         [Test]
         public void Constructor_SettingsWithoutEnergyResource_Throws()
         {
-            EnergySettings settings = Track(EnergySettings.CreateForTests(
+            EnergySettings settings = _tracker.Track(EnergySettings.CreateForTests(
                 null, SUNRISE_HOUR, SUNSET_HOUR, WIND_STRENGTH_PERCENT, RESTART_ENERGY_AMOUNT));
 
             Assert.Throws<ArgumentException>(() => CreatePowerSystem(settings));
@@ -392,8 +432,8 @@ namespace Colony.Tests.Economy
         [Test]
         public void Constructor_EnergyResourceNotInStorage_Throws()
         {
-            ResourceDefinition otherEnergy = Track(ResourceDefinition.CreateForTests("other", ResourceCategory.Energy));
-            EnergySettings settings = Track(EnergySettings.CreateForTests(
+            ResourceDefinition otherEnergy = _tracker.Track(ResourceDefinition.CreateForTests("other", ResourceCategory.Energy));
+            EnergySettings settings = _tracker.Track(EnergySettings.CreateForTests(
                 otherEnergy, SUNRISE_HOUR, SUNSET_HOUR, WIND_STRENGTH_PERCENT, RESTART_ENERGY_AMOUNT));
 
             Assert.Throws<ArgumentException>(() => CreatePowerSystem(settings));
@@ -408,32 +448,42 @@ namespace Colony.Tests.Economy
         public void Constructor_SecondNotAWholeNumberOfTicks_Throws(double tickSeconds)
         {
             Assert.Throws<ArgumentOutOfRangeException>(
-                () => new PowerSystem(_storage, CreateEnergySettings(), _simulation.EventBus, tickSeconds));
+                () => new PowerSystem(
+                    _storage, CreateEnergySettings(), _simulation.EventBus, _simulation.Calendar, tickSeconds));
         }
 
         [Test]
         public void Constructor_QuarterSecondTicks_SplitsAUnitIntoFourHundredPieces()
         {
-            PowerSystem power = new PowerSystem(_storage, CreateEnergySettings(), _simulation.EventBus, 0.25);
+            const double QUARTER_SECOND_TICK_SECONDS = 0.25;
+            const long PIECES_PER_UNIT_AT_FOUR_TICKS_PER_SECOND = 400;
 
-            Assert.That(power.PiecesPerEnergyUnit, Is.EqualTo(400));
+            PowerSystem power = new PowerSystem(
+                _storage,
+                CreateEnergySettings(),
+                _simulation.EventBus,
+                _simulation.Calendar,
+                QUARTER_SECOND_TICK_SECONDS);
+
+            Assert.That(power.PiecesPerEnergyUnit, Is.EqualTo(PIECES_PER_UNIT_AT_FOUR_TICKS_PER_SECOND));
         }
-
-        // Saving
 
         [Test]
         public void CaptureState_ThenRestoreIntoNewSystem_KeepsTheRemainder()
         {
+            // One unit per second is a tenth of a unit, 100 pieces, per tick.
+            const int TICKS_BEFORE_THE_SAVE = 3;
+            const long PIECES_AFTER_THREE_TICKS = 300;
             AddBuilding(production: 1);
-            _simulation.Step(3);
+            _simulation.Step(TICKS_BEFORE_THE_SAVE);
             PowerSystemState state = _power.CaptureState();
-            PowerSystem restoredPower = ReplacePowerSystem(CreateEnergySettings());
+            PowerSystem restoredPower = ReplaceSimulationAndPowerSystem(CreateEnergySettings());
             AddBuilding(production: 1);
 
             restoredPower.Restore(state);
-            _simulation.Step(TICKS_PER_SECOND - 3);
+            _simulation.Step(TICKS_PER_SECOND - TICKS_BEFORE_THE_SAVE);
 
-            Assert.That(state.PendingEnergyPieces, Is.EqualTo(300));
+            Assert.That(state.PendingEnergyPieces, Is.EqualTo(PIECES_AFTER_THREE_TICKS));
             Assert.That(StoredEnergy, Is.EqualTo(1));
         }
 
@@ -480,8 +530,6 @@ namespace Colony.Tests.Economy
             Assert.Throws<ArgumentNullException>(() => _power.Restore(null));
         }
 
-        // Helpers
-
         private int StoredEnergy => _storage.GetAmount(_energy);
 
         // With no energy stored, a colony using 3/s and producing 1/s owes its first whole unit
@@ -499,7 +547,10 @@ namespace Colony.Tests.Economy
             _simulation.Step(1);
         }
 
-        private BuildingDefinition AddBuilding(int use = 0, int production = 0, EnergySource source = EnergySource.Steady)
+        private BuildingDefinition AddBuilding(
+            int use = 0,
+            int production = 0,
+            EnergySource source = EnergySource.Steady)
         {
             BuildingDefinition building = CreateBuilding(use, production, source);
             _power.AddBuilding(building);
@@ -508,14 +559,14 @@ namespace Colony.Tests.Economy
 
         private BuildingDefinition CreateBuilding(int use, int production, EnergySource source)
         {
-            BuildingDefinition building = Track(BuildingDefinition.CreateForTests("building", 1, 1));
-            building.SetCrewAndEnergyForTests(crewRequired: 0, energyUsePerSecond: use, energyProductionPerSecond: production);
+            BuildingDefinition building = _tracker.Track(BuildingDefinition.CreateForTests("building", 1, 1));
+            building.SetEnergyForTests(energyUsePerSecond: use, energyProductionPerSecond: production);
             building.SetEnergySourceForTests(source);
             return building;
         }
 
-        // A new simulation with a power system made from the settings, on the same storage.
-        private PowerSystem ReplacePowerSystem(EnergySettings settings)
+        // On the same storage, so what the first power system stored is still there.
+        private PowerSystem ReplaceSimulationAndPowerSystem(EnergySettings settings)
         {
             _simulation = new Simulation(TICK_SECONDS, DAY_LENGTH_SECONDS);
             _power = CreatePowerSystem(settings);
@@ -525,12 +576,12 @@ namespace Colony.Tests.Economy
 
         private PowerSystem CreatePowerSystem(EnergySettings settings)
         {
-            return new PowerSystem(_storage, settings, _simulation.EventBus, TICK_SECONDS);
+            return new PowerSystem(_storage, settings, _simulation.EventBus, _simulation.Calendar, TICK_SECONDS);
         }
 
         private EnergySettings CreateEnergySettings(int windStrengthPercent = WIND_STRENGTH_PERCENT)
         {
-            return Track(EnergySettings.CreateForTests(
+            return _tracker.Track(EnergySettings.CreateForTests(
                 _energy,
                 SUNRISE_HOUR,
                 SUNSET_HOUR,
@@ -540,13 +591,7 @@ namespace Colony.Tests.Economy
 
         private StorageSettings CreateStorageSettings()
         {
-            return Track(StorageSettings.CreateForTests(new[] { new ResourceAmount(_energy, ENERGY_CAPACITY) }));
-        }
-
-        private T Track<T>(T createdObject) where T : Object
-        {
-            _createdObjectList.Add(createdObject);
-            return createdObject;
+            return _tracker.Track(StorageSettings.CreateForTests(new[] { new ResourceAmount(_energy, ENERGY_CAPACITY) }));
         }
     }
 }

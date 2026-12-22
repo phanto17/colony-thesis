@@ -28,6 +28,7 @@ namespace Colony.Data
         public const int MIN_RESTART_ENERGY_AMOUNT = 1;
 
         private const string LABEL = "Energy settings";
+        private const string ENERGY_ROLE = "energy";
         private const float DEFAULT_SUNRISE_HOUR = 6f;
         private const float DEFAULT_SUNSET_HOUR = 18f;
 
@@ -72,12 +73,12 @@ namespace Colony.Data
         /// the settings are valid. Changes nothing.
         /// </summary>
         public IReadOnlyList<string> Validate(
-            IReadOnlyList<ResourceDefinition> knownResources,
+            IReadOnlyList<ResourceDefinition> knownResourceList,
             StorageSettings storageSettings)
         {
-            if (knownResources == null)
+            if (knownResourceList == null)
             {
-                throw new ArgumentNullException(nameof(knownResources));
+                throw new ArgumentNullException(nameof(knownResourceList));
             }
 
             if (storageSettings == null)
@@ -86,7 +87,13 @@ namespace Colony.Data
             }
 
             List<string> problemList = new List<string>();
-            ReportEnergyResource(knownResources, problemList);
+            RoleResourceCheck.ReportProblems(
+                $"{LABEL} '{name}'",
+                ENERGY_ROLE,
+                _energyResource,
+                ResourceCategory.Energy,
+                knownResourceList,
+                problemList);
             ReportDaylight(problemList);
             ReportWindStrength(problemList);
             ReportRestartEnergyAmount(storageSettings, problemList);
@@ -108,28 +115,6 @@ namespace Colony.Data
             settings._windStrengthPercent = windStrengthPercent;
             settings._restartEnergyAmount = restartEnergyAmount;
             return settings;
-        }
-
-        private void ReportEnergyResource(IReadOnlyList<ResourceDefinition> knownResources, List<string> problemList)
-        {
-            if (_energyResource == null)
-            {
-                problemList.Add($"{LABEL} '{name}': no energy resource is set.");
-                return;
-            }
-
-            if (!IsKnown(_energyResource, knownResources))
-            {
-                problemList.Add(
-                    $"{LABEL} '{name}': the energy resource '{_energyResource.name}' is not in the game database.");
-            }
-
-            if (_energyResource.Category != ResourceCategory.Energy)
-            {
-                problemList.Add(
-                    $"{LABEL} '{name}': the energy resource '{_energyResource.name}' has the category " +
-                    $"{_energyResource.Category}; it must be {ResourceCategory.Energy}.");
-            }
         }
 
         private void ReportDaylight(List<string> problemList)
@@ -178,19 +163,6 @@ namespace Colony.Data
                     $"{LABEL} '{name}': the restart energy amount is {_restartEnergyAmount}, more than the " +
                     $"energy capacity of {energyCapacity}, so stored energy could never bring power back.");
             }
-        }
-
-        private static bool IsKnown(ResourceDefinition resource, IReadOnlyList<ResourceDefinition> knownResources)
-        {
-            for (int i = 0; i < knownResources.Count; i++)
-            {
-                if (knownResources[i] == resource)
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
     }
 }

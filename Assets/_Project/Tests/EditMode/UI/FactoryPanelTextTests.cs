@@ -7,18 +7,21 @@ using NUnit.Framework;
 
 namespace Colony.Tests.UI
 {
+    /// <summary>
+    /// Checks the wording of the factory panel: title, recipes, slots, orders and the warning line.
+    /// </summary>
     public sealed class FactoryPanelTextTests
     {
-        private readonly DataTestObjects _objects = new DataTestObjects();
+        private readonly DataTestObjects _testObjects = new DataTestObjects();
 
         [TearDown]
         public void DestroyCreatedObjects()
         {
-            _objects.DestroyAll();
+            _testObjects.DestroyAll();
         }
 
         [Test]
-        public void FormatTitle_ShowsNameAndLevel()
+        public void FormatTitle_NameAndLevel_ShowsBoth()
         {
             Assert.That(FactoryPanelText.FormatTitle("Factory", 1), Is.EqualTo("Factory · level 1"));
         }
@@ -34,10 +37,10 @@ namespace Colony.Tests.UI
         [Test]
         public void FormatRecipe_SeveralInputs_JoinsThemWithPlus()
         {
-            ResourceDefinition iron = _objects.CreateResource("Iron");
-            ResourceDefinition coal = _objects.CreateResource("Coal");
-            ResourceDefinition steel = _objects.CreateResource("Steel");
-            RecipeDefinition recipe = _objects.CreateRecipe(
+            ResourceDefinition iron = _testObjects.CreateResource("Iron");
+            ResourceDefinition coal = _testObjects.CreateResource("Coal");
+            ResourceDefinition steel = _testObjects.CreateResource("Steel");
+            RecipeDefinition recipe = _testObjects.CreateRecipe(
                 "steel",
                 new[] { new ResourceAmount(iron, 2), new ResourceAmount(coal, 1) },
                 new[] { new ResourceAmount(steel, 1) },
@@ -72,14 +75,46 @@ namespace Colony.Tests.UI
         [TestCase(40, 100, 40)]
         [TestCase(2, 3, 66)]
         [TestCase(100, 100, 100)]
-        [TestCase(0, 0, 0)]
-        public void GetPercentDone_RoundsDown(int ticksDone, int ticksNeeded, int expectedPercent)
+        public void GetPercentDone_PartOfTheTicksDone_RoundsDown(int ticksDone, int ticksNeeded, int expectedPercent)
         {
             Assert.That(FactoryPanelText.GetPercentDone(ticksDone, ticksNeeded), Is.EqualTo(expectedPercent));
         }
 
         [Test]
-        public void FormatOrder_ShowsRecipeAndItemsLeft()
+        public void GetPercentDone_IdleSlotWithNoTicksNeeded_IsZero()
+        {
+            Assert.That(FactoryPanelText.GetPercentDone(ticksDone: 0, ticksNeeded: 0), Is.Zero);
+        }
+
+        [Test]
+        public void FormatSlot_UnknownStatus_Throws()
+        {
+            const ProductionSlotStatus UNKNOWN_STATUS = (ProductionSlotStatus)99;
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => FactoryPanelText.FormatSlot(UNKNOWN_STATUS, "Steel", 0));
+        }
+
+        [Test]
+        public void FormatSlot_WithoutARecipeName_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(
+                () => FactoryPanelText.FormatSlot(ProductionSlotStatus.Working, recipeName: null, percentDone: 0));
+        }
+
+        [Test]
+        public void FormatTitle_WithoutABuildingName_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => FactoryPanelText.FormatTitle(buildingName: null, level: 1));
+        }
+
+        [Test]
+        public void FormatOrder_WithoutARecipeName_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => FactoryPanelText.FormatOrder(recipeName: null, itemsLeftToStart: 1));
+        }
+
+        [Test]
+        public void FormatOrder_RecipeAndItemsLeft_ShowsBoth()
         {
             Assert.That(FactoryPanelText.FormatOrder("Steel", 3), Is.EqualTo("Steel × 3"));
         }
@@ -88,7 +123,7 @@ namespace Colony.Tests.UI
         [TestCase(true, false, FactoryPanelText.PAUSED_TEXT)]
         [TestCase(false, true, FactoryPanelText.WAITING_FOR_MATERIALS_TEXT)]
         [TestCase(false, false, "")]
-        public void FormatWarning_NoPowerComesBeforeMissingMaterials(
+        public void FormatWarning_PausedOrWaiting_ShowsNoPowerBeforeMissingMaterials(
             bool isPaused,
             bool isWaitingForMaterials,
             string expectedText)
@@ -98,9 +133,9 @@ namespace Colony.Tests.UI
 
         private RecipeDefinition CreateSteelRecipe(float durationSeconds)
         {
-            ResourceDefinition iron = _objects.CreateResource("Iron");
-            ResourceDefinition steel = _objects.CreateResource("Steel");
-            return _objects.CreateRecipe(
+            ResourceDefinition iron = _testObjects.CreateResource("Iron");
+            ResourceDefinition steel = _testObjects.CreateResource("Steel");
+            return _testObjects.CreateRecipe(
                 "steel",
                 new[] { new ResourceAmount(iron, 2) },
                 new[] { new ResourceAmount(steel, 1) },

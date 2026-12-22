@@ -22,6 +22,8 @@ namespace Colony.Data
         public const int MIN_LOST_AT_COLONIST_COUNT = 0;
 
         private const string LABEL = "Population settings";
+        private const string FOOD_ROLE = "food";
+        private const string WATER_ROLE = "water";
 
         [SerializeField] private ResourceDefinition _foodResource;
         [SerializeField] private ResourceDefinition _waterResource;
@@ -62,19 +64,22 @@ namespace Colony.Data
         /// problem found, one sentence each. An empty list means the settings are valid.
         /// Changes nothing.
         /// </summary>
-        public IReadOnlyList<string> Validate(IReadOnlyList<ResourceDefinition> knownResources)
+        public IReadOnlyList<string> Validate(IReadOnlyList<ResourceDefinition> knownResourceList)
         {
-            if (knownResources == null)
+            if (knownResourceList == null)
             {
-                throw new ArgumentNullException(nameof(knownResources));
+                throw new ArgumentNullException(nameof(knownResourceList));
             }
 
             List<string> problemList = new List<string>();
-            ReportUpkeepResource(_foodResource, "food", ResourceCategory.Food, knownResources, problemList);
-            ReportUpkeepResource(_waterResource, "water", ResourceCategory.Water, knownResources, problemList);
+            string ownerLabel = $"{LABEL} '{name}'";
+            RoleResourceCheck.ReportProblems(
+                ownerLabel, FOOD_ROLE, _foodResource, ResourceCategory.Food, knownResourceList, problemList);
+            RoleResourceCheck.ReportProblems(
+                ownerLabel, WATER_ROLE, _waterResource, ResourceCategory.Water, knownResourceList, problemList);
             ReportColonistCounts(problemList);
-            ReportUpkeepAmount(_foodPerColonistPerDay, "food", problemList);
-            ReportUpkeepAmount(_waterPerColonistPerDay, "water", problemList);
+            ReportUpkeepAmount(_foodPerColonistPerDay, FOOD_ROLE, problemList);
+            ReportUpkeepAmount(_waterPerColonistPerDay, WATER_ROLE, problemList);
             return problemList;
         }
 
@@ -95,32 +100,6 @@ namespace Colony.Data
             settings._waterPerColonistPerDay = waterPerColonistPerDay;
             settings._lostAtColonistCount = lostAtColonistCount;
             return settings;
-        }
-
-        private void ReportUpkeepResource(
-            ResourceDefinition resource,
-            string role,
-            ResourceCategory requiredCategory,
-            IReadOnlyList<ResourceDefinition> knownResources,
-            List<string> problemList)
-        {
-            if (resource == null)
-            {
-                problemList.Add($"{LABEL} '{name}': no {role} resource is set.");
-                return;
-            }
-
-            if (!IsKnown(resource, knownResources))
-            {
-                problemList.Add($"{LABEL} '{name}': the {role} resource '{resource.name}' is not in the game database.");
-            }
-
-            if (resource.Category != requiredCategory)
-            {
-                problemList.Add(
-                    $"{LABEL} '{name}': the {role} resource '{resource.name}' has the category " +
-                    $"{resource.Category}; it must be {requiredCategory}.");
-            }
         }
 
         private void ReportColonistCounts(List<string> problemList)
@@ -158,19 +137,6 @@ namespace Colony.Data
                     $"{LABEL} '{name}': {role} per colonist per day is {amountPerColonistPerDay}; it must be at " +
                     $"least {MIN_UPKEEP_PER_COLONIST}.");
             }
-        }
-
-        private static bool IsKnown(ResourceDefinition resource, IReadOnlyList<ResourceDefinition> knownResources)
-        {
-            for (int i = 0; i < knownResources.Count; i++)
-            {
-                if (knownResources[i] == resource)
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
     }
 }

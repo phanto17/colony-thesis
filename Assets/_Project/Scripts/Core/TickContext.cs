@@ -6,7 +6,7 @@ namespace Colony.Core
     /// </summary>
     public readonly struct TickContext
     {
-        public TickContext(long tickNumber, float deltaSeconds, int dayIndex, double dayProgress)
+        internal TickContext(long tickNumber, float deltaSeconds, int dayIndex, double dayProgress)
         {
             TickNumber = tickNumber;
             DeltaSeconds = deltaSeconds;

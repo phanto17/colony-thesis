@@ -37,13 +37,13 @@ Przykład ze złożem: jedno ze złóż żelaza zajmuje komórki od (36, 26) do 
 
 | Klasa | Zadanie |
 | --- | --- |
-| `BuildGridSettings` (dane) | Rozmiar komórki, liczba kolumn i wierszy, wysokość poziomu zabudowy. |
+| `BuildGridSettings` (dane) | Rozmiar komórki, liczba kolumn i wierszy, wysokość poziomu zabudowy. `Validate()` zgłasza rozmiar komórki, który nie jest większy od 0, siatkę bez komórek i wysokość niebędącą liczbą, więc `GameBootstrap` wypisuje je razem z pozostałymi problemami w danych. |
 | `BuildingDefinition` (dane) | Jeden typ budynku: identyfikator, nazwa, obrys w komórkach, koszt budowy i pozostałe dane budynku (zob. 06). Lista budynków do wyboru pochodzi z bazy danych gry (`GameDatabase`). |
 | `MapLayout` (dane) | Ręcznie ułożony układ mapy: prostokąty przeszkód i złóż (zob. 06). |
 | `GridCell` | Adres jednej komórki: kolumna i wiersz. |
 | `GridArea` | Prostokąt komórek: obrys budynku w konkretnym miejscu. `FromRect` zamienia prostokąt z danych na taki obszar. |
 | `GroundMap` | Grunt pod siatką: dla każdej komórki przeszkoda, złoże albo nic. Odpowiada, czy obszar ma przeszkodę i czy cały leży na danym rodzaju złoża. |
-| `GroundPoint` | Pozycja na poziomie zabudowy w metrach (tylko X i Z). |
+| `GroundPoint` | Pozycja na poziomie zabudowy w metrach (tylko `XMetres` i `ZMetres`). Odrzuca odległość, która nie jest liczbą. |
 | `BuildGridGeometry` | Przelicza metry na komórki (przyciąganie do siatki, komórka pod punktem) i komórki z powrotem na metry. |
 | `BuildGrid` | Stoi na gruncie (`GroundMap`) i pamięta, który budynek zajmuje każdą komórkę; odpowiada: dozwolone / poza siatką / przeszkoda / zajęte; zajmuje i zwalnia komórki budynku. |
 | `PlacementResult` | Odpowiedź na pytanie „czy budynek może tu stanąć?”: dozwolone, poza siatką, przeszkoda, zajęte, nie na wymaganym złożu, brak surowców. |
@@ -72,11 +72,11 @@ Wszystkie te klasy, poza trzema klasami danych, to zwykły C# bez żadnego zwią
 | `PrototypeControls` | Klawisze i przyciski myszy używane w prototypie, odczytywane przez Input System z Unity. `TurnDirection` mówi, czy teraz jest trzymany Q, czyli kamera w lewo (-1), E, czyli kamera w prawo (1), czy żaden z nich albo oba naraz (0). |
 | `BuildSite` | Poziom zabudowy w scenie: wskaźnik na ekranie → obrys albo jedna komórka oraz komórki → pozycja w świecie. |
 | `BuildingPlacementController` | Pamięta wybrany budynek (z klawisza albo z paska). W każdej klatce: pomija świat, gdy wskaźnik jest nad paskiem albo panelem fabryki, usuwa budynek po kliknięciu prawym przyciskiem, otwiera panel po kliknięciu lewym w fabrykę, znajduje komórki pod wskaźnikiem, pokazuje podgląd, stawia budynek po kliknięciu lewym. |
-| `BuildingPlaceholder` | Pudełko zastępujące model: budynku (o rozmiarze obrysu i wysokości 8 m) albo złoża (o podanej wysokości). Rysuje je materiał, który podaje widok tworzący pudełko; wszystkie trzy widoki mają w scenie podpięty ten sam materiał `PlaceholderBox`. Kolor każdego pudełka nadaje kod. |
+| `PlaceholderBox` | Pudełko zastępujące model: budynku (o rozmiarze obrysu i wysokości 8 m) albo złoża (o podanej wysokości). Rysuje je materiał, który podaje widok tworzący pudełko; wszystkie trzy widoki mają w scenie podpięty ten sam materiał `PlaceholderBox`. Kolor każdego pudełka nadaje kod. |
 | `GroundFeaturesView` | Rysuje raz, przy starcie, złoża z układu mapy jako bloki zastępcze. |
 | `PlacedBuildingsView` | Nasłuchuje `OnBuildingPlaced` i `OnBuildingRemoved`: tworzy pudełko dla każdego postawionego budynku i niszczy pudełko usuniętego. |
 | `IsometricCameraRig` | Ustawia kąt kamery wirtualnej Cinemachine, przesuwa punkt skupienia, zmienia odległość kamery (przybliżanie) i obraca kamerę. Pamięta dwa kąty obrotu: obecny i docelowy. Trzymany Q albo E przesuwa docelowy o 90° na sekundę, a obecny co klatkę zbliża się do docelowego jak na sprężynie (`Mathf.SmoothDamp`), z prędkością, którą klasa też pamięta. Co klatkę pyta też `CameraPanRange` o zasięg przesuwania dla obecnej odległości i trzyma punkt skupienia w tym zasięgu. |
-| `CameraPanRange` | Zasięg przesuwania kamery: mówi, jak daleko od środka mapy może leżeć punkt skupienia przy danej odległości kamery. Do odległości pełnego zasięgu (160 m) oddaje całą siatkę, przy najdalszym oddaleniu (240 m) zasięg, który ma tam zostać (80 m), a pomiędzy zmniejsza zasięg równomiernie. To zwykła struktura z jedną funkcją (`GetLimitMetres`), bez dostępu do sceny, więc ma własne testy. Wszystkie trzy liczby są zapisane w scenie, na obiekcie `Isometric Camera`. |
+| `CameraPanRange` | Zasięg przesuwania kamery: mówi, jak daleko od środka mapy może leżeć punkt skupienia przy danej odległości kamery. Do odległości pełnego zasięgu (160 m) oddaje całą siatkę, przy najdalszym oddaleniu (240 m) zasięg, który ma tam zostać (80 m), a pomiędzy zmniejsza zasięg równomiernie. To zwykła struktura bez dostępu do sceny, więc ma własne testy. `GetLimitMetres` odpowiada dla jednej odległości kamery; `GetFullLimitMetres` podaje zasięg bliskiej kamery, czyli połowę siatki wzdłuż każdej osi, i jest jedynym miejscem, które go oblicza. Wszystkie trzy liczby są zapisane w scenie, na obiekcie `Isometric Camera`. |
 | `BuildingPickerView` (w `Colony.UI`) | Pasek przycisków wyboru budynku: zgłasza kliknięcia, podświetla wybrany budynek, odpowiada, czy wskaźnik jest nad paskiem (zob. 08). |
 | `FactoryPanelView` (w `Colony.UI`) | Panel fabryki: kolejka produkcji jednej fabryki, przyciski przepisów i zleceń; odpowiada, czy wskaźnik jest nad panelem (zob. 08 i 10). |
 
@@ -120,39 +120,42 @@ Dlaczego rozmiar komórki i poziom zabudowy są w zasobie z danymi, a nie w kodz
 
 ## Gdzie to jest w projekcie
 
-- `Assets/_Project/Scripts/Building/`: `GridCell`, `GridArea`, `GroundPoint`, `GroundMap`, `PlacementResult`, `BuildGrid`, `BuildGridGeometry`, `PlacedBuilding`, `BuildingRegistry`, `BuildingRegistryState`, `PlacedBuildingState`.
+- `Assets/_Project/Scripts/Building/`: `GridCell`, `GridArea`, `GroundPoint`, `GroundMap`, `PlacementResult`, `BuildGrid`, `BuildGridGeometry`, `GridSizeCheck`, `PlacedBuilding`, `BuildingRegistry`, `BuildingRegistryState`, `PlacedBuildingState`.
 - `Assets/_Project/Scripts/Data/`: `BuildGridSettings`, `BuildingDefinition`, `MapLayout`, `DepositPlacement`.
 - `Assets/_Project/Data/BuildGridSettings.asset`: wartości siatki.
 - `Assets/_Project/Data/MapLayout.asset`: przeszkody i złoża na mapie.
 - `Assets/_Project/Data/Buildings/`: jeden zasób na każdy typ budynku.
 - `Assets/_Project/Tests/EditMode/Building/`: testy.
-- `Assets/_Project/Scripts/Game/`: `GameBootstrap`, `PrototypeControls`, `BuildSite`, `BuildingPlacementController`, `BuildingPlaceholder`, `PlacedBuildingsView`, `GroundFeaturesView`, `IsometricCameraRig`, `CameraPanRange`.
+- `Assets/_Project/Scripts/Game/`: `GameBootstrap`, `PrototypeControls`, `BuildSite`, `BuildingPlacementController`, `PlaceholderBox`, `PlacedBuildingsView`, `GroundFeaturesView`, `IsometricCameraRig`, `CameraPanRange`.
 - `Assets/_Project/Tests/EditMode/Game/CameraPanRangeTests.cs` i `Assets/_Project/Tests/EditMode/Project/CameraViewTests.cs`: testy granic widoku kamery.
 - `Assets/_Project/Art/Materials/PlaceholderBox.mat`: materiał wszystkich pudełek (shader Lit z URP, kolor biały).
-- `Assets/_Project/Tests/EditMode/Game/BuildingPlaceholderTests.cs` i test `PlaceholderBoxView_MainScene_HasLitBoxMaterial` w `Assets/_Project/Tests/EditMode/Project/ProjectSetupTests.cs`: testy materiału pudełek.
+- `Assets/_Project/Tests/EditMode/Game/PlaceholderBoxTests.cs` i test `PlaceholderBoxView_MainScene_HasLitBoxMaterial` w `Assets/_Project/Tests/EditMode/Project/ProjectSetupTests.cs`: testy materiału pudełek.
 - `Assets/_Project/Scripts/UI/BuildingPickerView.cs` oraz `Assets/_Project/UI/`: pasek wyboru budynku (zob. 08).
 - `Assets/_Project/Scenes/Main.unity`: scena główna (zob. 04) (kamera `Main Camera` z `CinemachineBrain`, kamera wirtualna `Isometric Camera`, punkt `Camera Focus`, światło, mapa Marsa `MARS_MAP_TILES` (zob. 13), obiekty `Game Bootstrap`, `Building Placement`, `Placed Buildings`, `Ground Features`, `Game UI`, `Factory Panel`).
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), 175 w folderze `Building`:
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 203 w folderze `Building`:
 
-- `BuildGridGeometryTests`: przyciąganie dla obrysów nieparzystych i parzystych, wskaźnik dokładnie na granicy komórek, wskaźnik poza siatką oraz to, że przyciągnięty środek nigdy nie leży dalej niż pół komórki od wskaźnika; komórka pod punktem, także na granicy komórek i poza siatką.
+- `BuildGridGeometryTests`: przyciąganie dla obrysów nieparzystych i parzystych, wskaźnik dokładnie na granicy komórek, wskaźnik poza siatką oraz to, że przyciągnięty środek nigdy nie leży dalej niż pół komórki od wskaźnika; komórka pod punktem, także na granicy komórek i poza siatką; obrys bez komórek jest odrzucany.
 - `BuildGridTests`: obrys dotykający krawędzi siatki jest dozwolony, a wysunięty o jedną komórkę dalej jest odrzucany; nachodzenie na jedną zajętą komórkę jest odrzucane; stanie tuż obok budynku jest dozwolone; obrys nachodzący na jedną komórkę przeszkody dostaje odpowiedź „przeszkoda”, a stanie tuż obok niej jest dozwolone; obrys poza siatką i zarazem na przeszkodzie dostaje „poza siatką”; zwolnienie budynku zwalnia dokładnie jego komórki, a próba zwolnienia budynku, który tam nie stoi, jest błędem; wyszukanie budynku w komórce zajętej, wolnej i poza siatką.
 - `BuildingRegistryTests`: rejestr nie powstanie bez bilansu energii ani bez systemu produkcji; postawienie dodaje budynek, wywołuje zdarzenie jeden raz i pobiera koszt dokładnie raz; przy koszcie równym zawartości magazynu budynek staje, a magazyn jest pusty; gdy brakuje jednej sztuki, budynek nie staje i nic się nie zmienia; drugi budynek na tych samych komórkach jest odrzucany i nie pobiera kosztu; miejsce zajęte i zarazem za drogie daje odpowiedź „zajęte”; budynek da się znaleźć po każdej jego komórce; usunięcie zwalnia komórki, wywołuje zdarzenie jeden raz i niczego nie oddaje; usunięcie tego samego budynku drugi raz albo budynku z innego rejestru jest błędem; skopiowany stan odtworzony w nowym rejestrze daje te same budynki bez pobierania kosztu; stan z nachodzącymi budynkami, z budynkiem poza siatką albo z pustym wpisem jest odrzucany i niczego nie zmienia; postawienie, usunięcie i wczytanie silosu zmienia pojemność magazynu o jego premię (szczegóły w 07); postawienie, usunięcie i wczytanie budynku zmienia sumy bilansu energii, a odrzucone postawienie ich nie zmienia (szczegóły w 09).
 - `BuildingRegistryProductionTests`: postawiona fabryka ma poziom 1 i pustą kolejkę z jednym miejscem, która działa w systemie produkcji, a silos nie ma kolejki; usunięcie fabryki zatrzymuje jej kolejkę; zapis i wczytanie oddają poziom i kolejkę, a stara kolejka zastąpionej fabryki przestaje działać; fabryka wczytana na poziomie 2 ma dwa miejsca; wczytanie poziomu, którego budynek nie ma, fabryki bez kolejki, kolejki przy budynku, który niczego nie produkuje, albo zepsutej kolejki jest odrzucane i niczego nie zmienia; `PlacedBuilding` odrzuca fabrykę bez kolejki, kolejkę ze złą liczbą miejsc i poziom powyżej maksymalnego.
-- `GroundMapTests`: przeszkody i złoża zajmują dokładnie swoje komórki; przeszkoda albo złoże poza siatką lub na komórkach, na których już coś leży, są odrzucane; obszar cały na złożu, wystający o jedną komórkę, na innym rodzaju złoża i na dwóch stykających się złożach tego samego rodzaju; grunt zbudowany z układu mapy.
+- `GroundMapTests`: przeszkody i złoża zajmują dokładnie swoje komórki; przeszkoda albo złoże poza siatką lub na komórkach, na których już coś leży, są odrzucane; obszar cały na złożu, wystający o jedną komórkę, na innym rodzaju złoża i na dwóch stykających się złożach tego samego rodzaju; grunt zbudowany z układu mapy; pytanie, czy komórka poza siatką jest przeszkodą, jest błędem.
 - `BuildingRegistryGroundTests`: wiertnica cała na swoim złożu staje i płaci raz; wiertnica w połowie na złożu, na innym rodzaju złoża i na zwykłym gruncie jest odrzucana i nic nie płaci; wiertnica na złożu zajętym przez inny budynek dostaje „zajęte”; wiertnica poza złożem przy braku surowców dostaje najpierw „nie na wymaganym złożu”; zwykły budynek może stać na złożu; budynek na przeszkodzie jest odrzucany i nic nie płaci; wczytanie wiertnicy poza złożem albo budynku na przeszkodzie jest odrzucane i niczego nie zmienia.
 - `GridAreaTests`: obrys o rozmiarze zerowym lub ujemnym jest odrzucany; `FromRect` odczytuje kolumnę, wiersz, szerokość i wysokość.
+- `GroundPointTests`: punkt przechowuje swoje dwie odległości; odległość niebędąca liczbą albo nieskończona jest odrzucana.
+- `BuildingRegistryStateTests`: stanu do zapisu gry nie da się utworzyć bez listy, a stan trzyma własną kopię przekazanej listy.
+- `BuildGridSettingsTests` (folder `Data`, 12 testów): poprawne liczby i najmniejsza siatka nie dają problemów; rozmiar komórki 0, ujemny, nieskończony albo niebędący liczbą, bok bez komórek i poziom zabudowy niebędący liczbą dają po jednym problemie; poziom zabudowy poniżej zera jest poprawny.
 
-Granice widoku kamery mają 12 testów w dwóch innych folderach:
+Granice widoku kamery mają 21 testów w dwóch innych folderach:
 
-- `CameraPanRangeTests` (folder `Game`, 11 testów): cały zasięg przesuwania aż do odległości pełnego zasięgu; przy najdalszym oddaleniu i za nim zasięg, który ma tam zostać (także zero, jeśli tak ustawiono); pomiędzy nimi zasięg maleje równomiernie, osobno wzdłuż osi X i Z; zasięg przy najdalszym oddaleniu nie może być większy niż pełny; gdy obie odległości są równe, cały zasięg obowiązuje aż do najdalszego oddalenia.
+- `CameraPanRangeTests` (folder `Game`, 20 testów): cały zasięg przesuwania aż do odległości pełnego zasięgu; przy najdalszym oddaleniu i za nim zasięg, który ma tam zostać (także zero, jeśli tak ustawiono); pomiędzy nimi zasięg maleje równomiernie, osobno wzdłuż osi X i Z; zasięg przy najdalszym oddaleniu nie może być większy niż pełny; gdy obie odległości są równe, cały zasięg obowiązuje aż do najdalszego oddalenia; zasięg bliskiej kamery to połowa siatki wzdłuż każdej osi; ujemny zasięg oraz odległość pełnego zasięgu ujemna albo większa niż najdalsze oddalenie są odrzucane.
 - `CameraViewTests` (folder `Project`, 1 test): bierze liczby kamery zapisane w scenie głównej, rozmiar siatki i wysokości terenu (obraz wysokości, który powstał dla mgły przy gruncie, zob. 13). Ustawia kamerę co 10 m odległości, w środku, na bokach i w narożnikach dozwolonego obszaru, z 24 stron, i z 63 punktów kadru prowadzi promienie, aż trafią w teren. Test nie przechodzi, jeśli choć jeden promień wyleci poza mapę, nie trafiając w grunt. Sprawdziliśmy, że test wykrywa błąd: z dawną wartością 600 m nie przechodzi.
 
 Materiał pudełek mają 4 testy:
 
-- `BuildingPlaceholderTests` (folder `Game`, 1 test): pudełka bez materiału nie da się utworzyć. Brak materiału daje błąd od razu, zamiast różowego pudełka dopiero w zbudowanej grze.
+- `PlaceholderBoxTests` (folder `Game`, 1 test): pudełka bez materiału nie da się utworzyć. Brak materiału daje błąd od razu, zamiast różowego pudełka dopiero w zbudowanej grze.
 - `PlaceholderBoxView_MainScene_HasLitBoxMaterial` (folder `Project`, 3 przypadki): w zapisanej scenie głównej każdy z trzech widoków, które tworzą pudełka (`BuildingPlacementController`, `PlacedBuildingsView`, `GroundFeaturesView`), ma materiał z shaderem Lit z URP. Sprawdziliśmy, że test wykrywa błąd: zanim materiał został podpięty w scenie, nie przechodził.
 
 Reszta części działającej w scenie (wskaźnik, podgląd, usuwanie, pasek, ruch kamery, przeszkody i złoża) nie ma testów automatycznych; sprawdza się ją ręcznie:

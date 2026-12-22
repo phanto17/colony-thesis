@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -20,6 +21,14 @@ namespace Colony.Game
         private const string TURN_LEFT_BINDING = "<Keyboard>/q";
         private const string TURN_RIGHT_BINDING = "<Keyboard>/e";
         private const string PAUSE_BINDING = "<Keyboard>/space";
+        private const string PAN_UP_KEY_BINDING = "<Keyboard>/w";
+        private const string PAN_DOWN_KEY_BINDING = "<Keyboard>/s";
+        private const string PAN_LEFT_KEY_BINDING = "<Keyboard>/a";
+        private const string PAN_RIGHT_KEY_BINDING = "<Keyboard>/d";
+        private const string PAN_UP_ARROW_BINDING = "<Keyboard>/upArrow";
+        private const string PAN_DOWN_ARROW_BINDING = "<Keyboard>/downArrow";
+        private const string PAN_LEFT_ARROW_BINDING = "<Keyboard>/leftArrow";
+        private const string PAN_RIGHT_ARROW_BINDING = "<Keyboard>/rightArrow";
         private const string TWO_AXIS_COMPOSITE = "2DVector";
         private const string COMPOSITE_UP = "Up";
         private const string COMPOSITE_DOWN = "Down";
@@ -50,6 +59,10 @@ namespace Colony.Game
         private readonly InputAction _turnRightAction;
         private readonly InputAction _pauseAction;
         private readonly InputAction[] _pickBuildingActionArray;
+
+        // Every action above, so switching them on and letting them go is one loop each and a
+        // new action cannot be forgotten in one of the two.
+        private readonly InputAction[] _allActionArray;
 
         public PrototypeControls()
         {
@@ -91,6 +104,7 @@ namespace Colony.Game
                 InputActionType.Button,
                 PAUSE_BINDING);
             _pickBuildingActionArray = CreatePickBuildingActions();
+            _allActionArray = CollectAllActions();
         }
 
         /// <summary>Pointer position on the screen in pixels, origin at the bottom left.</summary>
@@ -149,37 +163,17 @@ namespace Colony.Game
 
         public void Enable()
         {
-            _pointerPositionAction.Enable();
-            _placeAction.Enable();
-            _removeAction.Enable();
-            _zoomAction.Enable();
-            _panAction.Enable();
-            _quickSaveAction.Enable();
-            _quickLoadAction.Enable();
-            _turnLeftAction.Enable();
-            _turnRightAction.Enable();
-            _pauseAction.Enable();
-            for (int i = 0; i < _pickBuildingActionArray.Length; i++)
+            for (int i = 0; i < _allActionArray.Length; i++)
             {
-                _pickBuildingActionArray[i].Enable();
+                _allActionArray[i].Enable();
             }
         }
 
         public void Dispose()
         {
-            _pointerPositionAction.Dispose();
-            _placeAction.Dispose();
-            _removeAction.Dispose();
-            _zoomAction.Dispose();
-            _panAction.Dispose();
-            _quickSaveAction.Dispose();
-            _quickLoadAction.Dispose();
-            _turnLeftAction.Dispose();
-            _turnRightAction.Dispose();
-            _pauseAction.Dispose();
-            for (int i = 0; i < _pickBuildingActionArray.Length; i++)
+            for (int i = 0; i < _allActionArray.Length; i++)
             {
-                _pickBuildingActionArray[i].Dispose();
+                _allActionArray[i].Dispose();
             }
         }
 
@@ -187,15 +181,15 @@ namespace Colony.Game
         {
             InputAction panAction = new InputAction(nameof(Pan), InputActionType.Value);
             panAction.AddCompositeBinding(TWO_AXIS_COMPOSITE)
-                .With(COMPOSITE_UP, "<Keyboard>/w")
-                .With(COMPOSITE_DOWN, "<Keyboard>/s")
-                .With(COMPOSITE_LEFT, "<Keyboard>/a")
-                .With(COMPOSITE_RIGHT, "<Keyboard>/d");
+                .With(COMPOSITE_UP, PAN_UP_KEY_BINDING)
+                .With(COMPOSITE_DOWN, PAN_DOWN_KEY_BINDING)
+                .With(COMPOSITE_LEFT, PAN_LEFT_KEY_BINDING)
+                .With(COMPOSITE_RIGHT, PAN_RIGHT_KEY_BINDING);
             panAction.AddCompositeBinding(TWO_AXIS_COMPOSITE)
-                .With(COMPOSITE_UP, "<Keyboard>/upArrow")
-                .With(COMPOSITE_DOWN, "<Keyboard>/downArrow")
-                .With(COMPOSITE_LEFT, "<Keyboard>/leftArrow")
-                .With(COMPOSITE_RIGHT, "<Keyboard>/rightArrow");
+                .With(COMPOSITE_UP, PAN_UP_ARROW_BINDING)
+                .With(COMPOSITE_DOWN, PAN_DOWN_ARROW_BINDING)
+                .With(COMPOSITE_LEFT, PAN_LEFT_ARROW_BINDING)
+                .With(COMPOSITE_RIGHT, PAN_RIGHT_ARROW_BINDING);
             return panAction;
         }
 
@@ -211,6 +205,25 @@ namespace Colony.Game
             }
 
             return pickBuildingActionArray;
+        }
+
+        private InputAction[] CollectAllActions()
+        {
+            List<InputAction> actionList = new List<InputAction>
+            {
+                _pointerPositionAction,
+                _placeAction,
+                _removeAction,
+                _zoomAction,
+                _panAction,
+                _quickSaveAction,
+                _quickLoadAction,
+                _turnLeftAction,
+                _turnRightAction,
+                _pauseAction,
+            };
+            actionList.AddRange(_pickBuildingActionArray);
+            return actionList.ToArray();
         }
     }
 }

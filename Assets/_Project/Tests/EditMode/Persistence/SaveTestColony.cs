@@ -15,25 +15,26 @@ namespace Colony.Tests.Persistence
     internal sealed class SaveTestColony
     {
         public const int TICKS_PER_DAY = 240;
-        public const int GRID_SIZE_CELLS = 10;
+        private const int GRID_SIZE_CELLS = 10;
 
         public static readonly GridCell IRON_DEPOSIT_CELL = new GridCell(3, 0);
 
         private const int IRON_DEPOSIT_SIZE_CELLS = 2;
 
-        private const double TICK_SECONDS = 0.1;
-        private const double DAY_LENGTH_SECONDS = 24.0;
+        private const double TICK_SECONDS = SaveTestDefinitions.TICK_SECONDS;
+        private const double DAY_LENGTH_SECONDS = TICKS_PER_DAY * TICK_SECONDS;
 
         public SaveTestColony(SaveTestDefinitions definitions)
         {
             Simulation = new Simulation(TICK_SECONDS, DAY_LENGTH_SECONDS);
             Storage = new GlobalStorage(definitions.Database.Resources, definitions.StorageSettings, Simulation.EventBus);
-            Power = new PowerSystem(Storage, definitions.EnergySettings, Simulation.EventBus, TICK_SECONDS);
-            Mining = new MiningSystem(Storage, Power, TICK_SECONDS);
-            Production = new ProductionSystem(Storage, Power, TICK_SECONDS);
+            Power = new PowerSystem(
+                Storage, definitions.EnergySettings, Simulation.EventBus, Simulation.Calendar, TICK_SECONDS);
+            MiningSystem mining = new MiningSystem(Storage, Power, TICK_SECONDS);
+            ProductionSystem production = new ProductionSystem(Storage, Power, TICK_SECONDS);
             Simulation.AddSystem(Power);
-            Simulation.AddSystem(Mining);
-            Simulation.AddSystem(Production);
+            Simulation.AddSystem(mining);
+            Simulation.AddSystem(production);
             Population = new PopulationSystem(
                 Simulation.Calendar,
                 Storage,
@@ -43,7 +44,7 @@ namespace Colony.Tests.Persistence
             ground.AddDeposit(
                 new GridArea(IRON_DEPOSIT_CELL, IRON_DEPOSIT_SIZE_CELLS, IRON_DEPOSIT_SIZE_CELLS),
                 definitions.IronDeposit);
-            Registry = new BuildingRegistry(new BuildGrid(ground), Storage, Power, Production, Mining);
+            Registry = new BuildingRegistry(new BuildGrid(ground), Storage, Power, production, mining);
             Saver = new ColonySaver(Simulation, Registry, Storage, Power, Population);
         }
 
@@ -52,10 +53,6 @@ namespace Colony.Tests.Persistence
         public GlobalStorage Storage { get; }
 
         public PowerSystem Power { get; }
-
-        public MiningSystem Mining { get; }
-
-        public ProductionSystem Production { get; }
 
         public PopulationSystem Population { get; }
 

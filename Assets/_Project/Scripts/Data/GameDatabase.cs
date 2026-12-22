@@ -41,10 +41,10 @@ namespace Colony.Data
             List<string> problemList = new List<string>();
             HashSet<ResourceDefinition> knownResourceSet = new HashSet<ResourceDefinition>(_resourceArray);
             HashSet<DepositDefinition> knownDepositSet = new HashSet<DepositDefinition>(_depositArray);
-            ValidateResources(problemList);
-            ValidateDeposits(knownResourceSet, problemList);
-            ValidateRecipes(knownResourceSet, problemList);
-            ValidateBuildings(knownResourceSet, knownDepositSet, problemList);
+            ReportResources(problemList);
+            ReportDeposits(knownResourceSet, problemList);
+            ReportRecipes(knownResourceSet, problemList);
+            ReportBuildings(knownResourceSet, knownDepositSet, problemList);
             return problemList;
         }
 
@@ -62,7 +62,7 @@ namespace Colony.Data
             return database;
         }
 
-        private static void ValidateIdentity(
+        private static void ReportIdentity(
             string label,
             string assetName,
             string id,
@@ -85,7 +85,7 @@ namespace Colony.Data
             }
         }
 
-        private static void ValidateDepositResource(
+        private static void ReportDepositResource(
             DepositDefinition deposit,
             HashSet<ResourceDefinition> knownResourceSet,
             List<string> problemList)
@@ -102,7 +102,7 @@ namespace Colony.Data
             }
         }
 
-        private static void ValidateDepositExtraction(DepositDefinition deposit, List<string> problemList)
+        private static void ReportDepositExtraction(DepositDefinition deposit, List<string> problemList)
         {
             if (deposit.AmountPerCycle < DepositDefinition.MIN_AMOUNT_PER_CYCLE)
             {
@@ -120,7 +120,7 @@ namespace Colony.Data
             }
         }
 
-        private static void ValidateRecipeContent(
+        private static void ReportRecipeContent(
             RecipeDefinition recipe,
             HashSet<ResourceDefinition> knownResourceSet,
             List<string> problemList)
@@ -160,7 +160,7 @@ namespace Colony.Data
             return $"{label} list: entry {index + 1} is empty.";
         }
 
-        private void ValidateResources(List<string> problemList)
+        private void ReportResources(List<string> problemList)
         {
             HashSet<string> seenIdSet = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < _resourceArray.Length; i++)
@@ -172,12 +172,12 @@ namespace Colony.Data
                     continue;
                 }
 
-                ValidateIdentity(
+                ReportIdentity(
                     RESOURCE_LABEL, resource.name, resource.Id, resource.DisplayName, seenIdSet, problemList);
             }
         }
 
-        private void ValidateDeposits(HashSet<ResourceDefinition> knownResourceSet, List<string> problemList)
+        private void ReportDeposits(HashSet<ResourceDefinition> knownResourceSet, List<string> problemList)
         {
             HashSet<string> seenIdSet = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < _depositArray.Length; i++)
@@ -189,14 +189,14 @@ namespace Colony.Data
                     continue;
                 }
 
-                ValidateIdentity(
+                ReportIdentity(
                     DEPOSIT_LABEL, deposit.name, deposit.Id, deposit.DisplayName, seenIdSet, problemList);
-                ValidateDepositResource(deposit, knownResourceSet, problemList);
-                ValidateDepositExtraction(deposit, problemList);
+                ReportDepositResource(deposit, knownResourceSet, problemList);
+                ReportDepositExtraction(deposit, problemList);
             }
         }
 
-        private void ValidateRecipes(HashSet<ResourceDefinition> knownResourceSet, List<string> problemList)
+        private void ReportRecipes(HashSet<ResourceDefinition> knownResourceSet, List<string> problemList)
         {
             HashSet<string> seenIdSet = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < _recipeArray.Length; i++)
@@ -208,13 +208,13 @@ namespace Colony.Data
                     continue;
                 }
 
-                ValidateIdentity(
+                ReportIdentity(
                     RECIPE_LABEL, recipe.name, recipe.Id, recipe.DisplayName, seenIdSet, problemList);
-                ValidateRecipeContent(recipe, knownResourceSet, problemList);
+                ReportRecipeContent(recipe, knownResourceSet, problemList);
             }
         }
 
-        private void ValidateBuildings(
+        private void ReportBuildings(
             HashSet<ResourceDefinition> knownResourceSet,
             HashSet<DepositDefinition> knownDepositSet,
             List<string> problemList)
@@ -229,7 +229,7 @@ namespace Colony.Data
                     continue;
                 }
 
-                ValidateIdentity(
+                ReportIdentity(
                     BUILDING_LABEL, building.name, building.Id, building.DisplayName, seenIdSet, problemList);
                 BuildingDefinitionCheck.ReportProblems(
                     $"{BUILDING_LABEL} '{building.name}'",

@@ -32,8 +32,6 @@ namespace Colony.UI
         private const string COLONY_LOST_LABEL_NAME = "colony-lost-label";
         private const string MESSAGE_LABEL_NAME = "message-label";
 
-        private const int NOTHING_SHOWN_YET = -1;
-        private const float NO_PRODUCTION_SHOWN_YET = -1f;
         private const float MESSAGE_SHOWN_SECONDS = 4f;
 
         [SerializeField] private UIDocument _document;
@@ -61,28 +59,32 @@ namespace Colony.UI
         private Label _colonistsLabel;
         private Label _colonyLostLabel;
         private Label _messageLabel;
+        private bool _isLayoutFound;
         private float? _messageHideTime;
-        private int _shownDayIndex = NOTHING_SHOWN_YET;
-        private int _shownMinuteOfDay = NOTHING_SHOWN_YET;
-        private float _shownProductionPerSecond = NO_PRODUCTION_SHOWN_YET;
-        private int _shownUsePerSecond = NOTHING_SHOWN_YET;
+
+        // What the labels show now, so their text is rebuilt only when it would change. Null
+        // until the first text is shown.
+        private int? _shownDayIndex;
+        private int? _shownMinuteOfDay;
+        private float? _shownProductionPerSecond;
+        private int? _shownUsePerSecond;
 
         /// <summary>
         /// Remembers what to show. The labels are found in <see cref="Start"/>, once the
         /// UI Document has built its layout.
         /// </summary>
-        /// <param name="resources">Resources to list, in this order; normally the game database's list.</param>
+        /// <param name="resourceList">Resources to list, in this order; normally the game database's list.</param>
         public void Initialize(
             GameCalendar calendar,
             GlobalStorage storage,
-            IReadOnlyList<ResourceDefinition> resources,
+            IReadOnlyList<ResourceDefinition> resourceList,
             PowerSystem power,
             PopulationSystem population,
             EventBus eventBus)
         {
             _calendar = calendar ?? throw new ArgumentNullException(nameof(calendar));
             _storage = storage ?? throw new ArgumentNullException(nameof(storage));
-            _resourceList = resources ?? throw new ArgumentNullException(nameof(resources));
+            _resourceList = resourceList ?? throw new ArgumentNullException(nameof(resourceList));
             _power = power ?? throw new ArgumentNullException(nameof(power));
             _population = population ?? throw new ArgumentNullException(nameof(population));
             _eventBus = eventBus ?? throw new ArgumentNullException(nameof(eventBus));
@@ -99,7 +101,7 @@ namespace Colony.UI
                 throw new ArgumentNullException(nameof(message));
             }
 
-            if (_messageLabel == null)
+            if (!_isLayoutFound)
             {
                 return;
             }
@@ -118,15 +120,7 @@ namespace Colony.UI
         /// <param name="screenPosition">Pointer position in pixels, origin at the bottom left.</param>
         public bool IsPointerOverPanel(Vector2 screenPosition)
         {
-            if (_panel == null || _panel.panel == null)
-            {
-                return false;
-            }
-
-            // The panel counts pixels from the top of the screen, the Input System from the bottom.
-            Vector2 topLeftScreenPosition = new Vector2(screenPosition.x, Screen.height - screenPosition.y);
-            Vector2 panelPosition = RuntimePanelUtils.ScreenToPanel(_panel.panel, topLeftScreenPosition);
-            return _panel.worldBound.Contains(panelPosition);
+            return PanelPointer.IsOver(_panel, screenPosition);
         }
 
         private void Start()
@@ -143,10 +137,12 @@ namespace Colony.UI
                     $"{nameof(HudView)}: assign a UI Document whose layout has the elements " +
                     $"'{PANEL_ELEMENT_NAME}', '{DAY_LABEL_NAME}', '{TIME_LABEL_NAME}', '{RESOURCE_LIST_NAME}', " +
                     $"'{POWER_LABEL_NAME}', '{NO_POWER_LABEL_NAME}', '{COLONISTS_LABEL_NAME}', " +
-                    $"'{COLONY_LOST_LABEL_NAME}' and '{MESSAGE_LABEL_NAME}'.",
+                    $"'{COLONY_LOST_LABEL_NAME}' and '{MESSAGE_LABEL_NAME}'. The HUD stays empty until then.",
                     this);
                 return;
             }
+
+            _isLayoutFound = true;
 
             for (int i = 0; i < _resourceList.Count; i++)
             {
@@ -170,37 +166,18 @@ namespace Colony.UI
 
         private void Update()
         {
-            if (_dayLabel == null)
+            // False when Start stopped early; a HUD with a label missing shows nothing at all
+            // instead of failing on that label every frame.
+            if (!_isLayoutFound)
             {
                 return;
             }
 
-            // Read every frame, but the text is rebuilt only when it would change, so most
+            // Read every frame, but each text is rebuilt only when it would change, so most
             // frames allocate nothing.
-            int dayIndex = _calendar.DayIndex;
-            if (dayIndex != _shownDayIndex)
-            {
-                _shownDayIndex = dayIndex;
-                _dayLabel.text = HudText.FormatDay(dayIndex);
-            }
-
-            int minuteOfDay = HudText.GetMinuteOfDay(_calendar.DayProgress);
-            if (minuteOfDay != _shownMinuteOfDay)
-            {
-                _shownMinuteOfDay = minuteOfDay;
-                _timeLabel.text = HudText.FormatTimeOfDay(minuteOfDay);
-            }
-
-            // Production changes at sunrise and sunset, which have no event of their own.
-            float productionPerSecond = _power.ProductionPerSecond;
-            int usePerSecond = _power.UsePerSecond;
-            if (productionPerSecond != _shownProductionPerSecond || usePerSecond != _shownUsePerSecond)
-            {
-                _shownProductionPerSecond = productionPerSecond;
-                _shownUsePerSecond = usePerSecond;
-                _powerLabel.text = HudText.FormatPowerBalance(productionPerSecond, usePerSecond);
-            }
-
+            RefreshDay();
+            RefreshTimeOfDay();
+            RefreshPowerBalance();
             HideMessageWhenTimeIsUp();
         }
 
@@ -229,6 +206,39 @@ namespace Colony.UI
             if (_colonyLostHandler != null)
             {
                 _eventBus.Unsubscribe(_colonyLostHandler);
+            }
+        }
+
+        private void RefreshDay()
+        {
+            int dayIndex = _calendar.DayIndex;
+            if (dayIndex != _shownDayIndex)
+            {
+                _shownDayIndex = dayIndex;
+                _dayLabel.text = HudText.FormatDay(dayIndex);
+            }
+        }
+
+        private void RefreshTimeOfDay()
+        {
+            int minuteOfDay = HudText.GetMinuteOfDay(_calendar.DayProgress);
+            if (minuteOfDay != _shownMinuteOfDay)
+            {
+                _shownMinuteOfDay = minuteOfDay;
+                _timeLabel.text = HudText.FormatTimeOfDay(minuteOfDay);
+            }
+        }
+
+        // Production changes at sunrise and sunset, which have no event of their own.
+        private void RefreshPowerBalance()
+        {
+            float productionPerSecond = _power.ProductionPerSecond;
+            int usePerSecond = _power.UsePerSecond;
+            if (productionPerSecond != _shownProductionPerSecond || usePerSecond != _shownUsePerSecond)
+            {
+                _shownProductionPerSecond = productionPerSecond;
+                _shownUsePerSecond = usePerSecond;
+                _powerLabel.text = HudText.FormatPowerBalance(productionPerSecond, usePerSecond);
             }
         }
 

@@ -82,35 +82,64 @@ namespace Colony.Data
             return layout;
         }
 
-        // Reports a rectangle that is empty or reaches past the grid. Returns whether the
-        // rectangle is usable, so only usable ones are checked for overlaps.
-        private static bool CheckArea(
+        // Only usable rectangles are checked for overlaps: an empty one covers no cell, and one
+        // outside the grid already has its own problem.
+        private static bool IsUsableArea(RectInt area, BuildGridSettings gridSettings)
+        {
+            return HasCells(area) && IsInsideGrid(area, gridSettings);
+        }
+
+        private static void ReportUnusableArea(
             string label,
             RectInt area,
             BuildGridSettings gridSettings,
             List<string> problemList)
         {
-            if (area.width < MIN_AREA_SIDE_CELLS || area.height < MIN_AREA_SIDE_CELLS)
+            if (!HasCells(area))
             {
                 problemList.Add(
                     $"{label}: the rectangle is {area.width} × {area.height} cells; both sides " +
                     $"must be at least {MIN_AREA_SIDE_CELLS}.");
-                return false;
+                return;
             }
 
-            bool isInsideGrid = area.xMin >= 0
-                && area.yMin >= 0
-                && area.xMax <= gridSettings.ColumnCount
-                && area.yMax <= gridSettings.RowCount;
-            if (!isInsideGrid)
+            if (!IsInsideGrid(area, gridSettings))
             {
                 problemList.Add(
                     $"{label}: the rectangle {DescribeArea(area)} reaches outside the " +
                     $"{gridSettings.ColumnCount} × {gridSettings.RowCount} grid.");
-                return false;
+            }
+        }
+
+        private static bool HasCells(RectInt area)
+        {
+            return area.width >= MIN_AREA_SIDE_CELLS && area.height >= MIN_AREA_SIDE_CELLS;
+        }
+
+        private static bool IsInsideGrid(RectInt area, BuildGridSettings gridSettings)
+        {
+            return area.xMin >= 0
+                && area.yMin >= 0
+                && area.xMax <= gridSettings.ColumnCount
+                && area.yMax <= gridSettings.RowCount;
+        }
+
+        private static void ReportDeposit(
+            string label,
+            DepositDefinition deposit,
+            GameDatabase database,
+            List<string> problemList)
+        {
+            if (deposit == null)
+            {
+                problemList.Add($"{label}: no deposit is chosen.");
+                return;
             }
 
-            return true;
+            if (!DefinitionListCheck.Contains(database.Deposits, deposit))
+            {
+                problemList.Add($"{label}: the deposit '{deposit.name}' is not in the game database.");
+            }
         }
 
         // Every pair is compared once. The layout is checked once before the game starts, so
@@ -131,6 +160,22 @@ namespace Colony.Data
             }
         }
 
+        private static void AddUsableAreaOrReport(
+            string label,
+            RectInt area,
+            BuildGridSettings gridSettings,
+            List<LabelledArea> validAreaList,
+            List<string> problemList)
+        {
+            if (IsUsableArea(area, gridSettings))
+            {
+                validAreaList.Add(new LabelledArea(label, area));
+                return;
+            }
+
+            ReportUnusableArea(label, area, gridSettings, problemList);
+        }
+
         private static string DescribeArea(RectInt area)
         {
             return $"from column {area.xMin}, row {area.yMin}, {area.width} × {area.height} cells,";
@@ -145,10 +190,7 @@ namespace Colony.Data
             {
                 string label = $"{OBSTACLE_LABEL} {i + 1}";
                 RectInt area = _obstacleAreaArray[i];
-                if (CheckArea(label, area, gridSettings, problemList))
-                {
-                    validAreaList.Add(new LabelledArea(label, area));
-                }
+                AddUsableAreaOrReport(label, area, gridSettings, validAreaList, problemList);
             }
         }
 
@@ -162,43 +204,9 @@ namespace Colony.Data
             {
                 string label = $"{DEPOSIT_LABEL} {i + 1}";
                 DepositPlacement placement = _depositPlacementArray[i];
-                CheckDeposit(label, placement.Deposit, database, problemList);
-                if (CheckArea(label, placement.Cells, gridSettings, problemList))
-                {
-                    validAreaList.Add(new LabelledArea(label, placement.Cells));
-                }
+                ReportDeposit(label, placement.Deposit, database, problemList);
+                AddUsableAreaOrReport(label, placement.Cells, gridSettings, validAreaList, problemList);
             }
-        }
-
-        private static void CheckDeposit(
-            string label,
-            DepositDefinition deposit,
-            GameDatabase database,
-            List<string> problemList)
-        {
-            if (deposit == null)
-            {
-                problemList.Add($"{label}: no deposit is chosen.");
-                return;
-            }
-
-            if (!Contains(database.Deposits, deposit))
-            {
-                problemList.Add($"{label}: the deposit '{deposit.name}' is not in the game database.");
-            }
-        }
-
-        private static bool Contains(IReadOnlyList<DepositDefinition> depositList, DepositDefinition deposit)
-        {
-            for (int i = 0; i < depositList.Count; i++)
-            {
-                if (depositList[i] == deposit)
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         private readonly struct LabelledArea

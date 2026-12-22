@@ -146,7 +146,6 @@ namespace Colony.Tests.EditorTools
             return isObstacleByCell;
         }
 
-        // How many rectangles cover each cell.
         private static int[,] CountCoverByCell(List<RectInt> rectangleList, bool[,] isObstacleByCell)
         {
             int[,] coverCountByCell = new int[isObstacleByCell.GetLength(0), isObstacleByCell.GetLength(1)];

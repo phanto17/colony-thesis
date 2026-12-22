@@ -4,7 +4,11 @@ using NUnit.Framework;
 
 namespace Colony.Tests.Game
 {
-    public sealed class BuildingPlaceholderTests
+    /// <summary>
+    /// Checks that a placeholder box cannot be made without its material. Standing a box on a
+    /// footprint needs a running scene and is checked by hand (knowledge base document 05).
+    /// </summary>
+    public sealed class PlaceholderBoxTests
     {
         private const string BOX_NAME = "Test box";
 
@@ -14,7 +18,7 @@ namespace Colony.Tests.Game
         [Test]
         public void Create_NoMaterial_ThrowsArgumentNullException()
         {
-            Assert.Throws<ArgumentNullException>(() => BuildingPlaceholder.Create(BOX_NAME, parent: null, material: null));
+            Assert.Throws<ArgumentNullException>(() => PlaceholderBox.Create(BOX_NAME, parent: null, material: null));
         }
     }
 }

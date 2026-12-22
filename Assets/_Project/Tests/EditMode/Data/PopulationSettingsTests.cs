@@ -1,10 +1,13 @@
 using System.Collections.Generic;
 using Colony.Data;
 using NUnit.Framework;
-using Object = UnityEngine.Object;
 
 namespace Colony.Tests.Data
 {
+    /// <summary>
+    /// Checks every problem the validation of the population settings reports: the food and
+    /// water resources, the colonist counts and the daily upkeep amounts.
+    /// </summary>
     public sealed class PopulationSettingsTests
     {
         private const int STARTING_COLONISTS = 10;
@@ -12,7 +15,7 @@ namespace Colony.Tests.Data
         private const int WATER_PER_COLONIST = 1;
         private const int LOST_AT_COLONISTS = 0;
 
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
 
         private ResourceDefinition _food;
         private ResourceDefinition _water;
@@ -21,20 +24,15 @@ namespace Colony.Tests.Data
         [SetUp]
         public void CreateObjects()
         {
-            _food = Track(ResourceDefinition.CreateForTests("food", ResourceCategory.Food));
-            _water = Track(ResourceDefinition.CreateForTests("water", ResourceCategory.Water));
+            _food = _tracker.Track(ResourceDefinition.CreateForTests("food", ResourceCategory.Food));
+            _water = _tracker.Track(ResourceDefinition.CreateForTests("water", ResourceCategory.Water));
             _knownResourceArray = new[] { _food, _water };
         }
 
         [TearDown]
         public void DestroyCreatedObjects()
         {
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
+            _tracker.DestroyAll();
         }
 
         [Test]
@@ -162,7 +160,7 @@ namespace Colony.Tests.Data
         [Test]
         public void Validate_WithSeveralProblems_ReportsEachOnce()
         {
-            PopulationSettings settings = Track(PopulationSettings.CreateForTests(
+            PopulationSettings settings = _tracker.Track(PopulationSettings.CreateForTests(
                 foodResource: null,
                 waterResource: null,
                 startingColonistCount: 0,
@@ -184,7 +182,7 @@ namespace Colony.Tests.Data
             int waterPerColonist = WATER_PER_COLONIST,
             int lostAtColonists = LOST_AT_COLONISTS)
         {
-            return Track(PopulationSettings.CreateForTests(
+            return _tracker.Track(PopulationSettings.CreateForTests(
                 _food,
                 _water,
                 startingColonists,
@@ -197,19 +195,13 @@ namespace Colony.Tests.Data
             ResourceDefinition foodResource,
             ResourceDefinition waterResource)
         {
-            return Track(PopulationSettings.CreateForTests(
+            return _tracker.Track(PopulationSettings.CreateForTests(
                 foodResource,
                 waterResource,
                 STARTING_COLONISTS,
                 FOOD_PER_COLONIST,
                 WATER_PER_COLONIST,
                 LOST_AT_COLONISTS));
-        }
-
-        private T Track<T>(T createdObject) where T : Object
-        {
-            _createdObjectList.Add(createdObject);
-            return createdObject;
         }
     }
 }

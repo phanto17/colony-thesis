@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Colony.Data;
 using Colony.EditorTools;
 using Colony.Tests.Data;
@@ -8,15 +7,18 @@ using Object = UnityEngine.Object;
 
 namespace Colony.Tests.EditorTools
 {
+    /// <summary>
+    /// Checks that the settings of the obstacle command report every reference that is still
+    /// empty, so the command cannot start half configured.
+    /// </summary>
     public sealed class MapObstacleSettingsTests
     {
-        private const int GRID_COLUMNS = 4;
-        private const int GRID_ROWS = 4;
+        private const int COLUMN_COUNT = 4;
+        private const int ROW_COUNT = 4;
         private const int REQUIRED_REFERENCE_COUNT = 4;
-        private const string LIT_SHADER_NAME = "Universal Render Pipeline/Lit";
 
-        private readonly DataTestObjects _objects = new DataTestObjects();
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly DataTestObjects _testObjects = new DataTestObjects();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
 
         private GameObject _mapModel;
         private Material _ice;
@@ -27,31 +29,26 @@ namespace Colony.Tests.EditorTools
         [SetUp]
         public void CreateEverythingTheSettingsPointAt()
         {
-            _mapModel = Track(new GameObject("Test map model"));
-            _ice = Track(new Material(Shader.Find(LIT_SHADER_NAME)));
-            _gridSettings = _objects.CreateGridSettings(GRID_COLUMNS, GRID_ROWS);
-            _layout = _objects.CreateMapLayout(null, null);
-            _database = _objects.CreateDatabase(
-                new[] { _objects.CreateResource("iron") },
-                new[] { _objects.CreateBuilding("silo") });
+            _mapModel = _tracker.Track(new GameObject("Test map model"));
+            _ice = TestMaterials.CreateLit(_tracker);
+            _gridSettings = _testObjects.CreateGridSettings(COLUMN_COUNT, ROW_COUNT);
+            _layout = _testObjects.CreateMapLayout(null, null);
+            _database = _testObjects.CreateDatabase(
+                new[] { _testObjects.CreateResource("iron") },
+                new[] { _testObjects.CreateBuilding("silo") });
         }
 
         [TearDown]
         public void DestroyCreatedObjects()
         {
-            _objects.DestroyAll();
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
+            _testObjects.DestroyAll();
+            _tracker.DestroyAll();
         }
 
         [Test]
         public void Validate_EverythingChosen_ReturnsNoProblems()
         {
-            MapObstacleSettings settings = Track(MapObstacleSettings.CreateForTests(
+            MapObstacleSettings settings = _tracker.Track(MapObstacleSettings.CreateForTests(
                 _mapModel,
                 new[] { _ice },
                 _gridSettings,
@@ -64,7 +61,7 @@ namespace Colony.Tests.EditorTools
         [Test]
         public void Validate_NoAlwaysBlockingMaterials_ReturnsNoProblems()
         {
-            MapObstacleSettings settings = Track(MapObstacleSettings.CreateForTests(
+            MapObstacleSettings settings = _tracker.Track(MapObstacleSettings.CreateForTests(
                 _mapModel,
                 null,
                 _gridSettings,
@@ -77,7 +74,7 @@ namespace Colony.Tests.EditorTools
         [Test]
         public void Validate_NothingChosen_ReportsEveryRequiredReference()
         {
-            MapObstacleSettings settings = Track(MapObstacleSettings.CreateForTests(null, null, null, null, null));
+            MapObstacleSettings settings = _tracker.Track(MapObstacleSettings.CreateForTests(null, null, null, null, null));
 
             Assert.That(settings.Validate(), Has.Count.EqualTo(REQUIRED_REFERENCE_COUNT));
         }
@@ -85,7 +82,7 @@ namespace Colony.Tests.EditorTools
         [Test]
         public void Validate_EmptyMaterialSlot_ReportsIt()
         {
-            MapObstacleSettings settings = Track(MapObstacleSettings.CreateForTests(
+            MapObstacleSettings settings = _tracker.Track(MapObstacleSettings.CreateForTests(
                 _mapModel,
                 new Material[] { null },
                 _gridSettings,
@@ -93,13 +90,6 @@ namespace Colony.Tests.EditorTools
                 _database));
 
             Assert.That(settings.Validate(), Has.Count.EqualTo(1));
-        }
-
-        private TObject Track<TObject>(TObject createdObject)
-            where TObject : Object
-        {
-            _createdObjectList.Add(createdObject);
-            return createdObject;
         }
     }
 }

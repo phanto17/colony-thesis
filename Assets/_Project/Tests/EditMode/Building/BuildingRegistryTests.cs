@@ -5,26 +5,26 @@ using Colony.Core;
 using Colony.Data;
 using Colony.Economy;
 using NUnit.Framework;
-using Object = UnityEngine.Object;
 
 namespace Colony.Tests.Building
 {
+    /// <summary>
+    /// Checks the registry's core rules: placing with its cost, the placement check, finding and
+    /// removing buildings, the save state, the item capacity bonus and the power totals. Ground,
+    /// production and mining rules have their own test classes.
+    /// </summary>
     public sealed class BuildingRegistryTests
     {
-        private const int GRID_SIZE_CELLS = 10;
+        private const int GRID_SIZE_CELLS = BuildingTestColony.GRID_SIZE_CELLS;
         private const int IRON_CAPACITY = 500;
         private const int STARTING_IRON = 100;
         private const int BUILD_COST_IRON = 30;
         private const int SILO_BONUS = 200;
         private const int ENERGY_CAPACITY = 100;
-        private const float SUNRISE_HOUR = 6f;
-        private const float SUNSET_HOUR = 18f;
-        private const int NO_WIND_PERCENT = 0;
-        private const int RESTART_ENERGY_AMOUNT = 1;
         private const int GENERATOR_USE_PER_SECOND = 1;
         private const int GENERATOR_PRODUCTION_PER_SECOND = 4;
 
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
 
         private ResourceDefinition _iron;
         private ResourceDefinition _energy;
@@ -41,32 +41,26 @@ namespace Colony.Tests.Building
         [SetUp]
         public void CreateEmptyRegistry()
         {
-            _iron = Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
-            _energy = Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
+            _iron = _tracker.Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
+            _energy = _tracker.Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
             _twoByTwoBuilding = CreateBuilding("two-by-two", BUILD_COST_IRON);
             _silo = CreateBuilding("silo", BUILD_COST_IRON);
             _silo.SetItemCapacityBonusForTests(SILO_BONUS);
             _placedEventCount = 0;
             _removedEventCount = 0;
-            _storage = CreateStorage(STARTING_IRON);
-            _power = CreatePowerSystem(_storage);
-            _production = new ProductionSystem(_storage, _power, Simulation.DEFAULT_TICK_SECONDS);
-            _mining = new MiningSystem(_storage, _power, Simulation.DEFAULT_TICK_SECONDS);
-            _registry = CreateRegistry(_storage, _power);
+            BuildingTestColony colony = CreateColony(STARTING_IRON);
+            _storage = colony.Storage;
+            _power = colony.Power;
+            _production = colony.Production;
+            _mining = colony.Mining;
+            _registry = colony.Registry;
         }
 
         [TearDown]
         public void DestroyCreatedObjects()
         {
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
+            _tracker.DestroyAll();
         }
-
-        // Constructor
 
         [Test]
         public void Constructor_WithoutAGrid_Throws()
@@ -102,8 +96,6 @@ namespace Colony.Tests.Building
                 () => new BuildingRegistry(new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS), _storage, _power, _production, null));
         }
 
-        // TryPlace
-
         [Test]
         public void TryPlace_OnFreeCells_AddsTheBuildingWithItsFootprint()
         {
@@ -137,8 +129,9 @@ namespace Colony.Tests.Building
         [Test]
         public void TryPlace_CostingExactlyWhatIsStored_PlacesAndEmptiesStorage()
         {
-            GlobalStorage storage = CreateStorage(BUILD_COST_IRON);
-            BuildingRegistry registry = CreateRegistry(storage);
+            BuildingTestColony registryColony = CreateColony(BUILD_COST_IRON);
+            GlobalStorage storage = registryColony.Storage;
+            BuildingRegistry registry = registryColony.Registry;
 
             bool wasPlaced = registry.TryPlace(_twoByTwoBuilding, new GridCell(3, 4));
 
@@ -150,8 +143,9 @@ namespace Colony.Tests.Building
         public void TryPlace_WithoutEnoughResources_RefusesAndChangesNothing()
         {
             int shortIron = BUILD_COST_IRON - 1;
-            GlobalStorage storage = CreateStorage(shortIron);
-            BuildingRegistry registry = CreateRegistry(storage);
+            BuildingTestColony registryColony = CreateColony(shortIron);
+            GlobalStorage storage = registryColony.Storage;
+            BuildingRegistry registry = registryColony.Registry;
 
             bool wasPlaced = registry.TryPlace(_twoByTwoBuilding, new GridCell(3, 4));
 
@@ -217,8 +211,6 @@ namespace Colony.Tests.Building
                 () => _registry.TryPlace(null, new GridCell(0, 0)));
         }
 
-        // CheckPlacement
-
         [Test]
         public void CheckPlacement_OnFreeCells_ReturnsAllowedWithoutPlacingOrCharging()
         {
@@ -250,7 +242,7 @@ namespace Colony.Tests.Building
         [Test]
         public void CheckPlacement_WithoutEnoughResources_ReturnsNotEnoughResources()
         {
-            BuildingRegistry registry = CreateRegistry(CreateStorage(BUILD_COST_IRON - 1));
+            BuildingRegistry registry = CreateColony(BUILD_COST_IRON - 1).Registry;
 
             PlacementResult result = registry.CheckPlacement(_twoByTwoBuilding, new GridCell(3, 4));
 
@@ -261,7 +253,7 @@ namespace Colony.Tests.Building
         public void CheckPlacement_OccupiedAndWithoutEnoughResources_ReturnsOccupied()
         {
             BuildingDefinition freeBuilding = CreateBuilding("free", buildCostIron: 0);
-            BuildingRegistry registry = CreateRegistry(CreateStorage(0));
+            BuildingRegistry registry = CreateColony(0).Registry;
             registry.TryPlace(freeBuilding, new GridCell(3, 4));
 
             PlacementResult result = registry.CheckPlacement(_twoByTwoBuilding, new GridCell(3, 4));
@@ -275,8 +267,6 @@ namespace Colony.Tests.Building
             Assert.Throws<ArgumentNullException>(
                 () => _registry.CheckPlacement(null, new GridCell(0, 0)));
         }
-
-        // TryGetBuildingAt
 
         [Test]
         public void TryGetBuildingAt_AnyCellOfABuilding_ReturnsThatBuilding()
@@ -310,8 +300,6 @@ namespace Colony.Tests.Building
         {
             Assert.That(_registry.TryGetBuildingAt(new GridCell(-1, GRID_SIZE_CELLS), out _), Is.False);
         }
-
-        // Remove
 
         [Test]
         public void Remove_APlacedBuilding_ForgetsItAndFreesItsCells()
@@ -379,7 +367,7 @@ namespace Colony.Tests.Building
         [Test]
         public void Remove_ABuildingFromAnotherRegistry_ThrowsAndChangesNothing()
         {
-            BuildingRegistry otherRegistry = CreateRegistry(CreateStorage(STARTING_IRON));
+            BuildingRegistry otherRegistry = CreateColony(STARTING_IRON).Registry;
             otherRegistry.TryPlace(_twoByTwoBuilding, new GridCell(3, 4));
             _registry.TryPlace(_twoByTwoBuilding, new GridCell(3, 4));
 
@@ -393,10 +381,8 @@ namespace Colony.Tests.Building
             Assert.Throws<ArgumentNullException>(() => _registry.Remove(null));
         }
 
-        // CaptureState and Restore
-
         [Test]
-        public void CaptureState_ListsEachBuildingWithItsOrigin()
+        public void CaptureState_WithTwoBuildings_ListsEachWithItsOrigin()
         {
             _registry.TryPlace(_twoByTwoBuilding, new GridCell(0, 0));
             _registry.TryPlace(_twoByTwoBuilding, new GridCell(5, 6));
@@ -426,8 +412,9 @@ namespace Colony.Tests.Building
             _registry.TryPlace(_twoByTwoBuilding, new GridCell(0, 0));
             _registry.TryPlace(_twoByTwoBuilding, new GridCell(5, 6));
             BuildingRegistryState state = _registry.CaptureState();
-            GlobalStorage loadedStorage = CreateStorage(STARTING_IRON);
-            BuildingRegistry loadedRegistry = CreateRegistry(loadedStorage);
+            BuildingTestColony loadedRegistryColony = CreateColony(STARTING_IRON);
+            GlobalStorage loadedStorage = loadedRegistryColony.Storage;
+            BuildingRegistry loadedRegistry = loadedRegistryColony.Registry;
 
             loadedRegistry.Restore(state);
 
@@ -442,7 +429,7 @@ namespace Colony.Tests.Building
         public void Restore_OverStandingBuildings_RemovesThemFirst()
         {
             _registry.TryPlace(_twoByTwoBuilding, new GridCell(0, 0));
-            BuildingRegistryState state = CreateState(
+            BuildingRegistryState state = BuildingTestColony.CreateState(
                 new PlacedBuildingState(_twoByTwoBuilding, new GridCell(5, 6)));
 
             _registry.Restore(state);
@@ -471,7 +458,7 @@ namespace Colony.Tests.Building
             _registry.TryPlace(_twoByTwoBuilding, new GridCell(0, 0));
             _registry.TryPlace(_twoByTwoBuilding, new GridCell(5, 6));
 
-            _registry.Restore(CreateState());
+            _registry.Restore(BuildingTestColony.CreateState());
 
             Assert.That(_registry.PlacedBuildings, Is.Empty);
             Assert.That(_removedEventCount, Is.EqualTo(2));
@@ -481,7 +468,7 @@ namespace Colony.Tests.Building
         public void Restore_TwoBuildingsOnTheSameCell_ThrowsAndChangesNothing()
         {
             _registry.TryPlace(_twoByTwoBuilding, new GridCell(0, 0));
-            BuildingRegistryState state = CreateState(
+            BuildingRegistryState state = BuildingTestColony.CreateState(
                 new PlacedBuildingState(_twoByTwoBuilding, new GridCell(5, 5)),
                 new PlacedBuildingState(_twoByTwoBuilding, new GridCell(6, 6)));
 
@@ -493,7 +480,7 @@ namespace Colony.Tests.Building
         public void Restore_ABuildingPartlyOutsideTheGrid_ThrowsAndChangesNothing()
         {
             _registry.TryPlace(_twoByTwoBuilding, new GridCell(0, 0));
-            BuildingRegistryState state = CreateState(
+            BuildingRegistryState state = BuildingTestColony.CreateState(
                 new PlacedBuildingState(_twoByTwoBuilding, new GridCell(GRID_SIZE_CELLS - 1, 0)));
 
             Assert.Throws<ArgumentException>(() => _registry.Restore(state));
@@ -504,7 +491,7 @@ namespace Colony.Tests.Building
         public void Restore_AnEntryWithoutADefinition_ThrowsAndChangesNothing()
         {
             _registry.TryPlace(_twoByTwoBuilding, new GridCell(0, 0));
-            BuildingRegistryState state = CreateState(
+            BuildingRegistryState state = BuildingTestColony.CreateState(
                 new PlacedBuildingState(_twoByTwoBuilding, new GridCell(5, 5)),
                 new PlacedBuildingState(null, new GridCell(8, 8)));
 
@@ -517,28 +504,6 @@ namespace Colony.Tests.Building
         {
             Assert.Throws<ArgumentNullException>(() => _registry.Restore(null));
         }
-
-        [Test]
-        public void StateConstructor_WithoutAList_Throws()
-        {
-            Assert.Throws<ArgumentNullException>(() => new BuildingRegistryState(null));
-        }
-
-        [Test]
-        public void StateConstructor_ThenChangingTheList_LeavesTheStateUnchanged()
-        {
-            List<PlacedBuildingState> entryList = new List<PlacedBuildingState>
-            {
-                new PlacedBuildingState(_twoByTwoBuilding, new GridCell(0, 0)),
-            };
-            BuildingRegistryState state = new BuildingRegistryState(entryList);
-
-            entryList.Clear();
-
-            Assert.That(state.PlacedBuildings.Count, Is.EqualTo(1));
-        }
-
-        // Item capacity bonus
 
         [Test]
         public void TryPlace_ABuildingWithAnItemCapacityBonus_RaisesItemCapacity()
@@ -593,8 +558,9 @@ namespace Colony.Tests.Building
             _registry.TryPlace(_silo, new GridCell(0, 0));
             _registry.TryPlace(_silo, new GridCell(5, 5));
             BuildingRegistryState state = _registry.CaptureState();
-            GlobalStorage loadedStorage = CreateStorage(STARTING_IRON);
-            BuildingRegistry loadedRegistry = CreateRegistry(loadedStorage);
+            BuildingTestColony loadedRegistryColony = CreateColony(STARTING_IRON);
+            GlobalStorage loadedStorage = loadedRegistryColony.Storage;
+            BuildingRegistry loadedRegistry = loadedRegistryColony.Registry;
 
             loadedRegistry.Restore(state);
 
@@ -606,7 +572,7 @@ namespace Colony.Tests.Building
         {
             _registry.TryPlace(_silo, new GridCell(0, 0));
             _registry.TryPlace(_silo, new GridCell(5, 5));
-            BuildingRegistryState state = CreateState(new PlacedBuildingState(_silo, new GridCell(3, 3)));
+            BuildingRegistryState state = BuildingTestColony.CreateState(new PlacedBuildingState(_silo, new GridCell(3, 3)));
 
             _registry.Restore(state);
 
@@ -617,15 +583,13 @@ namespace Colony.Tests.Building
         public void Restore_InvalidStateOverABuildingWithABonus_KeepsItsBonus()
         {
             _registry.TryPlace(_silo, new GridCell(0, 0));
-            BuildingRegistryState state = CreateState(
+            BuildingRegistryState state = BuildingTestColony.CreateState(
                 new PlacedBuildingState(_silo, new GridCell(3, 3)),
                 new PlacedBuildingState(_silo, new GridCell(3, 3)));
 
             Assert.Throws<ArgumentException>(() => _registry.Restore(state));
             Assert.That(_storage.GetCapacity(_iron), Is.EqualTo(IRON_CAPACITY + SILO_BONUS));
         }
-
-        // Power balance
 
         [Test]
         public void TryPlace_BuildingUsingAndProducingEnergy_AddsBothToThePowerBalance()
@@ -667,7 +631,7 @@ namespace Colony.Tests.Building
             BuildingDefinition generator = CreateEnergyBuilding();
             _registry.TryPlace(generator, new GridCell(0, 0));
             _registry.TryPlace(generator, new GridCell(5, 5));
-            BuildingRegistryState state = CreateState(new PlacedBuildingState(generator, new GridCell(3, 3)));
+            BuildingRegistryState state = BuildingTestColony.CreateState(new PlacedBuildingState(generator, new GridCell(3, 3)));
 
             _registry.Restore(state);
 
@@ -680,9 +644,9 @@ namespace Colony.Tests.Building
             BuildingDefinition generator = CreateEnergyBuilding();
             _registry.TryPlace(generator, new GridCell(0, 0));
             BuildingRegistryState state = _registry.CaptureState();
-            GlobalStorage loadedStorage = CreateStorage(STARTING_IRON);
-            PowerSystem loadedPower = CreatePowerSystem(loadedStorage);
-            BuildingRegistry loadedRegistry = CreateRegistry(loadedStorage, loadedPower);
+            BuildingTestColony loadedColony = CreateColony(STARTING_IRON);
+            PowerSystem loadedPower = loadedColony.Power;
+            BuildingRegistry loadedRegistry = loadedColony.Registry;
 
             loadedRegistry.Restore(state);
 
@@ -690,21 +654,13 @@ namespace Colony.Tests.Building
             Assert.That(loadedPower.ProductionPerSecond, Is.EqualTo(GENERATOR_PRODUCTION_PER_SECOND));
         }
 
-        // Helpers
-
         private BuildingDefinition CreateEnergyBuilding()
         {
             BuildingDefinition generator = CreateBuilding("generator", BUILD_COST_IRON);
-            generator.SetCrewAndEnergyForTests(
-                crewRequired: 0,
+            generator.SetEnergyForTests(
                 energyUsePerSecond: GENERATOR_USE_PER_SECOND,
                 energyProductionPerSecond: GENERATOR_PRODUCTION_PER_SECOND);
             return generator;
-        }
-
-        private static BuildingRegistryState CreateState(params PlacedBuildingState[] entryArray)
-        {
-            return new BuildingRegistryState(entryArray);
         }
 
         private void AssertOnlyTheFirstBuildingStands()
@@ -720,52 +676,26 @@ namespace Colony.Tests.Building
             ResourceAmount[] buildCostArray = buildCostIron > 0
                 ? new[] { new ResourceAmount(_iron, buildCostIron) }
                 : Array.Empty<ResourceAmount>();
-            return Track(BuildingDefinition.CreateForTests(
+            return _tracker.Track(BuildingDefinition.CreateForTests(
                 id,
                 footprintColumns: 2,
                 footprintRows: 2,
                 buildCostArray));
         }
 
-        private GlobalStorage CreateStorage(int startingIron)
+        private BuildingTestColony CreateColony(int startingIron)
         {
-            StorageSettings settings = Track(StorageSettings.CreateForTests(
-                new[] { new ResourceAmount(_iron, IRON_CAPACITY), new ResourceAmount(_energy, ENERGY_CAPACITY) },
-                new[] { new ResourceAmount(_iron, startingIron) }));
-            GlobalStorage storage = new GlobalStorage(new[] { _iron, _energy }, settings, new EventBus());
-            storage.AddStartingStock();
-            return storage;
-        }
-
-        private PowerSystem CreatePowerSystem(GlobalStorage storage)
-        {
-            EnergySettings settings = Track(EnergySettings.CreateForTests(
-                _energy, SUNRISE_HOUR, SUNSET_HOUR, NO_WIND_PERCENT, RESTART_ENERGY_AMOUNT));
-            return new PowerSystem(storage, settings, new EventBus(), Simulation.DEFAULT_TICK_SECONDS);
-        }
-
-        private BuildingRegistry CreateRegistry(GlobalStorage storage)
-        {
-            return CreateRegistry(storage, CreatePowerSystem(storage));
-        }
-
-        private BuildingRegistry CreateRegistry(GlobalStorage storage, PowerSystem power)
-        {
-            BuildingRegistry registry = new BuildingRegistry(
-                new BuildGrid(GRID_SIZE_CELLS, GRID_SIZE_CELLS),
-                storage,
-                power,
-                new ProductionSystem(storage, power, Simulation.DEFAULT_TICK_SECONDS),
-                new MiningSystem(storage, power, Simulation.DEFAULT_TICK_SECONDS));
-            registry.OnBuildingPlaced += CountPlacedEvent;
-            registry.OnBuildingRemoved += CountRemovedEvent;
-            return registry;
-        }
-
-        private T Track<T>(T createdObject) where T : Object
-        {
-            _createdObjectList.Add(createdObject);
-            return createdObject;
+            ResourceAmount[] capacityArray =
+            {
+                new ResourceAmount(_iron, IRON_CAPACITY),
+                new ResourceAmount(_energy, ENERGY_CAPACITY),
+            };
+            BuildingTestColony colony = new BuildingTestColony(
+                _tracker, capacityArray, _energy, BuildingTestColony.CreatePlainGround());
+            colony.Storage.Add(_iron, startingIron);
+            colony.Registry.OnBuildingPlaced += CountPlacedEvent;
+            colony.Registry.OnBuildingRemoved += CountRemovedEvent;
+            return colony;
         }
 
         private void CountPlacedEvent(PlacedBuilding placedBuilding)

@@ -5,16 +5,20 @@ using NUnit.Framework;
 
 namespace Colony.Tests.Core
 {
+    /// <summary>
+    /// Checks that the event bus delivers each message to the handlers subscribed to its type,
+    /// in subscription order, and copes with handlers that leave while a message is delivered.
+    /// </summary>
     public sealed class EventBusTests
     {
         private EventBus _eventBus;
-        private List<string> _receivedList;
+        private List<string> _receivedMessageList;
 
         [SetUp]
         public void CreateEventBus()
         {
             _eventBus = new EventBus();
-            _receivedList = new List<string>();
+            _receivedMessageList = new List<string>();
         }
 
         [Test]
@@ -24,7 +28,7 @@ namespace Colony.Tests.Core
 
             _eventBus.Publish(new DomeActivated(radiusCells: 12));
 
-            Assert.That(_receivedList, Is.EqualTo(new[] { "first:12" }));
+            Assert.That(_receivedMessageList, Is.EqualTo(new[] { "first:12" }));
         }
 
         [Test]
@@ -35,7 +39,7 @@ namespace Colony.Tests.Core
 
             _eventBus.Publish(new DomeActivated(radiusCells: 12));
 
-            Assert.That(_receivedList, Is.EqualTo(new[] { "first:12", "second:12" }));
+            Assert.That(_receivedMessageList, Is.EqualTo(new[] { "first:12", "second:12" }));
         }
 
         [Test]
@@ -45,7 +49,7 @@ namespace Colony.Tests.Core
 
             _eventBus.Publish(new RainStarted());
 
-            Assert.That(_receivedList, Is.Empty);
+            Assert.That(_receivedMessageList, Is.Empty);
         }
 
         [Test]
@@ -63,7 +67,7 @@ namespace Colony.Tests.Core
 
             _eventBus.Publish(new DomeActivated(radiusCells: 12));
 
-            Assert.That(_receivedList, Is.EqualTo(new[] { "second:12" }));
+            Assert.That(_receivedMessageList, Is.EqualTo(new[] { "second:12" }));
         }
 
         [Test]
@@ -73,7 +77,7 @@ namespace Colony.Tests.Core
             _eventBus.Unsubscribe<DomeActivated>(RecordDomeForFirstListener);
 
             Assert.DoesNotThrow(() => _eventBus.Publish(new DomeActivated(radiusCells: 12)));
-            Assert.That(_receivedList, Is.Empty);
+            Assert.That(_receivedMessageList, Is.Empty);
         }
 
         [Test]
@@ -85,7 +89,7 @@ namespace Colony.Tests.Core
             _eventBus.Publish(new DomeActivated(radiusCells: 12));
             _eventBus.Publish(new DomeActivated(radiusCells: 20));
 
-            Assert.That(_receivedList, Is.EqualTo(new[] { "once:12", "second:12", "second:20" }));
+            Assert.That(_receivedMessageList, Is.EqualTo(new[] { "once:12", "second:12", "second:20" }));
         }
 
         [Test]
@@ -108,17 +112,17 @@ namespace Colony.Tests.Core
 
         private void RecordDomeForFirstListener(DomeActivated message)
         {
-            _receivedList.Add($"first:{message.RadiusCells}");
+            _receivedMessageList.Add($"first:{message.RadiusCells}");
         }
 
         private void RecordDomeForSecondListener(DomeActivated message)
         {
-            _receivedList.Add($"second:{message.RadiusCells}");
+            _receivedMessageList.Add($"second:{message.RadiusCells}");
         }
 
         private void RecordDomeThenUnsubscribe(DomeActivated message)
         {
-            _receivedList.Add($"once:{message.RadiusCells}");
+            _receivedMessageList.Add($"once:{message.RadiusCells}");
             _eventBus.Unsubscribe<DomeActivated>(RecordDomeThenUnsubscribe);
         }
 

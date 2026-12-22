@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Colony.Building;
 using Colony.Data;
@@ -22,6 +23,16 @@ namespace Colony.Game
 
         public void Initialize(MapLayout layout, BuildSite site)
         {
+            if (layout == null)
+            {
+                throw new ArgumentNullException(nameof(layout));
+            }
+
+            if (site == null)
+            {
+                throw new ArgumentNullException(nameof(site));
+            }
+
             IReadOnlyList<DepositPlacement> depositPlacementList = layout.DepositPlacements;
             for (int i = 0; i < depositPlacementList.Count; i++)
             {
@@ -33,7 +44,7 @@ namespace Colony.Game
         private void ShowDepositBlock(string objectName, GridArea area, BuildSite site)
         {
             Vector3 blockFloorCenter = site.GetWorldCenter(area) + (Vector3.down * DEPOSIT_BLOCK_DEPTH_METRES);
-            BuildingPlaceholder block = BuildingPlaceholder.Create(objectName, transform, _boxMaterial);
+            PlaceholderBox block = PlaceholderBox.Create(objectName, transform, _boxMaterial);
             block.StandOn(blockFloorCenter, site.GetSizeMetres(area), DEPOSIT_BLOCK_DEPTH_METRES);
             block.SetColor(_depositColor);
         }

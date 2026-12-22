@@ -1,8 +1,6 @@
-using System.Collections.Generic;
 using Colony.Core;
 using Colony.Data;
 using Colony.Economy;
-using UnityEngine;
 
 namespace Colony.Tests.Economy
 {
@@ -14,44 +12,32 @@ namespace Colony.Tests.Economy
     /// </summary>
     internal sealed class ProductionTestColony
     {
-        public const double TICK_SECONDS = 0.1;
+        public const double TICK_SECONDS = PoweredTestColony.TICK_SECONDS;
         public const int STEEL_TICKS = 100;
+        public const float STEEL_SECONDS = (float)(STEEL_TICKS * TICK_SECONDS);
         public const int IRON_PER_STEEL = 2;
         public const int IRON_CAPACITY = 100;
         public const int STEEL_CAPACITY = 10;
-        public const int ENERGY_CAPACITY = 100;
-        public const int RESTART_ENERGY_AMOUNT = 1;
+        public const int ENERGY_CAPACITY = PoweredTestColony.ENERGY_CAPACITY;
+        public const int RESTART_ENERGY_AMOUNT = PoweredTestColony.RESTART_ENERGY_AMOUNT;
 
-        private const double DAY_LENGTH_SECONDS = 240.0;
-        private const float STEEL_SECONDS = 10f;
-        private const float SUNRISE_HOUR = 6f;
-        private const float SUNSET_HOUR = 18f;
-        private const int NO_WIND_PERCENT = 0;
-
-        private readonly List<Object> _createdObjectList = new List<Object>();
+        private readonly TestObjectTracker _tracker = new TestObjectTracker();
+        private readonly PoweredTestColony _poweredColony;
 
         public ProductionTestColony(int startingIron)
         {
-            Iron = Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
-            Steel = Track(ResourceDefinition.CreateForTests("steel", ResourceCategory.Item));
-            Energy = Track(ResourceDefinition.CreateForTests("energy", ResourceCategory.Energy));
+            Iron = _tracker.Track(ResourceDefinition.CreateForTests("iron", ResourceCategory.Item));
+            Steel = _tracker.Track(ResourceDefinition.CreateForTests("steel", ResourceCategory.Item));
             SteelRecipe = CreateRecipe("steel", IRON_PER_STEEL, STEEL_SECONDS);
 
-            Simulation = new Simulation(TICK_SECONDS, DAY_LENGTH_SECONDS);
-            StorageSettings storageSettings = Track(StorageSettings.CreateForTests(new[]
+            _poweredColony = new PoweredTestColony(_tracker, new[]
             {
                 new ResourceAmount(Iron, IRON_CAPACITY),
                 new ResourceAmount(Steel, STEEL_CAPACITY),
-                new ResourceAmount(Energy, ENERGY_CAPACITY),
-            }));
-            Storage = new GlobalStorage(new[] { Iron, Steel, Energy }, storageSettings, Simulation.EventBus);
+            });
             Storage.Add(Iron, startingIron);
 
-            EnergySettings energySettings = Track(EnergySettings.CreateForTests(
-                Energy, SUNRISE_HOUR, SUNSET_HOUR, NO_WIND_PERCENT, RESTART_ENERGY_AMOUNT));
-            Power = new PowerSystem(Storage, energySettings, Simulation.EventBus, TICK_SECONDS);
             Production = new ProductionSystem(Storage, Power, TICK_SECONDS);
-            Simulation.AddSystem(Power);
             Simulation.AddSystem(Production);
         }
 
@@ -59,22 +45,22 @@ namespace Colony.Tests.Economy
 
         public ResourceDefinition Steel { get; }
 
-        public ResourceDefinition Energy { get; }
+        public ResourceDefinition Energy => _poweredColony.Energy;
 
         public RecipeDefinition SteelRecipe { get; }
 
-        public Simulation Simulation { get; }
+        public Simulation Simulation => _poweredColony.Simulation;
 
-        public GlobalStorage Storage { get; }
+        public GlobalStorage Storage => _poweredColony.Storage;
 
-        public PowerSystem Power { get; }
+        public PowerSystem Power => _poweredColony.Power;
 
         public ProductionSystem Production { get; }
 
         /// <summary>A recipe that takes Iron and makes 1 Steel.</summary>
         public RecipeDefinition CreateRecipe(string id, int ironNeeded, float durationSeconds)
         {
-            return Track(RecipeDefinition.CreateForTests(
+            return _tracker.Track(RecipeDefinition.CreateForTests(
                 id,
                 new[] { new ResourceAmount(Iron, ironNeeded) },
                 new[] { new ResourceAmount(Steel, 1) },
@@ -89,33 +75,15 @@ namespace Colony.Tests.Economy
             return queue;
         }
 
-        /// <summary>
-        /// Adds a building that uses 1 energy per second while storage holds none, so the colony
-        /// loses power on the tick its first whole unit is due (the 10th tick from now).
-        /// Returns it, so a test can take it away again.
-        /// </summary>
+        /// <summary>Cuts the power after <see cref="PoweredTestColony.TICKS_UNTIL_POWER_IS_CUT"/> ticks.</summary>
         public BuildingDefinition AddEnergyUserWithNoReserve()
         {
-            BuildingDefinition energyUser = Track(BuildingDefinition.CreateForTests("energy-user", 1, 1));
-            energyUser.SetCrewAndEnergyForTests(crewRequired: 0, energyUsePerSecond: 1, energyProductionPerSecond: 0);
-            Power.AddBuilding(energyUser);
-            return energyUser;
+            return _poweredColony.AddEnergyUserWithNoReserve();
         }
 
         public void DestroyAll()
         {
-            for (int i = 0; i < _createdObjectList.Count; i++)
-            {
-                Object.DestroyImmediate(_createdObjectList[i]);
-            }
-
-            _createdObjectList.Clear();
-        }
-
-        private T Track<T>(T createdObject) where T : Object
-        {
-            _createdObjectList.Add(createdObject);
-            return createdObject;
+            _tracker.DestroyAll();
         }
     }
 }

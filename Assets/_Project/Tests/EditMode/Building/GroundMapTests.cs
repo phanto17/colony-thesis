@@ -7,6 +7,10 @@ using Object = UnityEngine.Object;
 
 namespace Colony.Tests.Building
 {
+    /// <summary>
+    /// Checks the ground under the grid: adding obstacles and deposits, the questions the
+    /// placement rules ask about them, and building the ground from a map layout.
+    /// </summary>
     public sealed class GroundMapTests
     {
         private const int COLUMN_COUNT = 10;
@@ -15,7 +19,7 @@ namespace Colony.Tests.Building
         private GroundMap _ground;
         private ResourceDefinition _iron;
         private DepositDefinition _ironDeposit;
-        private DepositDefinition _copperDeposit;
+        private DepositDefinition _otherDeposit;
 
         [SetUp]
         public void CreatePlainGround()
@@ -23,7 +27,7 @@ namespace Colony.Tests.Building
             _ground = new GroundMap(COLUMN_COUNT, ROW_COUNT);
             _iron = ResourceDefinition.CreateForTests("iron", ResourceCategory.Item);
             _ironDeposit = DepositDefinition.CreateForTests("iron-deposit", _iron);
-            _copperDeposit = DepositDefinition.CreateForTests("copper-deposit", _iron);
+            _otherDeposit = DepositDefinition.CreateForTests("other-deposit", _iron);
         }
 
         [TearDown]
@@ -31,7 +35,7 @@ namespace Colony.Tests.Building
         {
             Object.DestroyImmediate(_iron);
             Object.DestroyImmediate(_ironDeposit);
-            Object.DestroyImmediate(_copperDeposit);
+            Object.DestroyImmediate(_otherDeposit);
         }
 
         [TestCase(0, 1)]
@@ -48,7 +52,7 @@ namespace Colony.Tests.Building
         }
 
         [Test]
-        public void AddObstacle_MarksExactlyItsCells()
+        public void AddObstacle_OnPlainGround_MarksExactlyItsCells()
         {
             _ground.AddObstacle(new GridArea(new GridCell(2, 3), columnCount: 2, rowCount: 1));
 
@@ -83,6 +87,39 @@ namespace Colony.Tests.Building
 
             Assert.Throws<InvalidOperationException>(() => _ground.AddDeposit(overlappingArea, _ironDeposit));
             Assert.That(_ground.TryGetDepositAt(new GridCell(2, 2), out _), Is.False);
+        }
+
+        [Test]
+        public void AddObstacle_OverADeposit_Throws()
+        {
+            GridArea area = new GridArea(new GridCell(2, 2), columnCount: 1, rowCount: 1);
+            _ground.AddDeposit(area, _ironDeposit);
+
+            Assert.Throws<InvalidOperationException>(() => _ground.AddObstacle(area));
+        }
+
+        [Test]
+        public void AddDeposit_OverAnotherDeposit_Throws()
+        {
+            GridArea area = new GridArea(new GridCell(2, 2), columnCount: 1, rowCount: 1);
+            _ground.AddDeposit(area, _ironDeposit);
+
+            Assert.Throws<InvalidOperationException>(() => _ground.AddDeposit(area, _otherDeposit));
+        }
+
+        [Test]
+        public void AddDeposit_PartlyOutsideTheGrid_Throws()
+        {
+            GridArea area = new GridArea(new GridCell(0, ROW_COUNT - 1), columnCount: 1, rowCount: 2);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => _ground.AddDeposit(area, _ironDeposit));
+        }
+
+        [TestCase(-1, 0)]
+        [TestCase(0, ROW_COUNT)]
+        public void IsObstacle_ACellOutsideTheGrid_Throws(int column, int row)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => _ground.IsObstacle(new GridCell(column, row)));
         }
 
         [Test]
@@ -166,7 +203,7 @@ namespace Colony.Tests.Building
         [Test]
         public void IsCoveredByDeposit_AreaOnAnotherKindOfDeposit_ReturnsFalse()
         {
-            _ground.AddDeposit(new GridArea(new GridCell(4, 4), columnCount: 2, rowCount: 2), _copperDeposit);
+            _ground.AddDeposit(new GridArea(new GridCell(4, 4), columnCount: 2, rowCount: 2), _otherDeposit);
 
             bool isCovered = _ground.IsCoveredByDeposit(new GridArea(new GridCell(4, 4), 2, 2), _ironDeposit);
 

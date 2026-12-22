@@ -13,7 +13,6 @@ namespace Colony.Tests.Economy
     {
         private const int STARTING_IRON = 50;
         private const int ONE_SLOT = 1;
-        private const int TICKS_UNTIL_POWER_IS_CUT = 10;
 
         private ProductionTestColony _colony;
 
@@ -30,8 +29,6 @@ namespace Colony.Tests.Economy
         }
 
         private int StoredSteel => _colony.Storage.GetAmount(_colony.Steel);
-
-        // Constructor and queues
 
         [Test]
         public void Constructor_WithoutStorage_Throws()
@@ -50,6 +47,7 @@ namespace Colony.Tests.Economy
         [TestCase(0.0)]
         [TestCase(-0.1)]
         [TestCase(double.NaN)]
+        [TestCase(double.PositiveInfinity)]
         public void Constructor_WithATickThatIsNotPositive_Throws(double tickSeconds)
         {
             Assert.Throws<ArgumentOutOfRangeException>(
@@ -92,7 +90,7 @@ namespace Colony.Tests.Economy
         }
 
         [Test]
-        public void RemoveQueue_StopsItsProduction()
+        public void RemoveQueue_RunningQueue_StopsItsProduction()
         {
             ProductionQueue queue = _colony.AddQueue(ONE_SLOT);
             queue.AddOrder(_colony.SteelRecipe, 1);
@@ -105,14 +103,24 @@ namespace Colony.Tests.Economy
         }
 
         [Test]
+        public void AddQueue_WithoutAQueue_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => _colony.Production.AddQueue(null));
+        }
+
+        [Test]
+        public void RemoveQueue_WithoutAQueue_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => _colony.Production.RemoveQueue(null));
+        }
+
+        [Test]
         public void RemoveQueue_NotAdded_Throws()
         {
             ProductionQueue queue = _colony.Production.CreateQueue(ONE_SLOT);
 
             Assert.Throws<ArgumentException>(() => _colony.Production.RemoveQueue(queue));
         }
-
-        // Power
 
         [Test]
         public void IsPaused_WhileTheColonyHasPower_IsFalse()
@@ -126,7 +134,7 @@ namespace Colony.Tests.Economy
             ProductionQueue queue = _colony.AddQueue(ONE_SLOT);
             queue.AddOrder(_colony.SteelRecipe, 1);
             _colony.AddEnergyUserWithNoReserve();
-            _colony.Simulation.Step(TICKS_UNTIL_POWER_IS_CUT);
+            _colony.Simulation.Step(PoweredTestColony.TICKS_UNTIL_POWER_IS_CUT);
             int ticksDoneWhenPowerWasCut = queue.Slots[0].TicksDone;
 
             _colony.Simulation.Step(2 * ProductionTestColony.STEEL_TICKS);
@@ -141,7 +149,7 @@ namespace Colony.Tests.Economy
         public void Tick_WithoutPower_StartsNothing()
         {
             _colony.AddEnergyUserWithNoReserve();
-            _colony.Simulation.Step(TICKS_UNTIL_POWER_IS_CUT);
+            _colony.Simulation.Step(PoweredTestColony.TICKS_UNTIL_POWER_IS_CUT);
             ProductionQueue queue = _colony.AddQueue(ONE_SLOT);
             queue.AddOrder(_colony.SteelRecipe, 1);
 
@@ -157,7 +165,7 @@ namespace Colony.Tests.Economy
             ProductionQueue queue = _colony.AddQueue(ONE_SLOT);
             queue.AddOrder(_colony.SteelRecipe, 1);
             BuildingDefinition energyUser = _colony.AddEnergyUserWithNoReserve();
-            _colony.Simulation.Step(TICKS_UNTIL_POWER_IS_CUT);
+            _colony.Simulation.Step(PoweredTestColony.TICKS_UNTIL_POWER_IS_CUT);
             int ticksDoneWhenPowerWasCut = queue.Slots[0].TicksDone;
 
             _colony.Power.RemoveBuilding(energyUser);
@@ -166,8 +174,6 @@ namespace Colony.Tests.Economy
             Assert.That(_colony.Production.IsPaused, Is.False);
             Assert.That(queue.Slots[0].TicksDone, Is.EqualTo(ticksDoneWhenPowerWasCut + 1));
         }
-
-        // Several factories
 
         [Test]
         public void Tick_TwoFactoriesShortOfMaterials_TheOneAddedFirstGetsThem()

@@ -14,6 +14,7 @@ namespace Colony.Tests.Persistence
     {
         private const string FOLDER_NAME_PREFIX = "colony-save-tests-";
         private const string FILE_NAME = "colony-save.json";
+        private const string GUID_FORMAT_WITHOUT_HYPHENS = "N";
         private const string FIRST_TEXT = "{\"first\": 1}";
         private const string SECOND_TEXT = "{\"second\": 2}";
 
@@ -22,7 +23,7 @@ namespace Colony.Tests.Persistence
         [SetUp]
         public void CreateFolderPath()
         {
-            _folderPath = Path.Combine(Path.GetTempPath(), FOLDER_NAME_PREFIX + Guid.NewGuid().ToString("N"));
+            _folderPath = Path.Combine(Path.GetTempPath(), FOLDER_NAME_PREFIX + Guid.NewGuid().ToString(GUID_FORMAT_WITHOUT_HYPHENS));
         }
 
         [TearDown]
@@ -32,16 +33,22 @@ namespace Colony.Tests.Persistence
             {
                 Directory.Delete(_folderPath, recursive: true);
             }
+
+            // One test puts a file where the folder should be.
+            if (File.Exists(_folderPath))
+            {
+                File.Delete(_folderPath);
+            }
         }
 
         [Test]
-        public void Read_AfterWrite_ReturnsWrittenText()
+        public void TryRead_AfterWrite_ReturnsWrittenText()
         {
             SaveFileStore store = CreateStore();
 
             store.Write(FIRST_TEXT);
 
-            Assert.That(store.Read(), Is.EqualTo(FIRST_TEXT));
+            Assert.That(ReadSavedText(store), Is.EqualTo(FIRST_TEXT));
         }
 
         [Test]
@@ -52,7 +59,7 @@ namespace Colony.Tests.Persistence
 
             store.Write(SECOND_TEXT);
 
-            Assert.That(store.Read(), Is.EqualTo(SECOND_TEXT));
+            Assert.That(ReadSavedText(store), Is.EqualTo(SECOND_TEXT));
         }
 
         [Test]
@@ -77,11 +84,37 @@ namespace Colony.Tests.Persistence
         }
 
         [Test]
-        public void Read_NoFile_ThrowsSaveFileExceptionNamingPath()
+        public void TryRead_NoFile_ReturnsFalse()
         {
             SaveFileStore store = CreateStore();
 
-            SaveFileException exception = Assert.Throws<SaveFileException>(() => store.Read());
+            Assert.That(store.TryRead(out string text), Is.False);
+            Assert.That(text, Is.Null);
+        }
+
+        // Windows refuses to open a file another program holds without sharing; other systems
+        // would let the read through, so the case cannot be made there this way.
+        [Test]
+        [Platform("Win")]
+        public void TryRead_FileHeldByAnotherProgram_ThrowsSaveFileExceptionNamingPath()
+        {
+            SaveFileStore store = CreateStore();
+            store.Write(FIRST_TEXT);
+
+            using (new FileStream(store.FilePath, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                SaveFileException exception = Assert.Throws<SaveFileException>(() => store.TryRead(out _));
+                Assert.That(exception.Message, Does.Contain(store.FilePath));
+            }
+        }
+
+        [Test]
+        public void Write_FolderPathIsAFile_ThrowsSaveFileExceptionNamingPath()
+        {
+            File.WriteAllText(_folderPath, FIRST_TEXT);
+            SaveFileStore store = CreateStore();
+
+            SaveFileException exception = Assert.Throws<SaveFileException>(() => store.Write(FIRST_TEXT));
             Assert.That(exception.Message, Does.Contain(store.FilePath));
         }
 
@@ -99,6 +132,12 @@ namespace Colony.Tests.Persistence
         public void Constructor_NoPath_ThrowsArgumentException(string filePath)
         {
             Assert.Throws<ArgumentException>(() => new SaveFileStore(filePath));
+        }
+
+        private static string ReadSavedText(SaveFileStore store)
+        {
+            Assert.That(store.TryRead(out string text), Is.True);
+            return text;
         }
 
         private SaveFileStore CreateStore()

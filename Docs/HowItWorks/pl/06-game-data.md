@@ -67,6 +67,8 @@ Przepisy, złoża i nowe pola budynku opisujemy już teraz, przed regułami, kt�
 | `DepositPlacement` | Jedna pozycja złoża w układzie mapy: rodzaj złoża i prostokąt komórek. |
 | `BuildingDefinitionCheck` | Sprawdzanie jednego budynku (wszystko oprócz identyfikatora i nazwy). Wydzielone z `GameDatabase`, żeby ta klasa pozostała krótka. |
 | `ResourceAmountListCheck` | Sprawdzanie jednej listy ilości; to samo dla kosztów, przepisów i ustawień magazynu. |
+| `RoleResourceCheck` | Sprawdzanie surowca, który ustawienia wybierają do jakiejś roli (energia, żywność, woda): czy jest ustawiony, czy jest w bazie danych i czy ma właściwą kategorię. Wspólne dla ustawień energii i ustawień kolonistów. |
+| `DefinitionListCheck` | Odpowiada, czy definicja jest na liście; używane wszędzie tam, gdzie ustawienia sprawdzają, czy to, na co wskazują, jest w bazie danych. |
 | `GameBootstrap` | Przy starcie wywołuje `Validate()` bazy danych i układu mapy i przekazuje listę budynków do stawiania budynków. |
 
 ## Dlaczego takie rozwiązanie
@@ -88,7 +90,7 @@ Przepisy, złoża i nowe pola budynku opisujemy już teraz, przed regułami, kt�
 
 ## Gdzie to jest w projekcie
 
-- `Assets/_Project/Scripts/Data/`: `ResourceCategory`, `ResourceDefinition`, `ResourceAmount`, `DepositDefinition`, `RecipeDefinition`, `BuildingDefinition`, `BuildingDefinitionCheck`, `ResourceAmountListCheck`, `GameDatabase`, `MapLayout`, `DepositPlacement`.
+- `Assets/_Project/Scripts/Data/`: `ResourceCategory`, `ResourceDefinition`, `ResourceAmount`, `DepositDefinition`, `RecipeDefinition`, `BuildingDefinition`, `BuildingDefinitionCheck`, `ResourceAmountListCheck`, `RoleResourceCheck`, `DefinitionListCheck`, `GameDatabase`, `MapLayout`, `DepositPlacement`.
 - `Assets/_Project/Data/ResourceTypes/`: pliki surowców (Iron, Steel, Food, Water, Energy).
 - `Assets/_Project/Data/Deposits/`: pliki złóż (IronDeposit).
 - `Assets/_Project/Data/Recipes/`: pliki przepisów (Steel).
@@ -99,14 +101,14 @@ Przepisy, złoża i nowe pola budynku opisujemy już teraz, przed regułami, kt�
 
 ## Skąd wiemy, że działa
 
-Testy Edit Mode (**Window > General > Test Runner > EditMode**), 105 dla tego dokumentu (873 w całym projekcie):
+Testy Edit Mode (**Window > General > Test Runner > EditMode**), 110 dla tego dokumentu (1005 w całym projekcie):
 
 - `GameDatabaseTests` (22): poprawne dane i pusta baza nie dają problemów; każdy rodzaj błędu surowca i budynku (pusta pozycja, pusty identyfikator, w tym sam odstęp i brak wartości, powtórzony identyfikator surowca i budynku, obrys 0 i mniejszy, koszt bez surowca, ilość 0 i ujemna, surowiec spoza bazy, ten sam surowiec dwa razy w jednym koszcie) daje dokładnie jeden problem z właściwym opisem; ilość 1 jest poprawna; ten sam identyfikator surowca i budynku jest dozwolony; ten sam surowiec w kosztach dwóch budynków jest dozwolony; kilka błędów naraz daje kilka opisów.
 - `GameDatabaseDepositTests` (14): poprawne złoże nie daje problemów; pusta pozycja, pusty i powtórzony identyfikator, złoże bez surowca i złoże z surowcem spoza bazy dają po jednym problemie; dwa złoża tego samego surowca są dozwolone; złoże z porcją 1 i krótkim cyklem jest poprawne; porcja 0 albo −3 oraz czas cyklu 0, −5, „nie liczba” albo nieskończony dają po jednym problemie.
 - `GameDatabaseRecipeTests` (17): poprawny przepis nie daje problemów; pusta pozycja, pusty i powtórzony identyfikator, czas 0, ujemny, „nie liczba” i nieskończony, brak wejść, brak wyjść, ilość wejścia 0 i wyjście spoza bazy dają po jednym problemie; bardzo krótki dodatni czas (0,001 s i 0,1 s) jest poprawny; ten sam identyfikator przepisu i surowca jest dozwolony; ten sam surowiec na wejściu i wyjściu jest dozwolony.
-- `GameDatabaseBuildingRulesTests` (32): nowy budynek z wartościami domyślnymi (poziom 1, pod kopułą, źródło energii `Steady`) jest poprawny; budynek ze wszystkimi polami ustawionymi poprawnie też; ujemna załoga, ujemne zużycie i ujemna produkcja energii, ujemna premia do pojemności, poziom 0, 3 i −1, poziom 2 bez kosztu ulepszenia, poziom 1 z kosztem ulepszenia, ilość 0 w koszcie ulepszenia, surowiec spoza bazy w koszcie ulepszenia i wymagane złoże spoza bazy dają po jednym problemie; źródło `Solar` albo `Wind` przy produkcji 0 daje problem, a przy produkcji większej od 0 nie; ujemna liczba miejsc produkcji na poziomie 1 albo 2, miejsca na poziomie 2 przy poziomie maksymalnym 1, mniej miejsc na poziomie 2 niż na 1 i miejsca tylko na poziomie 2 dają po jednym problemie, a 1 i 2 miejsca albo 1 miejsce przy poziomie maksymalnym 1 są poprawne; budynek bez miejsc nie ma kolejki, a z miejscami ma; `GetProductionSlots` zwraca liczbę miejsc dla poziomu 1 i 2, a dla innego poziomu zgłasza błąd.
+- `GameDatabaseBuildingRulesTests` (35): nowy budynek z wartościami domyślnymi (poziom 1, pod kopułą, źródło energii `Steady`) jest poprawny; budynek ze wszystkimi polami ustawionymi poprawnie też; ujemna załoga, ujemne zużycie i ujemna produkcja energii, ujemna premia do pojemności, poziom 0, 3 i −1, poziom 2 bez kosztu ulepszenia, poziom 1 z kosztem ulepszenia, ilość 0 w koszcie ulepszenia, surowiec spoza bazy w koszcie ulepszenia i wymagane złoże spoza bazy dają po jednym problemie; źródło `Solar` albo `Wind` przy produkcji 0 daje problem, a przy produkcji większej od 0 nie; ujemna liczba miejsc produkcji na poziomie 1 albo 2, miejsca na poziomie 2 przy poziomie maksymalnym 1, mniej miejsc na poziomie 2 niż na 1 i miejsca tylko na poziomie 2 dają po jednym problemie, a 1 i 2 miejsca albo 1 miejsce przy poziomie maksymalnym 1 są poprawne; budynek bez miejsc nie ma kolejki, a z miejscami ma; `GetProductionSlots` zwraca liczbę miejsc dla poziomu 1 i 2, a dla innego poziomu zgłasza błąd.
 - `MapLayoutTests` (17): pusty układ, poprawny układ i prostokąt dotykający dalekiego narożnika siatki nie dają problemów; prostokąt o szerokości albo wysokości 0, wystający poza dalszą krawędź, zaczynający się w ujemnym wierszu, złoże bez rodzaju, złoże spoza bazy danych, przeszkoda na złożu i dwa nachodzące na siebie złoża dają po jednym problemie; prostokąt poza siatką nie jest dodatkowo zgłaszany jako nachodzący; brak bazy danych albo ustawień siatki jest błędem programisty; podmiana przeszkód zastępuje całą listę, późniejsze zmiany przekazanej listy nie trafiają do układu, a brak listy jest błędem programisty.
-- `ProjectSetupTests` (3 dla tego dokumentu): prawdziwy plik `GameDatabase.asset` z projektu istnieje, nie ma problemów i zawiera co najmniej jeden budynek, jeden przepis i jedno złoże; prawdziwy `MapLayout.asset` nie ma problemów dla tej bazy danych i siatki. Popsute dane wychodzą więc na jaw w testach, nawet bez wciskania Play.
+- `ProjectSetupTests` (5 dla tego dokumentu): prawdziwy plik `GameDatabase.asset` z projektu istnieje, nie ma problemów i zawiera co najmniej jeden budynek, jeden przepis i jedno złoże; prawdziwy `MapLayout.asset` nie ma problemów dla tej bazy danych i siatki. Popsute dane wychodzą więc na jaw w testach, nawet bez wciskania Play.
 
 Sprawdzenie ręczne:
 
