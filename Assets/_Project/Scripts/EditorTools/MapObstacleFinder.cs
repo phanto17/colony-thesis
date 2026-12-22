@@ -43,6 +43,14 @@ namespace Colony.EditorTools
                 throw new ArgumentNullException(nameof(alwaysBlockingMaterialList));
             }
 
+            // An empty entry would match every mesh that has an empty material slot, and block
+            // its cells for no visible reason.
+            if (Contains(alwaysBlockingMaterialList, null))
+            {
+                throw new ArgumentException(
+                    "The list of always blocking materials has an empty entry.", nameof(alwaysBlockingMaterialList));
+            }
+
             MapHeightSurvey survey = new MapHeightSurvey(
                 gridSettings.CellSizeMetres,
                 gridSettings.ColumnCount,

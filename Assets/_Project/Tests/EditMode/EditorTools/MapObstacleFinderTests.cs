@@ -134,6 +134,31 @@ namespace Colony.Tests.EditorTools
             Assert.That(FindObstacleAreas(ice), Is.Empty);
         }
 
+        [Test]
+        public void FindObstacleAreas_EmptyEntryInTheAlwaysBlockingList_Throws()
+        {
+            Assert.Throws<ArgumentException>(
+                () => MapObstacleFinder.FindObstacleAreas(_mapRoot, _gridSettings, new Material[] { null }));
+        }
+
+        [Test]
+        public void FindObstacleAreas_MeshFilterWithoutAMesh_IsSkipped()
+        {
+            GameObject emptyObject = new GameObject("Empty mesh filter", typeof(MeshFilter));
+            emptyObject.transform.SetParent(_mapRoot.transform, worldPositionStays: false);
+
+            Assert.That(FindObstacleAreas(), Is.Empty);
+        }
+
+        [Test]
+        public void FindObstacleAreas_LowMeshWithoutARenderer_ReturnsNothing()
+        {
+            GameObject meshObject = AddMeshInFirstCell(BELOW_BUILD_LEVEL_METRES);
+            Object.DestroyImmediate(meshObject.GetComponent<MeshRenderer>());
+
+            Assert.That(FindObstacleAreas(TestMaterials.CreateLit(_tracker)), Is.Empty);
+        }
+
         private List<RectInt> FindObstacleAreas(params Material[] alwaysBlockingMaterialArray)
         {
             return MapObstacleFinder.FindObstacleAreas(_mapRoot, _gridSettings, alwaysBlockingMaterialArray);

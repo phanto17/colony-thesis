@@ -35,7 +35,7 @@ namespace Colony.EditorTools
         /// </summary>
         public void RecordPoint(GroundPoint point, float heightMetres)
         {
-            if (float.IsNaN(heightMetres))
+            if (!float.IsFinite(heightMetres))
             {
                 throw new ArgumentOutOfRangeException(
                     nameof(heightMetres),

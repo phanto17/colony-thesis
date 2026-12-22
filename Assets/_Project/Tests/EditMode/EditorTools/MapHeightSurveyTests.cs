@@ -95,11 +95,13 @@ namespace Colony.Tests.EditorTools
             Assert.That(CountObstacleCells(), Is.Zero);
         }
 
-        [Test]
-        public void RecordPoint_HeightNotANumber_Throws()
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        [TestCase(float.NegativeInfinity)]
+        public void RecordPoint_HeightNotANumber_Throws(float heightMetres)
         {
             Assert.Throws<ArgumentOutOfRangeException>(
-                () => _survey.RecordPoint(POINT_IN_FIRST_CELL, float.NaN));
+                () => _survey.RecordPoint(POINT_IN_FIRST_CELL, heightMetres));
         }
 
         [Test]
